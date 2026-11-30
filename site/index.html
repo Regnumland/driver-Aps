@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071330">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.1.19">
+  <meta name="app-version" content="0.1.20">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -468,8 +468,8 @@
     </div>
 
     <div id="settingsView" class="settings" hidden>
-      <section class="card install-card">
-        <h2 class="ih"><i data-i="phone"></i> Встановити апку</h2>
+      <section class="card acc install-card">
+        <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="phone"></i><span>Встановити апку</span><span class="acc-chev">›</span></h2>
         <div id="instTodo">
           <p class="muted small-text">Апка з'явиться на головному екрані з іконкою, відкриватиметься на весь екран і працюватиме без інтернету.</p>
           <!-- iPhone / iPad: кнопки встановлення немає — лише інструкція -->
@@ -493,8 +493,8 @@
         <p id="instDone" class="msg ok" hidden><i data-i="checkCircle"></i> Апку встановлено на цей пристрій.</p>
       </section>
 
-      <section class="card push-card" id="sPush" hidden>
-        <h2 class="ih"><i data-i="alarm"></i> Сповіщення на телефон</h2>
+      <section class="card acc push-card" id="sPush" hidden>
+        <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="alarm"></i><span>Сповіщення</span><span class="acc-chev">›</span></h2>
         <p id="sPushText" class="muted small-text"></p>
         <button id="sPushBtn" class="btn start" type="button">Увімкнути сповіщення</button>
         <button id="sPushTest" class="btn" type="button" hidden>Надіслати тестове сповіщення</button>
@@ -510,8 +510,8 @@
         </div>
       </section>
 
-      <section class="card" id="sProfile">
-        <h2>Профіль</h2>
+      <section class="card acc" id="sProfile">
+        <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="user"></i><span>Профіль</span><span class="acc-chev">›</span></h2>
         <div class="photo-row">
           <button id="sPhotoBtn" class="avatar xl photo-pick" type="button" aria-label="Змінити фото"></button>
           <div class="photo-acts">
@@ -530,8 +530,8 @@
         </form>
       </section>
 
-      <section class="card" id="sSecurity">
-        <h2>Змінити пароль</h2>
+      <section class="card acc" id="sSecurity">
+        <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="idcard"></i><span>Пароль</span><span class="acc-chev">›</span></h2>
         <form id="sPassForm" class="sform" novalidate>
           <input id="sUser" type="email" autocomplete="username" hidden>
           <label>Поточний пароль <input id="sCur" type="password" autocomplete="current-password"></label>
@@ -542,8 +542,8 @@
         </form>
       </section>
 
-      <section class="card">
-        <h2>Апка на цьому пристрої</h2>
+      <section class="card acc">
+        <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="sliders"></i><span>Зручність</span><span class="acc-chev">›</span></h2>
         <label class="toggle">
           <span><b>Підтвердження перед «Закінчити роботу»</b><small>Захист від випадкового натискання</small></span>
           <input type="checkbox" id="pConfirm">
@@ -554,8 +554,8 @@
         </label>
       </section>
 
-      <section class="card">
-        <h2>Про апку</h2>
+      <section class="card acc">
+        <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="checkCircle"></i><span>Про апку</span><span class="acc-chev">›</span></h2>
         <p class="about">Driver-Aps · версія <span id="sVer"></span> <span class="tag-alpha">ALPHA</span></p>
         <p class="muted small-text">Це рання (альфа) версія: апка активно розвивається, можливі зміни й недоліки. Повідомляй про помилки керівнику.</p>
         <p class="muted small-text">Облік робочого часу водіїв. Надішли це посилання водієві, щоб він відкрив апку:</p>
@@ -565,8 +565,8 @@
       </section>
 
       <!-- Керівник: резервна копія -->
-      <section class="card" id="sBackup" hidden>
-        <h2 class="ih"><i data-i="download"></i> Резервна копія</h2>
+      <section class="card acc" id="sBackup" hidden>
+        <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="download"></i><span>Резервна копія</span><span class="acc-chev">›</span></h2>
         <p class="muted small-text">Щонеділі о 03:00 база зберігається автоматично (останні 12 тижнів). Тут можна скачати повну копію просто зараз — один файл з усіма водіями, змінами, кілометражем, проєктами, подіями й машинами.</p>
         <button id="sBackupBtn" class="btn" type="button"><i data-i="download"></i> Скачати резервну копію</button>
         <p id="sBackupMsg" class="msg"></p>

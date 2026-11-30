@@ -179,3 +179,15 @@ $('sCopyUrl').addEventListener('click', async () => {
     $('sCopyUrl').textContent = 'Виділи адресу й скопіюй';
   }
 });
+
+// ---------- «Гармошка»: розділи згорнуті до заголовка, натиснув — розгорнувся ----------
+for (const h of document.querySelectorAll('#settingsView .acc-h')) {
+  const toggle = () => {
+    const sec = h.closest('.acc');
+    const open = !sec.classList.contains('open');
+    sec.classList.toggle('open', open);
+    h.setAttribute('aria-expanded', String(open));
+  };
+  h.addEventListener('click', toggle);
+  h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+}
