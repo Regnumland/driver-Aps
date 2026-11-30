@@ -1,13 +1,13 @@
 {
   "name": "driver-aps",
-  "version": "0.1.16-alpha",
+  "version": "0.1.17-alpha",
   "description": "Driver-Aps — PWA для водіїв: облік робочого часу, перерви, підсумки.",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.mjs",
     "test": "node --test",
-    "lint": "eslint site scripts tests rules-tests",
+    "lint": "eslint site scripts tests rules-tests functions",
     "check": "npm run lint && npm test",
     "test:rules": "firebase emulators:exec --config site/firebase.json --only firestore --project demo-driver-aps \"node --test rules-tests/firestore-rules.mjs\"",
     "emulators": "firebase emulators:start --config site/firebase.json --only auth,firestore --project demo-driver-aps",

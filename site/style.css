@@ -1019,3 +1019,17 @@ html.big-text .pt-txt small { font-size: 15px; }
   [data-msec].msec-off { display: block !important; }
   #taskBox[hidden] { display: none !important; }
 }
+
+/* Пуш-сповіщення */
+.push-ask { border: 1px solid rgba(245,158,11,.45); }
+.push-ask[hidden], .push-card[hidden] { display: none; }
+.push-ask-row { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.push-ask-row b { display: block; font-size: 16px; }
+.push-ask-row small { color: var(--muted); font-size: 13px; }
+.push-ask .row { justify-content: flex-end; }
+.push-card .btn { margin-top: 4px; }
+
+.push-kinds { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.push-kinds .toggle[hidden] { display: none; }
+.push-kinds.off { opacity: .55; }
+.push-kinds .toggle b { font-size: 15px; }

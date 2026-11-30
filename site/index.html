@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071330">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.1.16">
+  <meta name="app-version" content="0.1.17">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -160,6 +160,18 @@
   </section>
 
   <main id="mainView" hidden>
+    <!-- Порада увімкнути пуш-сповіщення (поки не увімкнено і не сховано) -->
+    <section id="pushAsk" class="card push-ask" hidden>
+      <div class="push-ask-row">
+        <span class="pt-ico" style="--t1:#fbbf24;--t2:#d97706"><i data-i="alarm"></i></span>
+        <div><b>Увімкни сповіщення</b><small id="pushAskText">Завдання й оголошення приходитимуть одразу, навіть коли апка закрита.</small></div>
+      </div>
+      <div class="row">
+        <button id="pushAskLater" class="btn small" type="button">Не зараз</button>
+        <button id="pushAskOn" class="btn small start" type="button">Увімкнути</button>
+      </div>
+    </section>
+
     <!-- Оголошення від керівника / кадрів: висять угорі, поки не натиснеш «Прочитав» -->
     <section id="noticeBar" class="notice-bar" aria-live="polite" hidden></section>
     <div id="driverView">
@@ -479,6 +491,20 @@
           </div>
         </div>
         <p id="instDone" class="msg ok" hidden><i data-i="checkCircle"></i> Апку встановлено на цей пристрій.</p>
+      </section>
+
+      <section class="card push-card" id="sPush" hidden>
+        <h2 class="ih"><i data-i="alarm"></i> Сповіщення на телефон</h2>
+        <p id="sPushText" class="muted small-text"></p>
+        <button id="sPushBtn" class="btn start" type="button">Увімкнути сповіщення</button>
+        <p id="sPushMsg" class="msg"></p>
+        <div id="sPushKinds" class="push-kinds">
+          <div class="field-label">Що надсилати</div>
+          <label class="toggle" data-kind="notice"><span><b>📢 Оголошення</b><small>Від керівника чи кадрів</small></span><input type="checkbox"></label>
+          <label class="toggle" data-kind="task"><span><b>🚐 «Потрібен водій»</b><small>Нові завдання у твоїх проєктах</small></span><input type="checkbox"></label>
+          <label class="toggle" data-kind="step"><span><b>✅ Кроки завдань</b><small>Водій взяв, забрав людей, виконав або відмовився</small></span><input type="checkbox"></label>
+          <label class="toggle" data-kind="pending"><span><b>👤 Нові користувачі</b><small>Хтось чекає підтвердження</small></span><input type="checkbox"></label>
+        </div>
       </section>
 
       <section class="card" id="sProfile">

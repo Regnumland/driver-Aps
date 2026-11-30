@@ -1,6 +1,6 @@
 // Назва кешу = версія апки (див. src/version.js)
-const CACHE = 'driver-aps-0.1.16';
-const FILES = ['./', 'index.html', 'style.css', 'src/app.js', 'src/time.js', 'src/report.js', 'src/cloud.js', 'src/manager.js', 'src/settings.js', 'src/install.js', 'src/version.js', 'src/profile.js', 'src/export.js', 'src/xlsx.js', 'src/mileage.js', 'src/mileage-calc.js', 'src/calendar.js', 'src/calendar-calc.js', 'src/projects.js', 'src/feed.js', 'src/inbox.js', 'src/inbox-calc.js', 'src/icons.js', 'src/tasks.js', 'src/mytasks.js', 'src/odo.js', 'src/shift-edit.js', 'src/update.js', 'src/photo.js', 'src/cars.js', 'src/car-calc.js', 'src/notices.js', 'src/notice-calc.js', 'src/firebase-config.js',
+const CACHE = 'driver-aps-0.1.17';
+const FILES = ['./', 'index.html', 'style.css', 'src/app.js', 'src/time.js', 'src/report.js', 'src/cloud.js', 'src/manager.js', 'src/settings.js', 'src/install.js', 'src/version.js', 'src/profile.js', 'src/export.js', 'src/xlsx.js', 'src/mileage.js', 'src/mileage-calc.js', 'src/calendar.js', 'src/calendar-calc.js', 'src/projects.js', 'src/feed.js', 'src/inbox.js', 'src/inbox-calc.js', 'src/icons.js', 'src/tasks.js', 'src/mytasks.js', 'src/odo.js', 'src/shift-edit.js', 'src/update.js', 'src/photo.js', 'src/cars.js', 'src/car-calc.js', 'src/push.js', 'src/notices.js', 'src/notice-calc.js', 'src/firebase-config.js',
   'vendor/firebase.js', 'manifest.webmanifest', 'icon.svg',
   'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
@@ -71,5 +71,39 @@ self.addEventListener('fetch', (e) => {
     const res = await fetch(e.request).catch(() => null);
     if (res && res.ok) cache.put(e.request, res.clone());
     return res || (await cache.match('./')) || Response.error();
+  })());
+});
+
+// ---------- Пуш-сповіщення ----------
+// Серверна частина (functions/) шле data-повідомлення: { title, body, url, tag }.
+// Показуємо самі — і коли апка закрита, і коли відкрита.
+self.addEventListener('push', (e) => {
+  let p = {};
+  try { p = e.data ? e.data.json() : {}; } catch { p = { data: { body: e.data ? e.data.text() : '' } }; }
+  const d = p.data || p.notification || {};
+  e.waitUntil(self.registration.showNotification(d.title || 'Driver-Aps', {
+    body: d.body || '',
+    icon: 'icon-192.png',
+    badge: 'icon-192.png',
+    tag: d.tag || undefined,
+    renotify: !!d.tag,
+    data: { url: d.url || './' },
+  }));
+});
+
+// Натиснули на сповіщення — відкрити апку (або вже відкриту) на потрібному місці
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of list) {
+      if ('focus' in c) {
+        await c.focus();
+        c.postMessage({ type: 'open', url });
+        return;
+      }
+    }
+    await self.clients.openWindow(url);
   })());
 });

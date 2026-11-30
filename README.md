@@ -114,6 +114,14 @@ https://driver-aps.web.app. Для публікації в репозиторі�
 JSON-ключ сервісного акаунта з Firebase Console → Project settings → Service accounts.
 Без нього перевірки проходять, а публікація пропускається.
 
+## Пуш-сповіщення
+
+`functions/` — серверна частина (Cloud Functions, `europe-central2`): нове оголошення, «Потрібен водій»,
+кроки завдань, новий користувач. Пристрої — `users/{uid}/push/*`, вибір видів — `users/{uid}.pushPrefs`.
+Публікується з CI (`firebase deploy --only functions --config firebase.functions.json`); потрібен тариф Blaze
+і ролі сервісного акаунта: Cloud Functions Admin, Cloud Run Admin, Service Account User,
+Artifact Registry Administrator, Eventarc Admin, Service Usage Admin, Project IAM Admin.
+
 ## Версії
 
 Поточна версія — у `site/src/version.js` (зараз **0.0.7 альфа**). Її видно на екрані входу,

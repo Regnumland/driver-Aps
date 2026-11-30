@@ -56,6 +56,22 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           npx firebase deploy --only firestore:rules --project driver-aps --config site/firebase.json --non-interactive
           rm -f "$RUNNER_TEMP/sa.json"
+      # Серверна частина пуш-сповіщень (functions/). Потрібні ролі сервісного акаунта (див. README);
+      # якщо їх ще немає — попередження, а апка однаково публікується.
+      - if: env.HAS_KEY == 'true'
+        name: Deploy push functions
+        id: functions
+        continue-on-error: true
+        env:
+          SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA_KEY" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          (cd functions && npm ci --no-audit --no-fund)
+          npx firebase deploy --only functions --config firebase.functions.json --project driver-aps --non-interactive --force
+          rm -f "$RUNNER_TEMP/sa.json"
+      - if: env.HAS_KEY == 'true' && steps.functions.outcome == 'failure'
+        run: echo "::warning::Серверну частину пуш-сповіщень не опубліковано (бракує дозволів сервісного акаунта) — див. журнал кроку."
       - if: env.HAS_KEY == 'true' && steps.rules.outcome == 'failure'
         run: echo "::warning::Правила Firestore не опубліковано автоматично (бракує дозволу сервісного акаунта) — встав site/firestore.rules вручну."
       - if: env.HAS_KEY == 'true'

@@ -42,6 +42,12 @@ service cloud.firestore {
       return p == null || (p is string && p.size() <= 40000 && p.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
     }
 
+    // Які сповіщення людина хоче отримувати: { notice, task, step, pending: true/false }
+    function validPushPrefs(p) {
+      return p == null || (p is map && p.keys().hasOnly(['notice', 'task', 'step', 'pending'])
+        && p.values().hasOnly([true, false]));
+    }
+
     // Власна машина працівника (kind 'emp'): { plate, model }
     function validMyCar(c) {
       return c == null || (c is map && c.keys().hasOnly(['plate', 'model'])
@@ -50,13 +56,23 @@ service cloud.firestore {
     }
 
     function validProfile(d) {
-      return d.keys().hasOnly(['name', 'email', 'role', 'kind', 'createdAt', 'photo', 'myCar'])
+      return d.keys().hasOnly(['name', 'email', 'role', 'kind', 'createdAt', 'photo', 'myCar', 'pushPrefs'])
         && validName(d.name)
         && validPhoto(d.get('photo', null))
         && validMyCar(d.get('myCar', null))
         && (!('kind' in d) || d.kind in ['hr', 'emp'])
         && d.email is string && d.email.size() <= 200
         && d.createdAt is number;
+    }
+
+    // Пристрої для пуш-сповіщень: кожен — лише свої (розсилає серверна частина з правами адміністратора)
+    match /users/{uid}/push/{id} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['token', 'ua', 'at'])
+        && request.resource.data.token is string && request.resource.data.token.size() <= 4096
+        && request.resource.data.ua is string && request.resource.data.ua.size() <= 300
+        && request.resource.data.at is number;
     }
 
     match /users/{uid} {
@@ -75,8 +91,9 @@ service cloud.firestore {
 
       // Свій профіль: лише ім'я
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photo', 'myCar'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photo', 'myCar', 'pushPrefs'])
         && validName(request.resource.data.name)
+        && validPushPrefs(request.resource.data.get('pushPrefs', null))
         && validPhoto(request.resource.data.get('photo', null))
         && validMyCar(request.resource.data.get('myCar', null));
 

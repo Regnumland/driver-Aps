@@ -17,6 +17,7 @@ import { hydrateIcons, setIconText } from './icons.js';
 import { initOdo, startOdo, stopOdo, needsOdo, askOdo, renderRemind } from './odo.js';
 import { startNotices, stopNotices, openNotice } from './notices.js';
 import { initUpdates } from './update.js';
+import { startPush, stopPush, updatePushProfile } from './push.js';
 import { setAvatar } from './photo.js';
 
 hydrateIcons();
@@ -86,7 +87,7 @@ const SHIFTS_CACHE = 'driver-shifts-cache-';
 function saveSession(p) {
   try {
     if (p && ACTIVE.includes(p.role)) {
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ uid: p.uid, name: p.name, email: p.email, role: p.role, kind: p.kind || null, photo: p.photo || null, myCar: p.myCar || null }));
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ uid: p.uid, name: p.name, email: p.email, role: p.role, kind: p.kind || null, photo: p.photo || null, myCar: p.myCar || null, pushPrefs: p.pushPrefs || null }));
     } else if (!p) {
       localStorage.removeItem(SESSION_KEY);
       for (const k of Object.keys(localStorage)) if (k.startsWith(SHIFTS_CACHE)) localStorage.removeItem(k);
@@ -460,7 +461,7 @@ function onProfile(p) {
 
   const pending = sameUser ? (store?.queued || []) : [];
   store?.stop();
-  if (!sameUser) { stopManager(); stopCalendar(); stopProjects(); stopCars(); stopInbox(); stopMyTasks(); stopNotices(); stopOdo(); stopFeed(); }
+  if (!sameUser) { stopManager(); stopCalendar(); stopProjects(); stopCars(); stopInbox(); stopMyTasks(); stopNotices(); stopOdo(); stopPush(); stopFeed(); }
   profile = p;
   if (!p) {
     store = null;
@@ -484,10 +485,11 @@ function onProfile(p) {
     return;
   }
   store = cloudStore(p, cachingSetShifts(p.uid));
+  updatePushProfile(p);
   for (const [op, arg] of pending) store[op](arg); // натискання, зроблені під час запуску
   roleNav(p.role, p.kind);
   setEmpCar(p.kind === 'emp' ? p.uid : null, p.myCar);
-  if (!sameUser) { startFeed(p); startInbox(p); startMyTasks(); startNotices(p); if (p.role !== 'hr') startOdo(p); }
+  if (!sameUser) { startFeed(p); startInbox(p); startMyTasks(); startNotices(p); if (p.role !== 'hr') startOdo(p); startPush(p); }
   if (!sameUser) setTab(homeTab(p.role));
   show('main');
   updateModeNote();
@@ -521,12 +523,36 @@ document.addEventListener('own-km', (e) => { ownKmList = e.detail || []; renderN
 onProfileName((p) => { fillUser(p); setUserName(p.name); });
 
 // Сповіщення: натиснув — перейти до події в календарі / до списку водіїв
-initInbox((go) => {
+function goTo(go) {
   if (go.notice) { openNotice(go.notice); return; }
   setTab(go.tab);
   if (go.tab === 'manager') setStaff('drivers'); // нові користувачі — у «Водіях»
   if (go.tab === 'calendar') showDate(go.date || dayKeyNow(), go.project);
-});
+}
+initInbox(goTo);
+
+// Натиснули на пуш-сповіщення: адреса …/#go={"tab":…} — перейти туди, коли апка готова
+function goFromUrl(url) {
+  const m = /#go=(.+)$/.exec(url || '');
+  if (!m) return;
+  let go = null;
+  try { go = JSON.parse(decodeURIComponent(m[1])); } catch { return; }
+  history.replaceState(null, '', location.pathname + location.search);
+  let tries = 0;
+  const run = () => {
+    if (!profile || profile.optimistic || $('mainView').hidden) { if (++tries < 40) setTimeout(run, 500); return; }
+    // Оголошення ще не підвантажилось — трохи зачекати
+    if (go.notice && !onFeedNotices().some((n) => n.id === go.notice) && ++tries < 40) { setTimeout(run, 500); return; }
+    goTo(go);
+  };
+  run();
+}
+let feedNotices = [];
+const onFeedNotices = () => feedNotices;
+onFeed((st) => { feedNotices = st.notices; });
+goFromUrl(location.hash);
+addEventListener('hashchange', () => goFromUrl(location.hash));
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open') goFromUrl(e.data.url); });
 const dayKeyNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 async function boot() {
@@ -552,6 +578,7 @@ async function boot() {
     startMyTasks();
     startNotices(cached);
     if (cached.role !== 'hr') startOdo(cached);
+    startPush(cached);
     setTab(homeTab(cached.role));
     show('main');
     setShifts(loadCachedShifts(cached.uid));

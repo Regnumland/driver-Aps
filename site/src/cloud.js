@@ -380,3 +380,51 @@ export async function setUserKind(uid, kind) {
   await ready;
   return fb.updateDoc(fb.doc(db, 'users', uid), { kind: kind || fb.deleteField() });
 }
+
+// ---------- Пуш-сповіщення ----------
+// users/{uid}/push/{id} { token, ua, at } — куди слати сповіщення цій людині (кожен пристрій окремо).
+// Розсилає серверна частина (functions/): нове оголошення, «Потрібен водій», кроки завдання тощо.
+export const VAPID_KEY = 'BAhbE35PrblFoHgIa7MbYN3ZRzNadUfQAv1F71Te4Q8gBKlAdOEjGCsEcYMN40ESaY-ahounz73J5lQqQAtEkdU';
+
+const tokenId = (t) => {
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0;
+  return 'w' + h.toString(36) + t.length.toString(36);
+};
+
+export async function pushSupported() {
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) return false;
+  await ready;
+  try { return await fb.messagingSupported(); } catch { return false; }
+}
+
+// Увімкнути: дозвіл → токен пристрою → зберегти. Повертає 'on' | 'denied' | 'unsupported'
+export async function enablePush(uid) {
+  if (!(await pushSupported())) return 'unsupported';
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return 'denied';
+  const reg = await navigator.serviceWorker.ready;
+  const token = await fb.getToken(fb.getMessaging(), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+  if (!token) return 'unsupported';
+  await fb.setDoc(fb.doc(db, 'users', uid, 'push', tokenId(token)), { token, ua: navigator.userAgent.slice(0, 200), at: Date.now() });
+  try { localStorage.setItem('driver-push-token', token); } catch { /* немає доступу */ }
+  return 'on';
+}
+
+// Вимкнути на цьому пристрої
+export async function disablePush(uid) {
+  let token = null;
+  try { token = localStorage.getItem('driver-push-token'); localStorage.removeItem('driver-push-token'); } catch { /* немає доступу */ }
+  if (token) await fb.deleteDoc(fb.doc(db, 'users', uid, 'push', tokenId(token))).catch(() => {});
+  try { await fb.deleteToken(fb.getMessaging()); } catch { /* вже немає */ }
+}
+
+export const pushOnHere = () => {
+  try { return !!localStorage.getItem('driver-push-token') && Notification.permission === 'granted'; } catch { return false; }
+};
+
+// Які сповіщення приходять: { notice, task, step, pending } (false — вимкнено)
+export async function setPushPrefs(uid, prefs) {
+  await ready;
+  return fb.updateDoc(fb.doc(db, 'users', uid), { pushPrefs: prefs });
+}

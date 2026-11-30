@@ -494,3 +494,22 @@ test('тип: керівник змінює водія на працівника
   await assertFails(updateDoc(doc(m, 'users/olha'), { kind: deleteField() }));
   await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { kind: 'emp' }));
 });
+
+test('пуш: пристрої — лише свої', async () => {
+  const a = as('alice');
+  const t = { token: 'abc:123', ua: 'iPhone', at: 1 };
+  await assertSucceeds(setDoc(doc(a, 'users/alice/push/d1'), t));
+  await assertSucceeds(getDoc(doc(a, 'users/alice/push/d1')));
+  await assertFails(setDoc(doc(a, 'users/bob/push/d1'), t));
+  await assertFails(getDoc(doc(as('bob'), 'users/alice/push/d1')));
+  await assertFails(getDoc(doc(as('boss'), 'users/alice/push/d1')));
+  await assertFails(setDoc(doc(a, 'users/alice/push/d2'), { ...t, extra: 1 }));
+  await assertSucceeds(deleteDoc(doc(a, 'users/alice/push/d1')));
+});
+
+test('налаштування сповіщень — лише свої, лише так/ні', async () => {
+  await assertSucceeds(updateDoc(doc(as('alice'), 'users/alice'), { pushPrefs: { notice: false, task: true } }));
+  await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { pushPrefs: { notice: 'off' } }));
+  await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { pushPrefs: { spam: true } }));
+  await assertFails(updateDoc(doc(as('bob'), 'users/alice'), { pushPrefs: { notice: true } }));
+});

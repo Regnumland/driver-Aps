@@ -10,3 +10,5 @@ export {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collection, query, where, onSnapshot, writeBatch,
 } from 'firebase/firestore';
+// Пуш-сповіщення (Firebase Cloud Messaging)
+export { getMessaging, getToken, deleteToken, onMessage, isSupported as messagingSupported } from 'firebase/messaging';
