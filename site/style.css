@@ -1033,3 +1033,5 @@ html.big-text .pt-txt small { font-size: 15px; }
 .push-kinds .toggle[hidden] { display: none; }
 .push-kinds.off { opacity: .55; }
 .push-kinds .toggle b { font-size: 15px; }
+#sPushTest { margin-left: 8px; }
+@media (max-width: 480px) { #sPushTest { margin: 8px 0 0; } }

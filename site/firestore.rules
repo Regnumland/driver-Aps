@@ -69,7 +69,8 @@ service cloud.firestore {
     match /users/{uid}/push/{id} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['token', 'ua', 'at'])
+        && request.resource.data.keys().hasOnly(['token', 'ua', 'at', 'test'])
+        && (!('test' in request.resource.data) || request.resource.data.test is number)
         && request.resource.data.token is string && request.resource.data.token.size() <= 4096
         && request.resource.data.ua is string && request.resource.data.ua.size() <= 300
         && request.resource.data.at is number;

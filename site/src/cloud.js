@@ -406,7 +406,7 @@ export async function enablePush(uid) {
   const reg = await navigator.serviceWorker.ready;
   const token = await fb.getToken(fb.getMessaging(), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
   if (!token) return 'unsupported';
-  await fb.setDoc(fb.doc(db, 'users', uid, 'push', tokenId(token)), { token, ua: navigator.userAgent.slice(0, 200), at: Date.now() });
+  await fb.setDoc(fb.doc(db, 'users', uid, 'push', tokenId(token)), { token, ua: navigator.userAgent.slice(0, 200), at: Date.now(), test: Date.now() });
   try { localStorage.setItem('driver-push-token', token); } catch { /* немає доступу */ }
   return 'on';
 }
@@ -439,3 +439,4 @@ export async function exportAll() {
   }
   return { at: Date.now(), data: out };
 }
+

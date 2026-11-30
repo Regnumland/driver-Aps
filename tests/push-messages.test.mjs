@@ -34,6 +34,9 @@ test('кроки завдання — автору; без змін або са�
   assert.match(taskStepPush({ ...base, status: 'taken', driver: 'a', driverName: 'Андрій' }, { ...base, status: 'open', driver: null }).title, /відмовився/);
   assert.equal(taskStepPush({ ...base, status: 'taken' }, { ...base, status: 'taken' }), null);
   assert.equal(taskStepPush({ ...base, by: 'a', status: 'open' }, { ...base, by: 'a', status: 'taken', driver: 'a' }), null);
+  // керівник отримує завжди (навіть якщо завдання створила кадрова або сам водій), водій — ні
+  assert.deepEqual(taskStepPush({ ...base, status: 'onway', driver: 'a' }, { ...base, status: 'done', driver: 'a', driverName: 'Коля' }, ['boss']).uids, ['olha', 'boss']);
+  assert.deepEqual(taskStepPush({ ...base, by: 'a', status: 'onway', driver: 'a' }, { ...base, by: 'a', status: 'done', driver: 'a' }, ['boss']).uids, ['boss']);
 });
 
 test('новий користувач — керівникам', () => {

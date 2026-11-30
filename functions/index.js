@@ -1,14 +1,14 @@
 // Серверна частина Driver-Aps: пуш-сповіщення (Firebase Cloud Messaging).
 // Слухає зміни в базі й розсилає повідомлення на пристрої з users/{uid}/push/*.
 import { setGlobalOptions } from 'firebase-functions/v2';
-import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { getStorage } from 'firebase-admin/storage';
 import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, kmReminders, warsawKey } from './messages.js';
+import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, kmReminders, warsawKey, testPush } from './messages.js';
 
 // База — у Варшаві (europe-central2); функції там само
 setGlobalOptions({ region: 'europe-central2', maxInstances: 3 });
@@ -54,10 +54,28 @@ export const onEventCreated = onDocumentCreated('events/{id}', async (e) => {
   await send(taskCreatedPush(ev, { id: p.id, ...p.data() }, users));
 });
 
-// Кроки завдання → автору завдання
+// Кроки завдання → автору завдання і керівникам
 export const onEventUpdated = onDocumentUpdated('events/{id}', async (e) => {
   const id = e.params.id;
-  await send(taskStepPush({ id, ...e.data.before.data() }, { id, ...e.data.after.data() }));
+  const before = e.data.before.data(), after = e.data.after.data();
+  if ((before.status || 'open') === (after.status || 'open')) return;
+  const managers = (await db.collection('users').where('role', '==', 'manager').get()).docs.map((d) => d.id);
+  await send(taskStepPush({ id, ...before }, { id, ...after }, managers));
+});
+
+// Пристрій щойно увімкнув сповіщення або натиснули «Надіслати тест» → тестове сповіщення лише на нього
+export const onPushDevice = onDocumentWritten('users/{uid}/push/{id}', async (e) => {
+  const before = e.data.before.exists ? e.data.before.data() : null;
+  const after = e.data.after.exists ? e.data.after.data() : null;
+  if (!after?.token || (before && before.test === after.test)) return;
+  const m = testPush();
+  try {
+    await getMessaging().send({ token: after.token, data: { title: m.title, body: m.body, url: m.url, tag: m.tag }, webpush: { headers: { Urgency: 'high' } } });
+    logger.info('push: тест надіслано', { uid: e.params.uid });
+  } catch (err) {
+    logger.warn('push: тест не надіслано', { uid: e.params.uid, code: err?.code });
+    if (GONE.includes(err?.code)) await e.data.after.ref.delete();
+  }
 });
 
 // Новий користувач чекає підтвердження → керівникам

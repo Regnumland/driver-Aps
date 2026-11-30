@@ -32,6 +32,7 @@ function render() {
   $('sPushBtn').textContent = on ? 'Вимкнути на цьому телефоні' : 'Увімкнути сповіщення';
   $('sPushBtn').className = 'btn ' + (on ? '' : 'start');
   $('sPushBtn').disabled = iosNotInstalled || (denied && !on);
+  $('sPushTest').hidden = !on;
   $('sPushText').textContent = on
     ? '✓ Увімкнено: оголошення, «Потрібен водій» і кроки завдань приходять одразу, навіть коли апка закрита.'
     : iosNotInstalled ? 'На iPhone сповіщення працюють лише з апки на екрані «Додому». Встанови апку (вище) і відкрий її з іконки.'
@@ -74,6 +75,14 @@ async function toggle(fromAsk) {
 }
 
 $('sPushBtn').addEventListener('click', () => toggle(false));
+$('sPushTest').addEventListener('click', async () => {
+  const msg = (t, ok) => { $('sPushMsg').textContent = t; $('sPushMsg').className = 'msg ' + (ok ? 'ok' : 'err'); };
+  try {
+    // Токен міг оновитись — спершу перереєструвати пристрій, тоді тест
+    await cloud.enablePush(uid);
+    msg('Надіслано. Сповіщення має прийти за кілька секунд (можна згорнути апку). Якщо не прийшло — напиши керівнику.', true);
+  } catch (e) { msg('Не вдалося: ' + (e?.message || e), false); }
+});
 $('pushAskOn').addEventListener('click', () => toggle(true));
 $('pushAskLater').addEventListener('click', () => {
   try { localStorage.setItem(ASK_KEY, String(Date.now())); } catch { /* немає доступу */ }

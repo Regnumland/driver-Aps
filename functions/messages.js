@@ -34,21 +34,22 @@ export function taskCreatedPush(ev, project, users) {
   };
 }
 
-// Кроки завдання (взяв / забрав людей / виконав / відмовився) → тому, хто створив завдання
+// Кроки завдання (взяв / забрав людей / виконав / відмовився) → тому, хто створив завдання, і керівникам
 const STEP = {
   taken: (n) => `✅ ${n} взяв(ла) завдання`,
   onway: (n) => `🚐 ${n} забрав(ла) людей — у дорозі`,
   done: (n) => `✔️ ${n} виконав(ла) завдання`,
   open: (n) => `↩️ ${n} відмовився(лась) від завдання`,
 };
-export function taskStepPush(before, after) {
+export function taskStepPush(before, after, managers = []) {
   const was = before.status || 'open', now = after.status || 'open';
   if (!after.need || was === now || !STEP[now]) return null;
   const driverName = after.driverName || before.driverName || 'Водій';
   const driverId = after.driver || before.driver;
-  if (!after.by || after.by === driverId) return null;
+  const uids = [...new Set([after.by, ...managers])].filter((u) => u && u !== driverId);
+  if (!uids.length) return null;
   return {
-    uids: [after.by],
+    uids,
     title: STEP[now](driverName),
     body: `${cut(after.title, 80)} · ${when(after)}`,
     url: goUrl({ tab: 'calendar', date: after.date, project: after.project }),
@@ -114,4 +115,9 @@ export function kmReminders(shifts, hasOdo, now) {
       tag: 'km-' + s.uid,
       type: 'km',
     }));
+}
+
+// Тестове сповіщення на щойно увімкнений пристрій (або за кнопкою «Надіслати тест»)
+export function testPush() {
+  return { title: '✅ Сповіщення працюють', body: 'Так виглядатимуть оголошення, завдання й нагадування Driver-Aps.', url: './', tag: 'test', type: 'test' };
 }

@@ -504,6 +504,8 @@ test('пуш: пристрої — лише свої', async () => {
   await assertFails(getDoc(doc(as('bob'), 'users/alice/push/d1')));
   await assertFails(getDoc(doc(as('boss'), 'users/alice/push/d1')));
   await assertFails(setDoc(doc(a, 'users/alice/push/d2'), { ...t, extra: 1 }));
+  await assertSucceeds(setDoc(doc(a, 'users/alice/push/d1'), { ...t, test: 5 }));
+  await assertFails(setDoc(doc(a, 'users/alice/push/d1'), { ...t, test: 'x' }));
   await assertSucceeds(deleteDoc(doc(a, 'users/alice/push/d1')));
 });
 
