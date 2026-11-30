@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071330">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.1.17">
+  <meta name="app-version" content="0.1.18">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -502,6 +502,8 @@
           <div class="field-label">Що надсилати</div>
           <label class="toggle" data-kind="notice"><span><b>📢 Оголошення</b><small>Від керівника чи кадрів</small></span><input type="checkbox"></label>
           <label class="toggle" data-kind="task"><span><b>🚐 «Потрібен водій»</b><small>Нові завдання у твоїх проєктах</small></span><input type="checkbox"></label>
+          <label class="toggle" data-kind="remind"><span><b>⏰ Нагадування на завтра</b><small>О 19:00 — які завдання завтра</small></span><input type="checkbox"></label>
+          <label class="toggle" data-kind="km"><span><b>⛽ Кілометраж</b><small>Якщо за годину після початку зміни не вписаний</small></span><input type="checkbox"></label>
           <label class="toggle" data-kind="step"><span><b>✅ Кроки завдань</b><small>Водій взяв, забрав людей, виконав або відмовився</small></span><input type="checkbox"></label>
           <label class="toggle" data-kind="pending"><span><b>👤 Нові користувачі</b><small>Хтось чекає підтвердження</small></span><input type="checkbox"></label>
         </div>
@@ -559,6 +561,14 @@
         <div class="row wrap"><code id="sAppUrl" class="url"></code><button id="sCopyUrl" class="btn small" type="button">Скопіювати посилання</button></div>
         <p class="muted small-text">Щось виглядає дивно або не оновилось? Оновлення заново завантажить апку — вхід і дані збережуться.</p>
         <button id="sHardRefresh" class="btn" type="button"><i data-i="refresh"></i> Оновити апку повністю</button>
+      </section>
+
+      <!-- Керівник: резервна копія -->
+      <section class="card" id="sBackup" hidden>
+        <h2 class="ih"><i data-i="download"></i> Резервна копія</h2>
+        <p class="muted small-text">Щонеділі о 03:00 база зберігається автоматично (останні 12 тижнів). Тут можна скачати повну копію просто зараз — один файл з усіма водіями, змінами, кілометражем, проєктами, подіями й машинами.</p>
+        <button id="sBackupBtn" class="btn" type="button"><i data-i="download"></i> Скачати резервну копію</button>
+        <p id="sBackupMsg" class="msg"></p>
       </section>
     </div>
 

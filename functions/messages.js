@@ -72,3 +72,46 @@ export function pendingUserPush(user, managers) {
 
 // Чи хоче людина цей вид сповіщень (users/{uid}.pushPrefs; немає налаштування — так)
 export const wants = (user, type) => !(user && user.pushPrefs && user.pushPrefs[type] === false);
+
+// ---------- За розкладом ----------
+// День 'РРРР-ММ-ДД' за варшавським часом
+const keyFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' });
+export const warsawKey = (ms) => keyFmt.format(new Date(ms));
+
+// Вечірнє нагадування про завтрашні завдання:
+//   водій уже взяв — йому «Завтра о 07:00 — Медкомісія»; вільне — водіям проєкту «Завтра потрібен водій»
+export function tomorrowReminders(events, projects, users, tomorrow) {
+  const drivers = new Set(users.filter((u) => u.role === 'driver' && !u.kind).map((u) => u.id));
+  const proj = new Map(projects.map((p) => [p.id, p]));
+  const out = [];
+  for (const e of events) {
+    if (!e.need || e.date !== tomorrow) continue;
+    const p = proj.get(e.project);
+    const status = e.status || 'open';
+    const info = [e.people ? `${e.people} люд.` : '', p?.name, e.note ? cut(e.note, 60) : ''].filter(Boolean).join(' · ');
+    const url = goUrl({ tab: 'calendar', date: e.date, project: e.project });
+    if ((status === 'taken' || status === 'onway') && e.driver) {
+      out.push({ uids: [e.driver], title: `⏰ Завтра${e.time ? ` о ${e.time}` : ''} — ${cut(e.title, 50)}`, body: info, url, tag: 'remind-' + e.id, type: 'remind' });
+    } else if (status === 'open' && p) {
+      const uids = (p.members || []).filter((u) => drivers.has(u));
+      if (uids.length) out.push({ uids, title: `⏰ Завтра потрібен водій: ${cut(e.title, 50)}`, body: [e.time ? `о ${e.time}` : '', info].filter(Boolean).join(' · '), url, tag: 'remind-' + e.id, type: 'remind' });
+    }
+  }
+  return out;
+}
+
+// Почав зміну годину тому, а кілометраж за сьогодні не вписав.
+// Перевірка щопівгодини: беремо зміни, що почались 60–90 хв тому — кожна потрапить рівно раз.
+export function kmReminders(shifts, hasOdo, now) {
+  const from = now - 90 * 60000, to = now - 60 * 60000;
+  return shifts
+    .filter((s) => s.end == null && s.start >= from && s.start < to && !hasOdo(s.uid, warsawKey(s.start)))
+    .map((s) => ({
+      uids: [s.uid],
+      title: '⛽ Впиши кілометраж за сьогодні',
+      body: 'Зміна вже йде годину, а кілометраж на початок дня не вписано.',
+      url: goUrl({ tab: 'mileage' }),
+      tag: 'km-' + s.uid,
+      type: 'km',
+    }));
+}

@@ -42,9 +42,9 @@ service cloud.firestore {
       return p == null || (p is string && p.size() <= 40000 && p.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
     }
 
-    // Які сповіщення людина хоче отримувати: { notice, task, step, pending: true/false }
+    // Які сповіщення людина хоче отримувати: { notice, task, step, pending, remind, km: true/false }
     function validPushPrefs(p) {
-      return p == null || (p is map && p.keys().hasOnly(['notice', 'task', 'step', 'pending'])
+      return p == null || (p is map && p.keys().hasOnly(['notice', 'task', 'step', 'pending', 'remind', 'km'])
         && p.values().hasOnly([true, false]));
     }
 

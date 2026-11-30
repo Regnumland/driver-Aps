@@ -48,3 +48,34 @@ test('вимкнені види сповіщень', () => {
   assert.equal(wants({ pushPrefs: { notice: false } }, 'task'), true);
   assert.equal(noticePush({ id: 'n', recipients: [], text: '' }).type, 'notice');
 });
+
+test('вечірнє нагадування: взяте — водію, вільне — водіям проєкту', async () => {
+  const { tomorrowReminders } = await import('../functions/messages.js');
+  const users = [{ id: 'a', role: 'driver' }, { id: 'b', role: 'driver' }, { id: 'e', role: 'driver', kind: 'emp' }];
+  const projects = [{ id: 'p1', name: 'Струмет', members: ['a', 'b'] }];
+  const ev = (id, extra) => ({ id, project: 'p1', date: '2026-12-01', time: '07:00', title: 'Медкомісія', people: 3, note: '', need: true, ...extra });
+  const r = tomorrowReminders([ev('t', { status: 'taken', driver: 'a' }), ev('o', { status: 'open' }), ev('x', { status: 'done', driver: 'a' }),
+    ev('n', { need: false }), ev('d', { status: 'open', date: '2026-12-02' })], projects, users, '2026-12-01');
+  assert.equal(r.length, 2);
+  assert.deepEqual(r[0].uids, ['a']);
+  assert.match(r[0].title, /Завтра о 07:00 — Медкомісія/);
+  assert.deepEqual(r[1].uids, ['a', 'b']);
+  assert.match(r[1].title, /Завтра потрібен водій/);
+  assert.equal(r[0].type, 'remind');
+});
+
+test('кілометраж: зміна 60–90 хв тому і без показника', async () => {
+  const { kmReminders, warsawKey } = await import('../functions/messages.js');
+  const now = Date.UTC(2026, 10, 30, 8, 0); // 09:00 у Варшаві
+  const min = 60000;
+  const shifts = [
+    { uid: 'a', start: now - 70 * min, end: null },   // так
+    { uid: 'b', start: now - 70 * min, end: null },   // уже вписав
+    { uid: 'c', start: now - 30 * min, end: null },   // ще рано
+    { uid: 'd', start: now - 100 * min, end: null },  // уже нагадували
+    { uid: 'e', start: now - 70 * min, end: now },    // закінчив
+  ];
+  const r = kmReminders(shifts, (uid, key) => uid === 'b' && key === '2026-11-30', now);
+  assert.deepEqual(r.map((m) => m.uids[0]), ['a']);
+  assert.equal(warsawKey(Date.UTC(2026, 10, 30, 23, 30)), '2026-12-01'); // після півночі у Варшаві
+});

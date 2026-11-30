@@ -2,11 +2,13 @@
 // Слухає зміни в базі й розсилає повідомлення на пристрої з users/{uid}/push/*.
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { getStorage } from 'firebase-admin/storage';
 import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants } from './messages.js';
+import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, kmReminders, warsawKey } from './messages.js';
 
 // База — у Варшаві (europe-central2); функції там само
 setGlobalOptions({ region: 'europe-central2', maxInstances: 3 });
@@ -64,4 +66,44 @@ export const onUserCreated = onDocumentCreated('users/{uid}', async (e) => {
   if (u.role !== 'pending') return;
   const managers = (await db.collection('users').where('role', '==', 'manager').get()).docs.map((d) => d.id);
   await send(pendingUserPush(u, managers));
+});
+
+const TZ = 'Europe/Warsaw';
+const all = async (col) => (await db.collection(col).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+
+// Щовечора о 19:00 — нагадування про завтрашні завдання
+export const remindTomorrow = onSchedule({ schedule: '0 19 * * *', timeZone: TZ }, async () => {
+  const tomorrow = warsawKey(Date.now() + 24 * 3600e3);
+  const events = (await db.collection('events').where('date', '==', tomorrow).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  if (!events.length) return;
+  const [projects, users] = await Promise.all([all('projects'), all('users')]);
+  for (const m of tomorrowReminders(events, projects, users, tomorrow)) await send(m);
+});
+
+// Щопівгодини — «впиши кілометраж», якщо зміна йде годину, а показника за сьогодні немає
+export const remindKm = onSchedule({ schedule: 'every 30 minutes', timeZone: TZ }, async () => {
+  const now = Date.now();
+  const shifts = (await db.collection('shifts').where('end', '==', null).get()).docs.map((d) => d.data());
+  const fresh = shifts.filter((s) => s.start >= now - 90 * 60000 && s.start < now - 60 * 60000);
+  if (!fresh.length) return;
+  const odo = new Set();
+  for (const s of fresh) {
+    const key = warsawKey(s.start);
+    if ((await db.collection('mileage').doc(`odo_${s.uid}_${key}`).get()).exists) odo.add(`${s.uid}|${key}`);
+  }
+  for (const m of kmReminders(fresh, (uid, key) => odo.has(`${uid}|${key}`), now)) await send(m);
+});
+
+// Щонеділі о 03:00 — резервна копія всієї бази (JSON) у Cloud Storage: backups/РРРР-ММ-ДД.json, останні 12
+const BACKUP = ['users', 'shifts', 'mileage', 'projects', 'events', 'notices', 'cars'];
+export const weeklyBackup = onSchedule({ schedule: '0 3 * * 0', timeZone: TZ, memory: '512MiB', timeoutSeconds: 300 }, async () => {
+  const data = {};
+  for (const c of BACKUP) data[c] = await all(c);
+  const bucket = getStorage().bucket();
+  const name = `backups/${warsawKey(Date.now())}.json`;
+  await bucket.file(name).save(JSON.stringify({ at: Date.now(), data }), { contentType: 'application/json', resumable: false });
+  const [files] = await bucket.getFiles({ prefix: 'backups/' });
+  const old = files.map((f) => f.name).filter((n) => n.endsWith('.json')).sort().slice(0, -12);
+  await Promise.all(old.map((n) => bucket.file(n).delete().catch(() => {})));
+  logger.info('backup', { name, counts: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v.length])) });
 });

@@ -428,3 +428,14 @@ export async function setPushPrefs(uid, prefs) {
   await ready;
   return fb.updateDoc(fb.doc(db, 'users', uid), { pushPrefs: prefs });
 }
+
+// Керівник: уся база одним об'єктом (резервна копія)
+export async function exportAll() {
+  await ready;
+  const out = {};
+  for (const c of ['users', 'shifts', 'mileage', 'projects', 'events', 'notices', 'cars']) {
+    const snap = await fb.getDocs(fb.collection(db, c));
+    out[c] = snap.docs.map(fromDoc);
+  }
+  return { at: Date.now(), data: out };
+}

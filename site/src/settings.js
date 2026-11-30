@@ -52,6 +52,7 @@ export function showSettings(p) {
     renderPhoto();
   }
   renderCar();
+  $('sBackup').hidden = p?.role !== 'manager';
   $('sPhotoMsg').textContent = '';
   for (const id of ['sNameMsg', 'sPassMsg']) $(id).textContent = '';
   $('sPassForm').reset();
@@ -84,6 +85,25 @@ $('sNameForm').addEventListener('submit', async (e) => {
 });
 
 $('sHardRefresh').addEventListener('click', () => window.appHardRefresh?.());
+
+// Резервна копія (керівник): скачати JSON-файл з усією базою
+$('sBackupBtn').addEventListener('click', async () => {
+  const m = (t, ok) => { $('sBackupMsg').textContent = t; $('sBackupMsg').className = 'msg ' + (ok ? 'ok' : 'err'); };
+  m('Збираю дані…', true);
+  try {
+    const dump = await cloud.exportAll();
+    const d = new Date(); const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(dump, null, 1)], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `driver-aps-backup-${key}.json` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const n = Object.values(dump.data).reduce((x, v) => x + v.length, 0);
+    m(`✓ Скачано: ${n} записів.`, true);
+  } catch (e) {
+    console.error(e);
+    m('Не вдалося: ' + (e?.message || e), false);
+  }
+});
 
 // ---------- Машина (на якій водій сьогодні / востаннє / закріплена) ----------
 function renderCar() {
