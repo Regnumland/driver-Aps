@@ -232,8 +232,21 @@ $('calNext').addEventListener('click', () => shiftMonth(1));
 $('calToday').addEventListener('click', () => { month = startOfMonth(); selected = dayKey(Date.now()); render(); });
 
 // ---------- Діалог події ----------
+// Змінити чи видалити подію: адміністратор, кадри й керівник цього проєкту — будь-яку; водій — лише свою
+function canEditEvent(e) {
+  if (!e || !user) return true;
+  if (user.role === 'manager' || e.by === user.uid) return true;
+  const p = projById(e.project);
+  return (user.role === 'hr' && (p?.hr || []).includes(user.uid)) || (user.role === 'lead' && (p?.leads || []).includes(user.uid));
+}
+
 function openEvent(e) {
   editing = e || null;
+  // Чужа подія для водія — лише перегляд (правила бази теж не дозволять змінити)
+  const can = canEditEvent(e);
+  for (const x of $('evForm').querySelectorAll('input, select, textarea, #evQuick button')) {
+    if (can) { if (x.dataset.ro) { x.disabled = false; delete x.dataset.ro; } } else if (!x.disabled) { x.disabled = true; x.dataset.ro = '1'; }
+  }
   const own = projects;
   const sel = $('evProject');
   sel.replaceChildren(...own.map((p) => Object.assign(el('option', '', p.name), { value: p.id })));
@@ -250,8 +263,11 @@ function openEvent(e) {
   $('evRepeatBox').hidden = !!(e && statusOf(e) && statusOf(e) !== 'open');
   syncRepeat();
   if (e && statusOf(e) && statusOf(e) !== 'open') $('evNeed').disabled = true; // взяте завдання не перетворити на подію
+  if (!can) $('evNeed').disabled = true;
   $('evBy').textContent = [e?.byName && T('Додав(ла): {0}', e.byName), e?.editedByName && T('змінив(ла): {0}', e.editedByName)].filter(Boolean).join(' · ');
-  $('evDel').hidden = !e;
+  $('evSave').hidden = !can;
+  $('evRo').hidden = can;
+  $('evDel').hidden = !e || !can;
   $('evErr').textContent = '';
   $('evDlg').showModal();
   if (!e) $('evWhat').focus();

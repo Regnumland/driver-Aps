@@ -673,6 +673,7 @@ export default {
 "Зробити «{0}» керівником проєкту? Бачитиме людей, години й кілометраж лише своїх проєктів.":"Zmienić „{0}” na kierownika projektu? Będzie widzieć ludzi, godziny i przebieg tylko swoich projektów.",
 "Керуватиме проєктами: {0}.":"Będzie kierować projektami: {0}.",
 "Признач проєкт у вкладці «Проєкти».":"Przypisz projekt w zakładce „Projekty”.",
+"Змінити чи видалити цю подію може її автор, кадри або керівник проєкту.":"Zmienić lub usunąć to wydarzenie może jego autor, kadry lub kierownik projektu.",
 "#iosChrome":"Jesteś w Chrome. Najprościej — otwórz tę stronę w <b>Safari</b>. W Chrome też się da: przycisk „Udostępnij” <span class=\"ico-share\"><i data-i=\"share\"></i></span> po prawej w pasku adresu → „Do ekranu początk.”.",
 "#ios1":"Otwórz <b>driver-aps.web.app</b> w <b>Safari</b>.",
 "#ios2":"Kliknij <b>„Udostępnij”</b> <span class=\"ico-share\"><i data-i=\"share\"></i></span> — kwadrat ze strzałką w górę na dole ekranu.<br><small>W nowym Safari najpierw kliknij <b>„•••”</b> w prawym dolnym rogu, potem „Udostępnij”.</small>",

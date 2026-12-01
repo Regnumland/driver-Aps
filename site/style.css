@@ -1179,3 +1179,10 @@ h3 .rep-tile { margin-right: 4px; }
 .kind-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .kind-acts .kind-btn { margin-top: 6px; }
 .kind-btn.lead-btn { color: var(--c-violet); }
+#evForm input:disabled, #evForm select:disabled, #evForm textarea:disabled, #evQuick button:disabled { opacity: .6; cursor: default; }
+
+/* «Персонал»: 4 вкладки (Водії, Працівники, Кадри, Керівники) — на вузькому екрані дві в ряд,
+   щоб довгі назви (російською, польською) не обрізались */
+.staff-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+@media (max-width: 600px) { .staff-seg { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } }
+.staff-seg button[hidden] { display: none; }

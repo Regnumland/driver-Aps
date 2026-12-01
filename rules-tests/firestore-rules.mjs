@@ -219,10 +219,14 @@ test('календар: події бачать і змінюють лише у�
   await assertFails(getDocs(query(collection(b, 'events'), where('project', '==', 'mlesna'))));
   await assertFails(getDoc(doc(b, 'events/e2')));
   await assertFails(getDocs(collection(b, 'events')));
-  // будь-хто з проєкту редагує й видаляє
-  await assertSucceeds(updateDoc(doc(b, 'events/e1'), { people: 7, updatedAt: 2 }));
-  await assertSucceeds(updateDoc(doc(b, 'events/e1'), { people: 6, editedBy: 'bob', editedByName: 'Боб', updatedAt: 3 }));
-  await assertFails(updateDoc(doc(b, 'events/e1'), { editedBy: 'alice', editedByName: 'Аліса' }));
+  // чужу подію водій не змінює й не видаляє (e1 створила alice)
+  await assertFails(updateDoc(doc(b, 'events/e1'), { people: 7, updatedAt: 2 }));
+  await assertFails(updateDoc(doc(b, 'events/e1'), { people: 6, editedBy: 'bob', editedByName: 'Боб', updatedAt: 3 }));
+  await assertFails(deleteDoc(doc(b, 'events/e1')));
+  // автор — свою може
+  const a = as('alice');
+  await assertSucceeds(updateDoc(doc(a, 'events/e1'), { people: 6, editedBy: 'alice', editedByName: 'Аліса', updatedAt: 3 }));
+  await assertFails(updateDoc(doc(b, 'events/e1'), { note: 'x', editedBy: 'alice', editedByName: 'Аліса' }));
   await assertFails(updateDoc(doc(b, 'events/e1'), { project: 'mlesna' }));
   await assertFails(updateDoc(doc(b, 'events/e1'), { by: 'bob' }));
   await assertSucceeds(setDoc(doc(b, 'events/e3'), event('strumet', 'bob')));
@@ -231,7 +235,9 @@ test('календар: події бачать і змінюють лише у�
   await assertFails(setDoc(doc(b, 'events/e6'), event('strumet', 'bob', { date: '3.12.2026' })));
   await assertFails(setDoc(doc(b, 'events/e7'), event('strumet', 'bob', { title: '' })));
   await assertSucceeds(setDoc(doc(b, 'events/e8'), event('strumet', 'bob', { time: '', people: null })));
-  await assertSucceeds(deleteDoc(doc(b, 'events/e1')));
+  await assertSucceeds(updateDoc(doc(b, 'events/e8'), { title: 'Своя', updatedAt: 5 }));
+  await assertSucceeds(deleteDoc(doc(b, 'events/e8')), 'свою — так');
+  await assertSucceeds(deleteDoc(doc(a, 'events/e1')));
   // заблокований учасник — нічого
   const g = as('gone');
   await assertFails(getDoc(doc(g, 'events/e2')));
@@ -316,7 +322,7 @@ test('завдання: бере лише вільне, кроки — лише 
   await assertSucceeds(updateDoc(doc(a, 'events/t1'), { status: 'done', doneAt: 20, updatedAt: 20 }));
   // кадрова може змінити текст (не чіпаючи статус), водій — нотатку, не стираючи «змінила Ольга»
   await assertSucceeds(updateDoc(doc(h, 'events/t1'), { note: 'Кабінет 12', editedBy: 'olha', editedByName: 'Ольга', updatedAt: 21 }));
-  await assertSucceeds(updateDoc(doc(b, 'events/t1'), { people: 4, updatedAt: 22 }));
+  await assertFails(updateDoc(doc(b, 'events/t1'), { people: 4, updatedAt: 22 }), 'чуже завдання водій не змінює');
   await assertFails(updateDoc(doc(h, 'events/t1'), { status: 'open', driver: null }));
   // відмовитись може лише свій водій
   await setDoc(doc(as('boss'), 'events/t3'), event('strumet', 'boss', { need: true }));
@@ -329,13 +335,14 @@ test('завдання: бере лише вільне, кроки — лише 
   await assertFails(updateDoc(doc(as('carl'), 'events/t1'), take('carl', 'Карл')));
 });
 
-test('старі події (без полів завдання) водій може редагувати й брати', async () => {
+test('старі події (без полів завдання): автор редагує, інший водій бере', async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), 'projects/strumet'), project(['alice', 'bob']));
     await setDoc(doc(ctx.firestore(), 'events/old'), event('strumet', 'bob'));
   });
   const a = as('alice');
-  await assertSucceeds(setDoc(doc(a, 'events/old'), { ...event('strumet', 'bob'), need: true, note: 'нове', editedBy: 'alice', editedByName: 'Аліса', editedAt: 5, updatedAt: 5 }));
+  await assertFails(setDoc(doc(a, 'events/old'), { ...event('strumet', 'bob'), note: 'чуже', editedBy: 'alice', editedByName: 'Аліса', editedAt: 4, updatedAt: 4 }));
+  await assertSucceeds(setDoc(doc(as('bob'), 'events/old'), { ...event('strumet', 'bob'), need: true, note: 'нове', editedBy: 'bob', editedByName: 'Боб', editedAt: 5, updatedAt: 5 }));
   await assertSucceeds(updateDoc(doc(a, 'events/old'), { status: 'taken', driver: 'alice', driverName: 'Аліса', takenAt: 6, updatedAt: 6 }));
 });
 
@@ -386,7 +393,7 @@ test('подія: не більше 8 людей (9-те місце — воді
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     await setDoc(doc(db, 'projects/p1'), { name: 'Струмет', members: ['alice'], hr: [], names: {}, color: 0, createdAt: 1, updatedAt: 1 });
-    await setDoc(doc(db, 'events/old'), { project: 'p1', date: '2026-12-01', time: '', title: 'Стара', people: 12, note: '', by: 'boss', byName: 'Шеф', createdAt: 1, updatedAt: 1 });
+    await setDoc(doc(db, 'events/old'), { project: 'p1', date: '2026-12-01', time: '', title: 'Стара', people: 12, note: '', by: 'alice', byName: 'Аліса', createdAt: 1, updatedAt: 1 });
   });
   const ev = (by, people) => ({ project: 'p1', date: '2026-12-02', time: '07:00', title: 'Поїздка', people, note: '', by, byName: 'X', createdAt: 1, updatedAt: 1, need: true, status: 'open', driver: null });
   for (const who of ['boss', 'alice']) {
@@ -654,4 +661,19 @@ test('адміністратор призначає керівника проє�
   await assertFails(updateDoc(doc(b, 'users/lena'), { kind: 'hr', role: 'hr' }));
   await assertSucceeds(updateDoc(doc(b, 'projects/mlesna'), { leads: ['olga'], updatedAt: 2 }));
   await assertFails(setDoc(doc(as('newbie'), 'users/newbie'), { ...profile('Новий', 'pending'), leads: ['lena'] }));
+});
+
+test('кадри й керівник проєкту змінюють і видаляють будь-яку подію свого проєкту', async () => {
+  await seedLead();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'users/olha'), { ...profile('Ольга', 'hr'), kind: 'hr' });
+    await setDoc(doc(db, 'projects/strumet'), project(['alice'], { leads: ['lena'], hr: ['olha'] }));
+    await setDoc(doc(db, 'events/a1'), event('strumet', 'alice'));
+    await setDoc(doc(db, 'events/a2'), event('strumet', 'alice'));
+  });
+  await assertSucceeds(updateDoc(doc(as('olha'), 'events/a1'), { title: 'Кадри змінили', updatedAt: 2 }));
+  await assertSucceeds(updateDoc(doc(as('lena'), 'events/a1'), { title: 'Керівник змінив', updatedAt: 3 }));
+  await assertSucceeds(deleteDoc(doc(as('olha'), 'events/a1')));
+  await assertSucceeds(deleteDoc(doc(as('lena'), 'events/a2')));
 });

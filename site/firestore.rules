@@ -317,6 +317,20 @@ service cloud.firestore {
       return d.people == null || d.people <= 8;
     }
 
+    // Хто змінює й видаляє будь-яку подію проєкту: адміністратор, кадри й керівник цього проєкту.
+    // Водій — лише свої події (автор); у чужих завданнях — тільки кроки «Беру → Забрав → Виконано».
+    function eventBoss(pid) {
+      let p = get(/databases/$(database)/documents/projects/$(pid)).data;
+      return isManager()
+        || (myRole() == 'hr' && request.auth.uid in p.get('hr', []))
+        || (myRole() == 'lead' && request.auth.uid in p.get('leads', []));
+    }
+
+    function taskStepOnly() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['status', 'driver', 'driverName', 'takenAt', 'startedAt', 'doneAt', 'updatedAt']);
+    }
+
     match /events/{id} {
       allow read: if isManager() || isMember(resource.data.project);
       allow create: if validEvent(request.resource.data)
@@ -334,8 +348,10 @@ service cloud.firestore {
         && (request.resource.data.get('editedBy', '') == resource.data.get('editedBy', '')
           || request.resource.data.get('editedBy', '') == request.auth.uid)
         && taskChangeOk()
-        && (isManager() || isMember(resource.data.project));
-      allow delete: if isManager() || isMember(resource.data.project);
+        && (isManager() || isMember(resource.data.project))
+        && (resource.data.by == request.auth.uid || taskStepOnly() || eventBoss(resource.data.project));
+      allow delete: if isManager()
+        || (isMember(resource.data.project) && (resource.data.by == request.auth.uid || eventBoss(resource.data.project)));
     }
 
     // ---------- Машини ----------

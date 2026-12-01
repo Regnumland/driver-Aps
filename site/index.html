@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071330">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.1.24">
+  <meta name="app-version" content="0.1.25">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -684,12 +684,13 @@
       <label class="check ev-need" id="evNeedBox"><input id="evNeed" type="checkbox" checked> <span><b>Потрібен водій</b><small>Водії побачать завдання і зможуть його взяти</small></span></label>
       <label class="check ev-need" id="evRepeatBox"><input id="evRepeat" type="checkbox"> <span><b class="ih rep-label"><i data-i="repeat"></i> Повторювати щомісяця</b><small>Цього числа щомісяця водіям проєкту — нагадування зранку й перед «Почати роботу»</small></span></label>
       <p id="evBy" class="muted small-text"></p>
+      <p id="evRo" class="ms-note" hidden>Змінити чи видалити цю подію може її автор, кадри або керівник проєкту.</p>
       <p id="evErr" class="err"></p>
       <div class="row">
         <button id="evDel" class="btn danger small" type="button">Видалити</button>
         <span>
           <button id="evCancel" class="btn small" type="button">Скасувати</button>
-          <button class="btn small start" type="submit">Зберегти</button>
+          <button id="evSave" class="btn small start" type="submit">Зберегти</button>
         </span>
       </div>
     </form>

@@ -673,6 +673,7 @@ export default {
 "Зробити «{0}» керівником проєкту? Бачитиме людей, години й кілометраж лише своїх проєктів.":"Make \"{0}\" a project manager? They'll see people, hours and mileage of their own projects only.",
 "Керуватиме проєктами: {0}.":"Will manage projects: {0}.",
 "Признач проєкт у вкладці «Проєкти».":"Assign a project in the \"Projects\" tab.",
+"Змінити чи видалити цю подію може її автор, кадри або керівник проєкту.":"Only its author, HR or the project manager can change or delete this event.",
 "#iosChrome":"You're in Chrome. The easiest way is to open this page in <b>Safari</b>. Chrome works too: the \"Share\" button <span class=\"ico-share\"><i data-i=\"share\"></i></span> on the right of the address bar → \"Add to Home Screen\".",
 "#ios1":"Open <b>driver-aps.web.app</b> in <b>Safari</b>.",
 "#ios2":"Tap <b>\"Share\"</b> <span class=\"ico-share\"><i data-i=\"share\"></i></span> — the square with an up arrow at the bottom of the screen.<br><small>In the new Safari, first tap <b>\"•••\"</b> at the bottom right, then \"Share\".</small>",

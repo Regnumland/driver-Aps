@@ -719,6 +719,8 @@ export const STRINGS = [
   ["Керуватиме проєктами: {0}.", "Будет руководить проектами: {0}.", "Będzie kierować projektami: {0}.", "Will manage projects: {0}."],
   ["Признач проєкт у вкладці «Проєкти».", "Назначь проект во вкладке «Проекты».", "Przypisz projekt w zakładce „Projekty”.", "Assign a project in the \"Projects\" tab."],
 
+  ["Змінити чи видалити цю подію може її автор, кадри або керівник проєкту.", "Изменить или удалить это событие может его автор, кадры или руководитель проекта.", "Zmienić lub usunąć to wydarzenie może jego autor, kadry lub kierownik projektu.", "Only its author, HR or the project manager can change or delete this event."],
+
   // ---------- iPhone: як встановити (HTML) ----------
   ["#iosChrome", "Ты в Chrome. Проще всего — открой эту страницу в <b>Safari</b>. В Chrome тоже можно: кнопка «Поделиться» <span class=\"ico-share\"><i data-i=\"share\"></i></span> справа в адресной строке → «На экран „Домой“».", "Jesteś w Chrome. Najprościej — otwórz tę stronę w <b>Safari</b>. W Chrome też się da: przycisk „Udostępnij” <span class=\"ico-share\"><i data-i=\"share\"></i></span> po prawej w pasku adresu → „Do ekranu początk.”.", "You're in Chrome. The easiest way is to open this page in <b>Safari</b>. Chrome works too: the \"Share\" button <span class=\"ico-share\"><i data-i=\"share\"></i></span> on the right of the address bar → \"Add to Home Screen\"."],
   ["#ios1", "Открой <b>driver-aps.web.app</b> в <b>Safari</b>.", "Otwórz <b>driver-aps.web.app</b> w <b>Safari</b>.", "Open <b>driver-aps.web.app</b> in <b>Safari</b>."],
