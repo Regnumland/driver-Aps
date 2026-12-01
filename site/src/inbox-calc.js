@@ -3,7 +3,7 @@
 //   ctx = { uid, role, projects, events, users, joined: {pid: мс}, since, now }
 // Елемент: { id, at, icon, text, sub, go: { tab, date?, project? } }
 import { dayKey } from './mileage-calc.js';
-import { keyToDate, peopleText } from './calendar-calc.js';
+import { keyToDate, peopleText, occursOn } from './calendar-calc.js';
 import { T, LOCALE } from './i18n.js';
 
 const DAY = 86400000;
@@ -43,12 +43,13 @@ export function buildItems({ uid, role, projects = [], events = [], users = [], 
         items.push({ id: `done-${e.id}-${e.doneAt}`, at: e.doneAt, icon: 'checkCircle', text: T('{0} виконав(ла) «{1}»', e.driverName || T('Водій'), e.title), sub: evSub(e), go });
       }
     }
-    if (e.date === today || e.date === tomorrow) {
-      const when = e.date === today ? T('Сьогодні') : T('Завтра');
+    const soon = occursOn(e, today) ? today : occursOn(e, tomorrow) ? tomorrow : null; // щомісячна — у день повтору
+    if (soon) {
+      const when = soon === today ? T('Сьогодні') : T('Завтра');
       items.push({
-        id: `soon-${e.id}-${e.date}`, at: Math.max(startToday, e.createdAt || 0), icon: 'alarm',
+        id: `soon-${e.id}-${soon}`, at: Math.max(startToday, e.createdAt || 0), icon: 'alarm',
         text: `${when}: ${e.title}${e.time ? T(' о {0}', e.time) : ''}`,
-        sub: [e.people ? peopleText(e.people) : '', proj.get(e.project)?.name].filter(Boolean).join(' · '), go,
+        sub: [e.people ? peopleText(e.people) : '', proj.get(e.project)?.name].filter(Boolean).join(' · '), go: { ...go, date: soon },
       });
     }
   }

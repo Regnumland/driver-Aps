@@ -93,3 +93,19 @@ test('пуш-сповіщення — мовою людини (text(lang))', () 
   assert.match(t.text('ru').body, /в 07:00 · 3 чел\. · Струмет/);
   assert.match(t.text('pl').title, /Potrzebny kierowca/);
 });
+
+test('щомісячне нагадування — зранку водіям проєкту в день повтору', async () => {
+  const { monthlyReminders, monthlyOn } = await import('../functions/messages.js');
+  const e = { id: 'm1', project: 'p1', date: '2026-10-31', time: '', title: 'Фото лічильника', note: 'Надішли керівнику', repeat: 'month' };
+  assert.ok(monthlyOn(e, '2026-11-30'), 'у листопаді — 30-те');
+  assert.ok(monthlyOn(e, '2027-02-28'));
+  assert.ok(!monthlyOn(e, '2026-11-29'));
+  assert.ok(!monthlyOn({ ...e, repeat: undefined }, '2026-11-30'));
+  const users = [{ id: 'a', role: 'driver' }, { id: 'e', role: 'driver', kind: 'emp' }, { id: 'h', role: 'hr', kind: 'hr' }];
+  const [m] = monthlyReminders([e], [{ id: 'p1', name: 'Струмет', members: ['a', 'e'] }], users, '2026-12-31');
+  assert.deepEqual(m.uids, ['a']);
+  assert.equal(m.title, '🔁 Сьогодні: Фото лічильника');
+  assert.equal(m.body, 'Надішли керівнику · Струмет');
+  assert.equal(m.text('pl').title, '🔁 Dziś: Фото лічильника');
+  assert.deepEqual(monthlyReminders([e], [{ id: 'p1', members: ['a'] }], users, '2026-12-30'), []);
+});

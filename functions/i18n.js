@@ -20,7 +20,8 @@ export const DICT = {
   "⛽ Впиши кілометраж за сьогодні": "⛽ Впиши километраж за сегодня",
   "Зміна вже йде годину, а кілометраж на початок дня не вписано.": "Смена идёт уже час, а километраж на начало дня не вписан.",
   "✅ Сповіщення працюють": "✅ Уведомления работают",
-  "Так виглядатимуть оголошення, завдання й нагадування Driver-Aps.": "Так будут выглядеть объявления, задания и напоминания Driver-Aps."
+  "Так виглядатимуть оголошення, завдання й нагадування Driver-Aps.": "Так будут выглядеть объявления, задания и напоминания Driver-Aps.",
+  "🔁 Сьогодні: {0}": "🔁 Сегодня: {0}"
  },
  "pl": {
   "керівник": "kierownik",
@@ -42,7 +43,8 @@ export const DICT = {
   "⛽ Впиши кілометраж за сьогодні": "⛽ Wpisz dzisiejszy przebieg",
   "Зміна вже йде годину, а кілометраж на початок дня не вписано.": "Zmiana trwa już godzinę, a przebieg na początek dnia nie jest wpisany.",
   "✅ Сповіщення працюють": "✅ Powiadomienia działają",
-  "Так виглядатимуть оголошення, завдання й нагадування Driver-Aps.": "Tak będą wyglądać ogłoszenia, zadania i przypomnienia Driver-Aps."
+  "Так виглядатимуть оголошення, завдання й нагадування Driver-Aps.": "Tak będą wyglądać ogłoszenia, zadania i przypomnienia Driver-Aps.",
+  "🔁 Сьогодні: {0}": "🔁 Dziś: {0}"
  },
  "en": {
   "керівник": "manager",
@@ -64,6 +66,7 @@ export const DICT = {
   "⛽ Впиши кілометраж за сьогодні": "⛽ Enter today's mileage",
   "Зміна вже йде годину, а кілометраж на початок дня не вписано.": "Your shift has been running for an hour, but the start-of-day mileage isn't entered.",
   "✅ Сповіщення працюють": "✅ Notifications work",
-  "Так виглядатимуть оголошення, завдання й нагадування Driver-Aps.": "This is how Driver-Aps announcements, tasks and reminders will look."
+  "Так виглядатимуть оголошення, завдання й нагадування Driver-Aps.": "This is how Driver-Aps announcements, tasks and reminders will look.",
+  "🔁 Сьогодні: {0}": "🔁 Today: {0}"
  }
 };

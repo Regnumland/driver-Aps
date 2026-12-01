@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071330">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.1.21">
+  <meta name="app-version" content="0.1.22">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -16,9 +16,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <script>
     try {
-      if (JSON.parse(localStorage.getItem('driver-prefs') || '{}').dark) {
-        document.documentElement.classList.add('theme-dark');
-        document.querySelector('meta[name=theme-color]').content = '#000000';
+      var pr = JSON.parse(localStorage.getItem('driver-prefs') || '{}');
+      var th = pr.theme || (pr.dark ? 'dark' : 'blue');
+      if (th !== 'blue') {
+        document.documentElement.classList.add('theme-' + th);
+        document.querySelector('meta[name=theme-color]').content = th === 'dark' ? '#000000' : '#eef2f8';
       }
       document.documentElement.lang = localStorage.getItem('driver-lang') || 'uk';
     } catch (e) { /* немає доступу */ }
@@ -204,6 +206,7 @@
         <div class="sub" id="sub">&nbsp;</div>
         <button id="mainBtn" class="btn big start"><i data-i="play"></i> Почати роботу</button>
         <button id="breakBtn" class="btn secondary" hidden><i data-i="coffee"></i> Перерва</button>
+        <div id="monthRemind" class="month-remind" aria-live="polite" hidden></div>
         <button id="odoRemind" class="odo-remind" type="button" hidden><i data-i="gauge"></i><span>Впиши кілометраж за сьогодні</span><b>Вписати ›</b></button>
       </section>
 
@@ -575,10 +578,12 @@
           <span><b>Підтвердження перед «Закінчити роботу»</b><small>Захист від випадкового натискання</small></span>
           <input type="checkbox" id="pConfirm">
         </label>
-        <label class="toggle">
-          <span><b>Темна тема</b><small>Чорний фон — менше світить уночі</small></span>
-          <input type="checkbox" id="pDark">
-        </label>
+        <div class="field-label">Тема</div>
+        <div id="sTheme" class="theme-pick" role="radiogroup" aria-label="Тема">
+          <button type="button" class="theme-btn" data-theme="blue" role="radio"><span class="th-prev"><i></i><i></i></span>Темно-синя</button>
+          <button type="button" class="theme-btn" data-theme="dark" role="radio"><span class="th-prev"><i></i><i></i></span>Чорна</button>
+          <button type="button" class="theme-btn" data-theme="light" role="radio"><span class="th-prev"><i></i><i></i></span>Світла</button>
+        </div>
         <label class="toggle">
           <span><b>Великий текст</b><small>Зручніше читати в дорозі</small></span>
           <input type="checkbox" id="pBig">
@@ -668,7 +673,8 @@
       </div>
       <label>Скільки людей <small class="muted">(не більше 8 — 9-те місце водій)</small> <input id="evPeople" type="text" inputmode="numeric" maxlength="3" placeholder="1–8, необов'язково"></label>
       <label>Нотатка <input id="evNote" type="text" maxlength="300" placeholder="Звідки, куди, хто…" autocomplete="off"></label>
-      <label class="check ev-need"><input id="evNeed" type="checkbox" checked> <span><b>Потрібен водій</b><small>Водії побачать завдання і зможуть його взяти</small></span></label>
+      <label class="check ev-need" id="evNeedBox"><input id="evNeed" type="checkbox" checked> <span><b>Потрібен водій</b><small>Водії побачать завдання і зможуть його взяти</small></span></label>
+      <label class="check ev-need" id="evRepeatBox"><input id="evRepeat" type="checkbox"> <span><b class="ih rep-label"><i data-i="repeat"></i> Повторювати щомісяця</b><small>Цього числа щомісяця водіям проєкту — нагадування зранку й перед «Почати роботу»</small></span></label>
       <p id="evBy" class="muted small-text"></p>
       <p id="evErr" class="err"></p>
       <div class="row">
@@ -868,6 +874,14 @@
       <button id="odoAskSave" class="btn big start" type="submit"><i data-i="play"></i> Зберегти і почати роботу</button>
       <button id="odoAskLater" class="btn link" type="button">Пізніше</button>
     </form>
+  </dialog>
+
+  <!-- Щомісячне нагадування: перед першим «Почати роботу» за день -->
+  <dialog id="mrDlg" class="mr-dlg">
+    <h3 class="ih"><span class="rep-tile"><i data-i="repeat"></i></span> Нагадування на сьогодні</h3>
+    <div id="mrList"></div>
+    <p class="muted small-text">Нагадування висітиме на «Мій час», поки не натиснеш «Зроблено».</p>
+    <button id="mrOk" class="btn big start" type="button">Зрозумів</button>
   </dialog>
 
   <!-- Нове оголошення -->

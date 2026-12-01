@@ -641,8 +641,10 @@ export const STRINGS = [
   ["Зручність", "Удобство", "Wygoda", "Comfort"],
   ["Підтвердження перед «Закінчити роботу»", "Подтверждение перед «Закончить работу»", "Potwierdzenie przed „Zakończ pracę”", "Confirm before \"Finish work\""],
   ["Захист від випадкового натискання", "Защита от случайного нажатия", "Ochrona przed przypadkowym kliknięciem", "Protects against accidental taps"],
-  ["Темна тема", "Тёмная тема", "Ciemny motyw", "Dark theme"],
-  ["Чорний фон — менше світить уночі", "Чёрный фон — меньше светит ночью", "Czarne tło — mniej świeci w nocy", "Black background — less glare at night"],
+  ["Тема", "Тема", "Motyw", "Theme"],
+  ["Темно-синя", "Тёмно-синяя", "Granatowy", "Dark blue"],
+  ["Чорна", "Чёрная", "Czarny", "Black"],
+  ["Світла", "Светлая", "Jasny", "Light"],
   ["Великий текст", "Крупный текст", "Duży tekst", "Large text"],
   ["Зручніше читати в дорозі", "Удобнее читать в дороге", "Łatwiej czytać w trasie", "Easier to read on the road"],
   ["Про апку", "О приложении", "O aplikacji", "About the app"],
@@ -682,6 +684,16 @@ export const STRINGS = [
   ["Усе завантажено. Вмикаю нову версію…", "Всё загружено. Включаю новую версию…", "Wszystko pobrane. Włączam nową wersję…", "All downloaded. Switching to the new version…"],
   ["Готово ✓ Перезапускаю апку…", "Готово ✓ Перезапускаю приложение…", "Gotowe ✓ Uruchamiam aplikację ponownie…", "Done ✓ Restarting the app…"],
   ["Готово ✓ Апка оновлена.", "Готово ✓ Приложение обновлено.", "Gotowe ✓ Aplikacja zaktualizowana.", "Done ✓ The app is updated."],
+
+  // ---------- Щомісячні нагадування ----------
+  ["Повторювати щомісяця", "Повторять каждый месяц", "Powtarzaj co miesiąc", "Repeat monthly"],
+  ["Цього числа щомісяця водіям проєкту — нагадування зранку й перед «Почати роботу»", "В это число каждый месяц водителям проекта — напоминание утром и перед «Начать работу»", "Tego dnia każdego miesiąca kierowcy projektu dostaną przypomnienie rano i przed „Zacznij pracę”", "On this day every month, project drivers get a reminder in the morning and before \"Start work\""],
+  ["щомісяця, {0} числа", "каждый месяц, {0} числа", "co miesiąc, {0}. dnia", "monthly, on day {0}"],
+  ["Нагадування на сьогодні", "Напоминание на сегодня", "Przypomnienie na dziś", "Today's reminder"],
+  ["Нагадування висітиме на «Мій час», поки не натиснеш «Зроблено».", "Напоминание будет висеть на «Моё время», пока не нажмёшь «Сделано».", "Przypomnienie będzie widoczne w „Mój czas”, dopóki nie klikniesz „Zrobione”.", "The reminder stays on \"My time\" until you tap \"Done\"."],
+  ["Зроблено", "Сделано", "Zrobione", "Done"],
+  ["Зрозумів", "Понятно", "Rozumiem", "Got it"],
+  ["🔁 Сьогодні: {0}", "🔁 Сегодня: {0}", "🔁 Dziś: {0}", "🔁 Today: {0}"],
 
   // ---------- iPhone: як встановити (HTML) ----------
   ["#iosChrome", "Ты в Chrome. Проще всего — открой эту страницу в <b>Safari</b>. В Chrome тоже можно: кнопка «Поделиться» <span class=\"ico-share\"><i data-i=\"share\"></i></span> справа в адресной строке → «На экран „Домой“».", "Jesteś w Chrome. Najprościej — otwórz tę stronę w <b>Safari</b>. W Chrome też się da: przycisk „Udostępnij” <span class=\"ico-share\"><i data-i=\"share\"></i></span> po prawej w pasku adresu → „Do ekranu początk.”.", "You're in Chrome. The easiest way is to open this page in <b>Safari</b>. Chrome works too: the \"Share\" button <span class=\"ico-share\"><i data-i=\"share\"></i></span> on the right of the address bar → \"Add to Home Screen\"."],

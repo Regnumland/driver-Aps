@@ -8,7 +8,7 @@ import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, kmReminders, warsawKey, testPush } from './messages.js';
+import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, warsawKey, testPush } from './messages.js';
 
 // База — у Варшаві (europe-central2); функції там само
 setGlobalOptions({ region: 'europe-central2', maxInstances: 3 });
@@ -103,6 +103,15 @@ export const remindTomorrow = onSchedule({ schedule: '0 19 * * *', timeZone: TZ 
   if (!events.length) return;
   const [projects, users] = await Promise.all([all('projects'), all('users')]);
   for (const m of tomorrowReminders(events, projects, users, tomorrow)) await send(m);
+});
+
+// Щоранку о 06:00 — щомісячні нагадування («🔁 Сьогодні: фото лічильника») водіям проєкту
+export const remindMonthly = onSchedule({ schedule: '0 6 * * *', timeZone: TZ }, async () => {
+  const today = warsawKey(Date.now());
+  const events = (await db.collection('events').where('repeat', '==', 'month').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  if (!events.length) return;
+  const [projects, users] = await Promise.all([all('projects'), all('users')]);
+  for (const m of monthlyReminders(events, projects, users, today)) await send(m);
 });
 
 // Щопівгодини — «впиши кілометраж», якщо зміна йде годину, а показника за сьогодні немає

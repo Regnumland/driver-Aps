@@ -37,3 +37,26 @@ test('кількість людей і кольори проєктів', () => {
   assert.equal(peopleText(null), '');
   assert.equal(nextColor([{ color: 0 }, { color: 2 }]), 1);
 });
+
+test('щомісячна подія: те саме число щомісяця, 31-ше — останній день місяця', async () => {
+  const { occursOn, expand, monthlyFor, isMonthly } = await import('../site/src/calendar-calc.js');
+  const e = { id: 'm', project: 'p1', date: '2026-10-30', time: '', title: 'Фото лічильника', repeat: 'month' };
+  assert.ok(isMonthly(e));
+  assert.ok(occursOn(e, '2026-10-30'));
+  assert.ok(occursOn(e, '2026-12-30'));
+  assert.ok(!occursOn(e, '2026-09-30'), 'до початку — ні');
+  assert.ok(!occursOn(e, '2026-12-29'));
+  assert.ok(occursOn(e, '2027-02-28'), 'у лютому — останній день');
+  const e31 = { ...e, id: 'n', date: '2026-01-31' };
+  assert.deepEqual(expand([e31], '2026-01-01', '2026-05-31').map((x) => x.date), ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30', '2026-05-31']);
+  assert.equal(expand([e], '2026-11-01', '2026-11-30')[0].base, '2026-10-30');
+  // у сітці й найближчих: звичайні + повтори; щомісячна в «найближчих» — лише раз
+  const one = { id: 'o', date: '2026-12-05', time: '08:00', title: 'Медкомісія' };
+  assert.deepEqual(eventsByDate([e, one], '2026-12-01', '2026-12-31').get('2026-12-30').map((x) => x.id), ['m']);
+  assert.deepEqual(upcoming([e, one], '2026-12-01').map((x) => x.id + x.date), ['o2026-12-05', 'm2026-12-30']);
+  // кому нагадувати: водіям проєкту
+  const projects = [{ id: 'p1', members: ['a'] }, { id: 'p2', members: ['b'] }];
+  assert.deepEqual(monthlyFor([e, one], projects, 'a', '2027-01-30').map((x) => x.id), ['m']);
+  assert.deepEqual(monthlyFor([e], projects, 'b', '2027-01-30'), []);
+  assert.deepEqual(monthlyFor([e], projects, 'a', '2027-01-29'), []);
+});

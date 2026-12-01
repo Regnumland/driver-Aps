@@ -11,10 +11,18 @@ const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
 
 // ---------- Налаштування на цьому пристрої (localStorage) ----------
 const PREFS_KEY = 'driver-prefs';
-const DEFAULTS = { confirmEnd: true, bigText: false, dark: false };
+const DEFAULTS = { confirmEnd: true, bigText: false, theme: 'blue' };
+// Теми: темно-синя (звичайна), чорна, світла. Колір смужки браузера/телефона для кожної
+const THEMES = { blue: '#071330', dark: '#000000', light: '#eef2f8' };
 
 export const prefs = (() => {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch { /* сховище недоступне */ }
+  const p = { ...DEFAULTS, ...saved };
+  if (saved.dark && !saved.theme) p.theme = 'dark'; // у 0.1.21 був перемикач «Темна тема»
+  delete p.dark;
+  if (!THEMES[p.theme]) p.theme = 'blue';
+  return p;
 })();
 
 function savePrefs() {
@@ -24,13 +32,17 @@ function savePrefs() {
 
 export function applyPrefs() {
   document.documentElement.classList.toggle('big-text', !!prefs.bigText);
-  document.documentElement.classList.toggle('theme-dark', !!prefs.dark);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', prefs.dark ? '#000000' : '#071330');
+  for (const t of Object.keys(THEMES)) document.documentElement.classList.toggle('theme-' + t, t !== 'blue' && prefs.theme === t);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEMES[prefs.theme]);
+  for (const b of document.querySelectorAll('#sTheme .theme-btn')) {
+    b.classList.toggle('on', b.dataset.theme === prefs.theme);
+    b.setAttribute('aria-checked', String(b.dataset.theme === prefs.theme));
+  }
 }
 
 $('pConfirm').addEventListener('change', (e) => { prefs.confirmEnd = e.target.checked; savePrefs(); });
 $('pBig').addEventListener('change', (e) => { prefs.bigText = e.target.checked; savePrefs(); });
-$('pDark').addEventListener('change', (e) => { prefs.dark = e.target.checked; savePrefs(); });
+for (const b of document.querySelectorAll('#sTheme .theme-btn')) b.addEventListener('click', () => { prefs.theme = b.dataset.theme; savePrefs(); });
 
 // ---------- Мова ----------
 // Підпис під назвою — та сама мова українською (щоб керівник розумів, що вибрав працівник)
@@ -104,7 +116,6 @@ export function showSettings(p) {
   $('sPassForm').reset();
   $('pConfirm').checked = !!prefs.confirmEnd;
   $('pBig').checked = !!prefs.bigText;
-  $('pDark').checked = !!prefs.dark;
   $('sVer').textContent = VERSION_LABEL;
   $('sAppUrl').textContent = APP_URL;
   $('sCopyUrl').textContent = T('Скопіювати посилання');

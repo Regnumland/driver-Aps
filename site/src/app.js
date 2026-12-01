@@ -15,6 +15,7 @@ import { refresh as refreshInstall, isInstalled } from './install.js';
 import { VERSION, VERSION_LABEL } from './version.js';
 import { hydrateIcons, setIconText } from './icons.js';
 import { initOdo, startOdo, stopOdo, needsOdo, askOdo, renderRemind } from './odo.js';
+import { startMonthly, stopMonthly, needsMonthly, askMonthly } from './monthly.js';
 import { startNotices, stopNotices, openNotice } from './notices.js';
 import { initUpdates } from './update.js';
 import { startPush, stopPush, updatePushProfile } from './push.js';
@@ -146,7 +147,8 @@ $('mainBtn').addEventListener('click', () => {
   } else {
     // Час початку — момент натискання (навіть якщо водій ще вписує кілометраж)
     const begin = () => { if (!active()) store.put({ id: newId(), start: now, end: null, breaks: [], note: '' }); };
-    if (needsOdo()) askOdo(begin); else begin();
+    const odo = () => (needsOdo() ? askOdo(begin) : begin());
+    if (needsMonthly()) askMonthly(odo); else odo(); // спершу щомісячне нагадування, потім кілометраж
   }
 });
 
@@ -464,7 +466,7 @@ function onProfile(p) {
 
   const pending = sameUser ? (store?.queued || []) : [];
   store?.stop();
-  if (!sameUser) { stopManager(); stopCalendar(); stopProjects(); stopCars(); stopInbox(); stopMyTasks(); stopNotices(); stopOdo(); stopPush(); stopFeed(); }
+  if (!sameUser) { stopManager(); stopCalendar(); stopProjects(); stopCars(); stopInbox(); stopMyTasks(); stopNotices(); stopOdo(); stopMonthly(); stopPush(); stopFeed(); }
   profile = p;
   if (!p) {
     store = null;
@@ -492,7 +494,7 @@ function onProfile(p) {
   for (const [op, arg] of pending) store[op](arg); // натискання, зроблені під час запуску
   roleNav(p.role, p.kind);
   setEmpCar(p.kind === 'emp' ? p.uid : null, p.myCar);
-  if (!sameUser) { startFeed(p); startInbox(p); startMyTasks(); startNotices(p); if (p.role !== 'hr') startOdo(p); startPush(p); }
+  if (!sameUser) { startFeed(p); startInbox(p); startMyTasks(); startNotices(p); if (p.role !== 'hr') startOdo(p); startMonthly(p); startPush(p); }
   if (!sameUser) setTab(homeTab(p.role));
   show('main');
   updateModeNote();
@@ -581,6 +583,7 @@ async function boot() {
     startMyTasks();
     startNotices(cached);
     if (cached.role !== 'hr') startOdo(cached);
+    startMonthly(cached);
     startPush(cached);
     setTab(homeTab(cached.role));
     show('main');

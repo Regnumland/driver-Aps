@@ -133,6 +133,30 @@ export function tomorrowReminders(events, projects, users, tomorrow) {
   return out;
 }
 
+// Щомісячні нагадування (подія з repeat: 'month') на сьогодні → водіям проєкту, зранку.
+// День повтору — те саме число, що й перший раз; у коротшому місяці — останній день.
+export function monthlyOn(e, key) {
+  if (e.repeat !== 'month' || key < e.date) return false;
+  const [y, m, d] = key.split('-').map(Number);
+  return d === Math.min(Number(e.date.slice(8)), new Date(Date.UTC(y, m, 0)).getUTCDate());
+}
+export function monthlyReminders(events, projects, users, today) {
+  const drivers = new Set(users.filter((u) => u.role === 'driver' && !u.kind).map((u) => u.id));
+  const proj = new Map(projects.map((p) => [p.id, p]));
+  const out = [];
+  for (const e of events) {
+    const p = proj.get(e.project);
+    if (!p || !monthlyOn(e, today)) continue;
+    const uids = (p.members || []).filter((u) => drivers.has(u));
+    if (!uids.length) continue;
+    out.push(msg({ uids, url: goUrl({ tab: 'driver' }), tag: `month-${e.id}-${today}`, type: 'remind' }, ({ T, at }) => ({
+      title: T('🔁 Сьогодні: {0}', cut(e.title, 60)),
+      body: [at(e.time), e.note ? cut(e.note, 120) : '', p.name].filter(Boolean).join(' · '),
+    })));
+  }
+  return out;
+}
+
 // Почав зміну годину тому, а кілометраж за сьогодні не вписав.
 // Перевірка щопівгодини: беремо зміни, що почались 60–90 хв тому — кожна потрапить рівно раз.
 export function kmReminders(shifts, hasOdo, now) {

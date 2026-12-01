@@ -6,7 +6,8 @@ import { iconText } from './icons.js';
 import { STATUS, statusOf, statusText, actions } from './tasks.js';
 import { startOfMonth } from './time.js';
 import { dayKey } from './mileage-calc.js';
-import { COLORS, monthGrid, eventsByDate, upcoming, keyToDate, peopleText, MAX_PEOPLE } from './calendar-calc.js';
+import { iconText as repText } from './icons.js';
+import { COLORS, monthGrid, eventsByDate, upcoming, keyToDate, peopleText, MAX_PEOPLE, isMonthly } from './calendar-calc.js';
 import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -121,16 +122,21 @@ function renderProjects() {
 function renderGrid() {
   $('calMonth').textContent = cap(monthFmt.format(month));
   const today = dayKey(Date.now());
-  const map = eventsByDate(visible());
+  const days = monthGrid(month);
+  const map = eventsByDate(visible(), days[0].key, days.at(-1).key);
   const grid = $('calGrid');
   grid.replaceChildren();
-  for (const d of monthGrid(month)) {
+  for (const d of days) {
     const list = map.get(d.key) || [];
     const b = el('button', 'cal-d' + (d.inMonth ? '' : ' out') + (d.weekend ? ' we' : '') + (d.key === today ? ' today' : '') + (d.key === selected ? ' sel' : '') + (list.length ? ' has' : ''));
     b.type = 'button';
     b.append(el('span', 'n', String(d.day)));
     const dots = el('span', 'dots');
-    for (const e of list.slice(0, 3)) { const s = el('i'); s.style.background = colorOf(e.project); dots.append(s); }
+    for (const e of list.slice(0, 3)) {
+      const s = el('i', isMonthly(e) ? 'rep' : '');
+      if (isMonthly(e)) s.style.borderColor = colorOf(e.project); else s.style.background = colorOf(e.project); // щомісячна — обідок
+      dots.append(s);
+    }
     if (list.length > 3) dots.append(el('em', '', '+' + (list.length - 3)));
     b.append(dots);
     b.setAttribute('aria-label', `${cap(dayFmt.format(keyToDate(d.key)))}${list.length ? T(', подій: {0}', list.length) : ''}`);
@@ -159,6 +165,7 @@ function item(e, withDate) {
   if (e.byName) meta.push(T('додав(ла): ') + e.byName);
   const m = el('div', 'ev-meta', meta.filter(Boolean).join(' · '));
   if (e.people) iconText(m, 'users', meta.filter(Boolean).join(' · '));
+  if (isMonthly(e)) li.append(repText(el('div', 'ev-rep'), 'repeat', T('щомісяця, {0} числа', Number((e.base || e.date).slice(8)))));
   li.append(m);
   if (e.note) li.append(el('div', 'ev-note', e.note));
   const tb = taskBar(e, user, render);
@@ -201,7 +208,7 @@ export function taskBar(e, me, after) {
 
 function renderDay() {
   $('calDayTitle').textContent = cap(dayFmt.format(keyToDate(selected)));
-  const list = eventsByDate(visible()).get(selected) || [];
+  const list = eventsByDate(visible(), selected, selected).get(selected) || [];
   $('calDayList').replaceChildren(...list.map((e) => item(e, false)));
   $('calDayEmpty').hidden = list.length > 0;
 }
@@ -233,19 +240,31 @@ function openEvent(e) {
   sel.value = e?.project || filter || own[0]?.id || '';
   $('evProjLabel').hidden = own.length < 2 && !!sel.value;
   $('evTitle').textContent = e ? T('Подія') : T('Нова подія');
-  $('evDate').value = e?.date || selected;
+  $('evDate').value = e?.base || e?.date || selected; // щомісячна — дата першого разу
   $('evTime').value = e?.time || '';
   $('evWhat').value = e?.title || '';
   $('evPeople').value = e?.people ?? '';
   $('evNote').value = e?.note || '';
   $('evNeed').checked = e ? !!e.need : true;
-  $('evNeed').disabled = !!(e && statusOf(e) && statusOf(e) !== 'open'); // взяте завдання не перетворити на подію
+  $('evRepeat').checked = !!(e && isMonthly(e));
+  $('evRepeatBox').hidden = !!(e && statusOf(e) && statusOf(e) !== 'open');
+  syncRepeat();
+  if (e && statusOf(e) && statusOf(e) !== 'open') $('evNeed').disabled = true; // взяте завдання не перетворити на подію
   $('evBy').textContent = [e?.byName && T('Додав(ла): {0}', e.byName), e?.editedByName && T('змінив(ла): {0}', e.editedByName)].filter(Boolean).join(' · ');
   $('evDel').hidden = !e;
   $('evErr').textContent = '';
   $('evDlg').showModal();
   if (!e) $('evWhat').focus();
 }
+
+// Щомісячне нагадування — не завдання «Потрібен водій» (його не беруть, воно просто нагадує)
+function syncRepeat() {
+  const rep = $('evRepeat').checked;
+  if (rep) $('evNeed').checked = false;
+  $('evNeed').disabled = rep;
+  $('evNeedBox').classList.toggle('off', rep);
+}
+$('evRepeat').addEventListener('change', syncRepeat);
 
 $('calAdd').addEventListener('click', () => openEvent(null));
 $('evCancel').addEventListener('click', () => $('evDlg').close());
@@ -285,8 +304,9 @@ $('evForm').addEventListener('submit', (ev) => {
     by: editing?.by || user.uid,
     byName: editing?.byName || user.name || '',
     createdAt: editing?.createdAt || now,
-    need: $('evNeed').checked,
+    need: $('evRepeat').checked ? false : $('evNeed').checked,
   };
+  if ($('evRepeat').checked) e.repeat = 'month';
   // Стан завдання не змінюється при редагуванні тексту
   for (const k of ['status', 'driver', 'driverName', 'takenAt', 'startedAt', 'doneAt']) if (editing && k in editing) e[k] = editing[k];
   // Нова подія: статус «вільне» за замовчуванням (поля status/driver не потрібні)

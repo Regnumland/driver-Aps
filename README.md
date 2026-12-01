@@ -122,6 +122,12 @@ JSON-ключ сервісного акаунта з Firebase Console → Projec
 і ролі сервісного акаунта: Cloud Functions Admin, Cloud Run Admin, Service Account User,
 Artifact Registry Administrator, Eventarc Admin, Service Usage Admin, Project IAM Admin.
 
+## Щомісячні нагадування
+
+У вікні події календаря — «Повторювати щомісяця» (значок `repeat`) (`events/{id}.repeat = 'month'`): подія повторюється
+того ж числа щомісяця (31-ше в коротшому місяці — останній день). Того дня водіям проєкту о 06:00 приходить пуш
+(`remindMonthly`), на «Мій час» висить картка до «Зроблено», а перше «Почати роботу» за день спершу показує нагадування.
+
 ## Мови
 
 Апка — українською, російською, польською й англійською

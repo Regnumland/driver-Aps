@@ -213,7 +213,7 @@ service cloud.firestore {
 
     function validEvent(d) {
       return d.keys().hasOnly(['project', 'date', 'time', 'title', 'people', 'note', 'by', 'byName', 'editedBy', 'editedByName', 'editedAt',
-          'need', 'status', 'driver', 'driverName', 'takenAt', 'startedAt', 'doneAt', 'createdAt', 'updatedAt'])
+          'need', 'status', 'driver', 'driverName', 'takenAt', 'startedAt', 'doneAt', 'createdAt', 'updatedAt', 'repeat'])
         && d.project is string
         && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && d.time is string && (d.time == '' || d.time.matches('[0-9]{2}:[0-9]{2}'))
@@ -223,6 +223,8 @@ service cloud.firestore {
         && d.by is string && d.byName is string && d.byName.size() <= 60
         && (!('editedByName' in d) || (d.editedByName is string && d.editedByName.size() <= 60))
         && (!('need' in d) || d.need is bool)
+        // Щомісячне нагадування — не завдання (його не беруть)
+        && (!('repeat' in d) || (d.repeat == 'month' && d.get('need', false) == false))
         && d.get('status', 'open') in ['open', 'taken', 'onway', 'done']
         && (d.get('driver', null) == null || d.driver is string)
         && (!('driverName' in d) || (d.driverName is string && d.driverName.size() <= 60))

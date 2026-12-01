@@ -524,3 +524,13 @@ test('мова профілю — лише своя і лише з дозвол�
   await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { lang: 5 }));
   await assertFails(updateDoc(doc(as('bob'), 'users/alice'), { lang: 'pl' }));
 });
+
+test('щомісячне нагадування: лише repeat «month» і не завдання', async () => {
+  await seedProjects();
+  const db = as('boss');
+  await assertSucceeds(setDoc(doc(db, 'events/m1'), event('strumet', 'boss', { repeat: 'month', need: false })));
+  await assertSucceeds(setDoc(doc(as('bob'), 'events/m2'), event('strumet', 'bob', { repeat: 'month' })));
+  await assertFails(setDoc(doc(db, 'events/m3'), event('strumet', 'boss', { repeat: 'week' })));
+  await assertFails(setDoc(doc(db, 'events/m4'), event('strumet', 'boss', { repeat: 'month', need: true })));
+  await assertFails(setDoc(doc(as('bob'), 'events/m5'), event('mlesna', 'bob', { repeat: 'month' })));
+});

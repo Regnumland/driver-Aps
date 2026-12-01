@@ -1,5 +1,7 @@
 // Календар — чиста логіка без DOM (tests/calendar.test.mjs).
-// Подія: { id, project, date: 'РРРР-ММ-ДД', time: 'ГГ:ХХ' | '', title, people|null, note, by, byName }
+// Подія: { id, project, date: 'РРРР-ММ-ДД', time: 'ГГ:ХХ' | '', title, people|null, note, by, byName, repeat? }
+// repeat: 'month' — щомісячне нагадування: того ж числа щомісяця, починаючи з date
+// (31-ше в коротшому місяці — останній день місяця). Повтор у списках — копія з date = день повтору і base = date.
 import { dayKey } from './mileage-calc.js';
 import { plural } from './i18n.js';
 
@@ -28,19 +30,62 @@ export function monthGrid(monthStart) {
 
 export const byTime = (a, b) => (a.date + (a.time || '99:99') + a.title).localeCompare(b.date + (b.time || '99:99') + b.title);
 
-// Map(дата → події за часом)
-export function eventsByDate(events) {
+export const isMonthly = (e) => e.repeat === 'month';
+const pad = (n) => String(n).padStart(2, '0');
+const lastDay = (y, m) => new Date(y, m, 0).getDate(); // m: 1–12
+
+// День повтору щомісячної події в місяці 'РРРР-ММ'
+function monthKey(e, ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return `${ym}-${pad(Math.min(Number(e.date.slice(8)), lastDay(y, m)))}`;
+}
+
+// Чи припадає подія на цей день
+export function occursOn(e, key) {
+  if (!isMonthly(e)) return e.date === key;
+  return key >= e.date && monthKey(e, key.slice(0, 7)) === key;
+}
+
+// Події в діапазоні днів [from, to] (включно): щомісячні — копія на кожен день повтору
+export function expand(events, from, to) {
+  const out = [];
+  for (const e of events) {
+    if (!isMonthly(e)) { if (e.date >= from && e.date <= to) out.push(e); continue; }
+    let [y, m] = (from > e.date ? from : e.date).slice(0, 7).split('-').map(Number);
+    for (let i = 0; i < 400; i++) {
+      const k = monthKey(e, `${y}-${pad(m)}`);
+      if (k > to) break;
+      if (k >= from && k >= e.date) out.push({ ...e, date: k, base: e.date });
+      if (++m > 12) { m = 1; y++; }
+    }
+  }
+  return out;
+}
+
+// Map(дата → події за часом) для днів [from, to]
+export function eventsByDate(events, from = '0000-01-01', to = '9999-12-31') {
   const m = new Map();
-  for (const e of [...events].sort(byTime)) {
+  for (const e of expand(events, from, to).sort(byTime)) {
     if (!m.has(e.date)) m.set(e.date, []);
     m.get(e.date).push(e);
   }
   return m;
 }
 
-// Найближчі події від сьогодні (включно)
+// Найближчі події від сьогодні (включно); щомісячна — лише найближчий повтор
 export function upcoming(events, todayKey, limit = 8) {
-  return events.filter((e) => e.date >= todayKey).sort(byTime).slice(0, limit);
+  const [y, m] = todayKey.split('-').map(Number);
+  const to = `${y + 1}-${pad(m)}-01`;
+  const seen = new Set();
+  return expand(events, todayKey, to).sort(byTime)
+    .filter((e) => !isMonthly(e) || (!seen.has(e.id) && seen.add(e.id)))
+    .slice(0, limit);
+}
+
+// Щомісячні нагадування на сьогодні для людини (водій проєкту)
+export function monthlyFor(events, projects, uid, key) {
+  const mine = new Set(projects.filter((p) => (p.members || []).includes(uid)).map((p) => p.id));
+  return events.filter((e) => isMonthly(e) && mine.has(e.project) && occursOn(e, key)).sort(byTime);
 }
 
 export const keyToDate = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
