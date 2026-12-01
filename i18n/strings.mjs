@@ -695,6 +695,30 @@ export const STRINGS = [
   ["Зрозумів", "Понятно", "Rozumiem", "Got it"],
   ["🔁 Сьогодні: {0}", "🔁 Сегодня: {0}", "🔁 Dziś: {0}", "🔁 Today: {0}"],
 
+  // ---------- Ролі: адміністратор і керівник проєкту ----------
+  ["Адміністратор", "Администратор", "Administrator", "Administrator"],
+  ["адміністратор", "администратор", "administrator", "administrator"],
+  ["Керівник проєкту", "Руководитель проекта", "Kierownik projektu", "Project manager"],
+  ["керівник проєкту", "руководитель проекта", "kierownik projektu", "project manager"],
+  ["Новий керівник проєкту", "Новый руководитель проекта", "Nowy kierownik projektu", "New project manager"],
+  ["Керівники", "Руководители", "Kierownicy", "Managers"],
+  ["Керівники:", "Руководители:", "Kierownicy:", "Managers:"],
+  ["Керівники проєкту", "Руководители проекта", "Kierownicy projektu", "Project managers"],
+  ["Додати керівника проєкту", "Добавить руководителя проекта", "Dodaj kierownika projektu", "Add project manager"],
+  ["Ще немає керівників проєктів.", "Ещё нет руководителей проектов.", "Nie ma jeszcze kierowników projektów.", "No project managers yet."],
+  ["Ще немає керівників проєкту.", "Ещё нет руководителей проекта.", "Nie ma jeszcze kierowników projektu.", "No project managers yet."],
+  ["Ще не призначено на проєкт", "Ещё не назначен на проект", "Nie przypisano jeszcze do projektu", "Not assigned to a project yet"],
+  ["Тебе ще не призначили на жоден проєкт. Попроси адміністратора.", "Тебя ещё не назначили ни на один проект. Попроси администратора.", "Nie przypisano cię jeszcze do żadnego projektu. Poproś administratora.", "You haven't been assigned to a project yet. Ask the administrator."],
+  ["Керівника проєкту додано. Передай дані для входу й признач його на проєкт у вкладці «Проєкти»:", "Руководитель проекта добавлен. Передай данные для входа и назначь его на проект во вкладке «Проекты»:", "Dodano kierownika projektu. Przekaż dane do logowania i przypisz go do projektu w zakładce „Projekty”:", "Project manager added. Share the login details and assign them to a project in the \"Projects\" tab:"],
+  ["Керівник проєкту бачить і веде лише свої проєкти: людей, їхні години й кілометраж, виправлення змін, календар, машини й оголошення. Резервних копій, інших проєктів і налаштувань розробки не бачить. Призначити на проєкт — у вкладці «Проєкти».", "Руководитель проекта видит и ведёт только свои проекты: людей, их часы и километраж, исправление смен, календарь, машины и объявления. Резервных копий, других проектов и настроек разработки не видит. Назначить на проект — во вкладке «Проекты».", "Kierownik projektu widzi i prowadzi tylko swoje projekty: ludzi, ich godziny i przebieg, poprawki zmian, kalendarz, auta i ogłoszenia. Nie widzi kopii zapasowych, innych projektów ani ustawień programistycznych. Przypisanie do projektu — w zakładce „Projekty”.", "A project manager sees and runs only their own projects: people, their hours and mileage, shift fixes, calendar, cars and announcements. They don't see backups, other projects or development settings. Assign to a project in the \"Projects\" tab."],
+  ["Керівник проєкту бачить лише свої проєкти: людей, їхні години й кілометраж, календар і машини.", "Руководитель проекта видит только свои проекты: людей, их часы и километраж, календарь и машины.", "Kierownik projektu widzi tylko swoje projekty: ludzi, ich godziny i przebieg, kalendarz i auta.", "A project manager sees only their own projects: people, their hours and mileage, calendar and cars."],
+
+  ["→ у керівники", "→ в руководители", "→ na kierownika", "→ to managers"],
+  ["Зробити керівником проєкту (веде лише свої проєкти)", "Сделать руководителем проекта (ведёт только свои проекты)", "Zmień na kierownika projektu (prowadzi tylko swoje projekty)", "Make a project manager (runs only their own projects)"],
+  ["Зробити «{0}» керівником проєкту? Бачитиме людей, години й кілометраж лише своїх проєктів.", "Сделать «{0}» руководителем проекта? Будет видеть людей, часы и километраж только своих проектов.", "Zmienić „{0}” na kierownika projektu? Będzie widzieć ludzi, godziny i przebieg tylko swoich projektów.", "Make \"{0}\" a project manager? They'll see people, hours and mileage of their own projects only."],
+  ["Керуватиме проєктами: {0}.", "Будет руководить проектами: {0}.", "Będzie kierować projektami: {0}.", "Will manage projects: {0}."],
+  ["Признач проєкт у вкладці «Проєкти».", "Назначь проект во вкладке «Проекты».", "Przypisz projekt w zakładce „Projekty”.", "Assign a project in the \"Projects\" tab."],
+
   // ---------- iPhone: як встановити (HTML) ----------
   ["#iosChrome", "Ты в Chrome. Проще всего — открой эту страницу в <b>Safari</b>. В Chrome тоже можно: кнопка «Поделиться» <span class=\"ico-share\"><i data-i=\"share\"></i></span> справа в адресной строке → «На экран „Домой“».", "Jesteś w Chrome. Najprościej — otwórz tę stronę w <b>Safari</b>. W Chrome też się da: przycisk „Udostępnij” <span class=\"ico-share\"><i data-i=\"share\"></i></span> po prawej w pasku adresu → „Do ekranu początk.”.", "You're in Chrome. The easiest way is to open this page in <b>Safari</b>. Chrome works too: the \"Share\" button <span class=\"ico-share\"><i data-i=\"share\"></i></span> on the right of the address bar → \"Add to Home Screen\"."],
   ["#ios1", "Открой <b>driver-aps.web.app</b> в <b>Safari</b>.", "Otwórz <b>driver-aps.web.app</b> w <b>Safari</b>.", "Open <b>driver-aps.web.app</b> in <b>Safari</b>."],

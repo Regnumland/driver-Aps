@@ -42,8 +42,8 @@ function render() {
           : T('Цей браузер не підтримує сповіщення. Спробуй Chrome або встанови апку.');
   // Які види сповіщень показувати цій людині
   const driver = me.role === 'driver' && !me.kind;
-  const worker = me.role === 'driver' || me.role === 'manager'; // ті, хто має «Мій час» і кілометраж
-  const show = { notice: true, task: driver, remind: driver, km: worker, step: me.role === 'manager' || me.role === 'hr', pending: me.role === 'manager' };
+  const worker = ['driver', 'manager', 'lead'].includes(me.role); // ті, хто має «Мій час» і кілометраж
+  const show = { notice: true, task: driver, remind: driver, km: worker, step: ['manager', 'hr', 'lead'].includes(me.role), pending: me.role === 'manager' };
   const prefs = me.pushPrefs || {};
   for (const row of $('sPushKinds').querySelectorAll('[data-kind]')) {
     row.hidden = !show[row.dataset.kind];

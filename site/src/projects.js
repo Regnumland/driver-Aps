@@ -28,7 +28,11 @@ const empStaff = () => users.filter((u) => u.kind === 'emp').sort(byName);
 // Працівники проєкту — окремо (emps): лише у списку проєкту, без календаря й оголошень проєкту
 // (календар, завдання й оголошення проєкту — лише для водіїв і кадрів у members / hr)
 const empIds = (p) => new Set(p.emps || []);
+const leadStaff = () => users.filter((u) => u.kind === 'lead').sort(byName);
 const isManager = () => role === 'manager';
+// Керівник проєкту: свої проєкти — склад водіїв і працівників (назву, кадри й керівників змінює адміністратор)
+const isLead = () => role === 'lead';
+const canEdit = () => isManager() || isLead();
 
 function showError(e) {
   console.error(e);
@@ -51,15 +55,35 @@ export function stopProjects() {
   $('projDlg').open && $('projDlg').close();
 }
 
-function save(p) {
-  const names = Object.fromEntries([...p.members, ...p.hr, ...(p.emps || [])].map((uid) => [uid, nameOf(uid, p).slice(0, 60)]));
-  return cloud.putProject({ ...p, names }).catch(showError);
+async function save(p) {
+  const names = Object.fromEntries([...p.members, ...(p.hr || []), ...(p.emps || []), ...(p.leads || [])].map((uid) => [uid, nameOf(uid, p).slice(0, 60)]));
+  if (!isLead()) return cloud.putProject({ ...p, names }).catch(showError);
+  // Керівник проєкту: правила бази дозволяють додавати людей по одному — зберігаємо кроками
+  const old = projects.find((x) => x.id === p.id);
+  if (!old) return;
+  const has = (list, u) => (list || []).includes(u);
+  let cur = { ...old, names, members: old.members.filter((u) => has(p.members, u)), emps: (old.emps || []).filter((u) => has(p.emps, u)), hr: (old.hr || []).filter((u) => has(p.hr, u)) };
+  try {
+    await cloud.putProject(cur); // спершу — хто вибув
+    for (const u of p.members.filter((x) => !has(cur.members, x))) {
+      cur = { ...cur, members: [...cur.members, u] };
+      await cloud.putProject(cur);
+    }
+    for (const u of (p.emps || []).filter((x) => !has(cur.emps, x))) {
+      cur = { ...cur, emps: [...cur.emps, u] };
+      await cloud.putProject(cur);
+    }
+    for (const u of (p.hr || []).filter((x) => !has(cur.hr, x))) {
+      cur = { ...cur, hr: [...cur.hr, u] };
+      await cloud.putProject(cur);
+    }
+  } catch (e) { showError(e); }
 }
 
 function render() {
   if ($('projectsView').hidden) return;
   const today = dayKey(Date.now());
-  $('projAdd').hidden = !isManager();
+  $('projAdd').hidden = !isManager(); // нові проєкти — лише адміністратор
   const list = $('projList');
   list.replaceChildren();
   for (const p of projects) {
@@ -90,6 +114,12 @@ function render() {
       }
       li.append(er);
     }
+    if (p.leads?.length) {
+      const ld = el('div', 'proj-team proj-lead');
+      ld.append(iconText(el('span', 'muted small-text ih'), 'userCheck', T('Керівники:')));
+      for (const uid of p.leads) ld.append(el('span', 'pchip lead', nameOf(uid, p) || '…'));
+      li.append(ld);
+    }
     if (p.hr?.length) {
       const hr = el('div', 'proj-team proj-hr');
       hr.append(iconText(el('span', 'muted small-text ih'), 'idcard', T('Кадри:')));
@@ -117,9 +147,9 @@ function render() {
         save({ ...p, members: [...new Set([...(p.members || []), uid])] });
       }, T('Новий водій · {0}', p.name));
     });
-    if (isManager()) foot.append(add);
+    if (canEdit()) foot.append(add);
     li.append(foot);
-    if (!isManager()) { li.classList.add('static'); list.append(li); continue; }
+    if (!canEdit()) { li.classList.add('static'); list.append(li); continue; }
     li.addEventListener('click', () => openProject(p));
     li.addEventListener('keydown', (k) => { if (k.key === 'Enter' && k.target === li) openProject(p); });
     list.append(li);
@@ -157,6 +187,14 @@ function openProject(p) {
   $('projTitle').textContent = p ? T('Проєкт') : T('Новий проєкт');
   $('projName').value = p?.name || '';
   renderSwatches();
+  // Керівник проєкту: назва й колір — лише для перегляду; керівників не бачить (кадри — веде сам)
+  $('projName').disabled = isLead();
+  $('projColors').classList.toggle('locked', isLead());
+
+  $('projLeadsBox').hidden = isLead();
+  const ls = leadStaff();
+  $('projLeads').replaceChildren(...ls.map((u) => driverRow(u.id, u.name || u.email, !!p?.leads?.includes(u.id), u.role === 'disabled')));
+  $('projNoLeads').hidden = ls.length > 0;
   const box = $('projDrivers');
   const ds = drivers();
   box.replaceChildren(...ds.map((u) => driverRow(u.id, u.name || u.email, !!p?.members?.includes(u.id), u.role === 'disabled')));
@@ -167,7 +205,7 @@ function openProject(p) {
   const em = empStaff();
   $('projEmps').replaceChildren(...em.map((u) => driverRow(u.id, u.name || u.email, !!p?.emps?.includes(u.id), u.role === 'disabled')));
   $('projNoEmps').hidden = em.length > 0;
-  $('projDel').hidden = !p;
+  $('projDel').hidden = !p || !isManager();
   $('projDlgErr').textContent = '';
   $('projDlg').showModal();
   if (!p) $('projName').focus();
@@ -204,6 +242,15 @@ $('projNewEmp').addEventListener('click', () => {
   }, T('Новий працівник'), 'emp');
 });
 
+// Новий керівник проєкту (лише адміністратор)
+$('projNewLead').addEventListener('click', () => {
+  openAddDriver((uid, name) => {
+    extra.set(uid, name);
+    $('projLeads').prepend(driverRow(uid, name, true, false));
+    $('projNoLeads').hidden = true;
+  }, T('Новий керівник проєкту'), 'lead');
+});
+
 $('projDel').addEventListener('click', async () => {
   if (!editing) return;
   const n = events.filter((e) => e.project === editing.id).length;
@@ -223,6 +270,11 @@ $('projForm').addEventListener('submit', (ev) => {
   const members = [...new Set([...$('projDrivers').querySelectorAll('input:checked')].map((c) => c.value))];
   const hr = [...new Set([...$('projHr').querySelectorAll('input:checked')].map((c) => c.value))];
   const emps = [...new Set([...$('projEmps').querySelectorAll('input:checked')].map((c) => c.value))];
-  save({ id: editing?.id || newId(), name, members, hr, emps, color, createdAt: editing?.createdAt || Date.now() });
+  const leads = [...new Set([...$('projLeads').querySelectorAll('input:checked')].map((c) => c.value))];
+  if (isLead()) {
+    save({ ...editing, members, emps, hr });
+  } else {
+    save({ id: editing?.id || newId(), name, members, hr, emps, leads, color, createdAt: editing?.createdAt || Date.now() });
+  }
   $('projDlg').close();
 });

@@ -35,7 +35,8 @@ export function startFeed(profile) {
     }
     emit();
   }, fail));
-  if (manager) stops.push(cloud.watchUsers((list) => { state.users = list; emit(); }, fail));
+  // Люди: адміністратору — усі, керівнику проєкту — його проєктів
+  if (manager || profile.role === 'lead') stops.push(cloud.watchUsers((list) => { state.users = list; emit(); }, fail));
   // Оголошення: помилку (напр., ще не оновлені правила) не показуємо в календарі — лише в консолі
   // Машини: керівнику — усі, водію — своя (кадрам не потрібні)
   // Машини фірми (працівнику теж — йому можуть дати машину фірми на час)

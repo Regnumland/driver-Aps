@@ -41,7 +41,7 @@ for (const el of document.querySelectorAll('[data-version]')) el.textContent = V
 // У хмарі ще: uid, driverName, updatedAt.
 const KEY = 'driver-shifts-v1';
 // Ролі з доступом до апки (решта — «очікує підтвердження» / «доступ закрито»)
-const ACTIVE = ['driver', 'manager', 'hr'];
+const ACTIVE = ['driver', 'manager', 'hr', 'lead'];
 const $ = (id) => document.getElementById(id);
 
 let shifts = [];
@@ -335,9 +335,10 @@ function setTab(tab) {
   $('calendarView').hidden = tab !== 'calendar';
   $('projectsView').hidden = tab !== 'projects';
   $('carsView').hidden = tab !== 'cars';
-  if (tab === 'cars' && profile?.role === 'manager') startCars(); else stopCars();
+  const boss = profile?.role === 'manager' || profile?.role === 'lead'; // адміністратор або керівник проєкту
+  if (tab === 'cars' && boss) startCars(profile); else stopCars();
   if (tab === 'calendar') startCalendar(profile); else stopCalendar();
-  if (tab === 'projects' && (profile?.role === 'manager' || profile?.role === 'hr')) startProjects(profile); else stopProjects();
+  if (tab === 'projects' && (boss || profile?.role === 'hr')) startProjects(profile); else stopProjects();
   if (tab === 'mileage') startMileage(profile); else stopMileage();
   if (tab === 'settings') { showSettings(profile); refreshInstall(); }
   if (tab === 'manager') {
@@ -352,19 +353,21 @@ $('menuBtn').addEventListener('click', () => document.body.classList.add('menu-o
 $('scrim').addEventListener('click', closeMenu);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 
-const ROLE_NAMES = { manager: T('Керівник'), driver: T('Водій'), hr: T('Кадри') };
+const ROLE_NAMES = { manager: T('Адміністратор'), lead: T('Керівник проєкту'), driver: T('Водій'), hr: T('Кадри') };
 
 // Меню за роллю. Кадри: лише Календар, Проєкти (свої, перегляд) і Налаштування.
-const homeTab = (role) => (role === 'hr' ? 'calendar' : 'driver');
+// Керівник проєкту — як адміністратор, але лише свої проєкти; починає з «Персоналу».
+const homeTab = (role) => ({ hr: 'calendar', lead: 'manager' }[role] || 'driver');
 // Працівник (kind 'emp'): лише «Мій час», «Кілометраж» і «Налаштування» (календар і проєкти — для водіїв)
 function roleNav(role, kind) {
   const nav = (tab) => document.querySelector(`.side-nav [data-tab=${tab}]`);
   nav('calendar').hidden = kind === 'emp';
   nav('driver').hidden = role === 'hr';
   nav('mileage').hidden = role === 'hr';
-  $('navManager').hidden = role !== 'manager';
-  $('navProjects').hidden = role !== 'manager' && role !== 'hr';
-  $('navCars').hidden = role !== 'manager';
+  const boss = role === 'manager' || role === 'lead';
+  $('navManager').hidden = !boss;
+  $('navProjects').hidden = !boss && role !== 'hr';
+  $('navCars').hidden = !boss;
 }
 function fillUser(p) {
   $('userName').textContent = p ? p.name : T('Цей пристрій');
@@ -494,6 +497,7 @@ function onProfile(p) {
   for (const [op, arg] of pending) store[op](arg); // натискання, зроблені під час запуску
   roleNav(p.role, p.kind);
   setEmpCar(p.kind === 'emp' ? p.uid : null, p.myCar);
+  cloud.setScope(p);
   if (!sameUser) { startFeed(p); startInbox(p); startMyTasks(); startNotices(p); if (p.role !== 'hr') startOdo(p); startMonthly(p); startPush(p); }
   if (!sameUser) setTab(homeTab(p.role));
   show('main');
@@ -578,6 +582,7 @@ async function boot() {
     store = queuedStore();
     roleNav(cached.role, cached.kind);
     setEmpCar(cached.kind === 'emp' ? cached.uid : null, cached.myCar);
+    cloud.setScope(cached);
     startFeed(cached);
     startInbox(cached);
     startMyTasks();

@@ -754,6 +754,7 @@ html.big-text .task-st { font-size: 15px; }
 .staff-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; padding: 12px 8px; }
 .staff-seg .cnt:not(:empty) { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--cnt-bg); font-size: 13px; }
 .staff-seg button:not(.on) .cnt:not(:empty) { background: var(--line); }
+#managerView[data-staff="lead"] .st-drv, #managerView[data-staff="lead"] .st-hr, #managerView:not([data-staff="lead"]) .st-lead,
 #managerView[data-staff="hr"] .st-drv, #managerView[data-staff="drivers"] .st-hr, #managerView[data-staff="emp"] .st-hr,
 #managerView[data-staff="emp"] .st-only-drv, #managerView:not([data-staff="emp"]) .st-emp { display: none !important; }
 #managerView[data-staff="emp"] .st-emp:not([hidden]) { display: block; }
@@ -1169,3 +1170,12 @@ h3 .rep-tile { margin-right: 4px; }
 
 .cal-d .dots i.rep { background: transparent !important; border: 2px solid; box-sizing: border-box; }
 .ih .rep-tile svg.i { color: #fff; }
+
+/* Керівник проєкту */
+.pchip.lead { border-color: #7c3aed; color: var(--c-violet); }
+.swatches.locked { pointer-events: none; opacity: .6; }
+#projName:disabled { opacity: .75; }
+
+.kind-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.kind-acts .kind-btn { margin-top: 6px; }
+.kind-btn.lead-btn { color: var(--c-violet); }

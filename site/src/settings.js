@@ -91,7 +91,7 @@ let profile = null;
 let onNameChanged = () => {};
 export function onProfileName(cb) { onNameChanged = cb; }
 
-const ROLE_NAMES = { manager: T('керівник'), driver: T('водій'), hr: T('кадри') };
+const ROLE_NAMES = { manager: T('адміністратор'), lead: T('керівник проєкту'), driver: T('водій'), hr: T('кадри') };
 
 function msg(id, text, ok) {
   $(id).textContent = text;

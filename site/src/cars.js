@@ -17,6 +17,9 @@ const DAY = 86400000;
 
 let st = feed.state, unsub = null, stopKm = null, kmEntries = [], editing = null;
 let filter = ''; // '' — усі, pid — проєкт, '-' — без проєкту
+let lead = false; // керівник проєкту: лише машини своїх проєктів, і машина — завжди в проєкті
+// Машини, якими керує цей користувач
+const myCarsList = () => (lead ? st.cars.filter((c) => st.projects.some((p) => p.id === c.project)) : st.cars);
 
 const drivers = () => st.users.filter((u) => u.role === 'driver' && u.kind !== 'hr').sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
 const kmOf = (c) => carKm(kmEntries, c);
@@ -29,8 +32,9 @@ function showError(e) {
 }
 
 // ---------- Керівник: вкладка «Машини» ----------
-export function startCars() {
+export function startCars(profile) {
   stopCars();
+  lead = profile?.role === 'lead';
   $('carErr').textContent = '';
   // Пробіг: останні показники водіїв за 120 днів
   stopKm = cloud.watchAllMileage(Date.now() - 120 * DAY, Date.now() + DAY, (list) => { kmEntries = list; render(); }, (e) => console.error(e));
@@ -54,7 +58,7 @@ const projOf = (c) => (c.project ? st.projects.find((p) => p.id === c.project) :
 // Фільтр угорі: Усі · Струмет · Млешна · Без проєкту
 function renderFilter() {
   const box = $('carFilter');
-  const used = new Set(st.cars.map((c) => c.project || '-'));
+  const used = new Set(myCarsList().map((c) => c.project || '-'));
   const chip = (id, name, color, n) => {
     const b = el('button', 'chip' + (filter === id ? ' on' : ''));
     b.type = 'button';
@@ -63,21 +67,21 @@ function renderFilter() {
     b.addEventListener('click', () => { filter = id; render(); });
     return b;
   };
-  const chips = [chip('', T('Усі'), null, st.cars.length)];
-  for (const p of st.projects) if (used.has(p.id)) chips.push(chip(p.id, p.name, COLORS[p.color] || COLORS[0], st.cars.filter((c) => c.project === p.id).length));
-  if (used.has('-') && used.size > 1) chips.push(chip('-', T('Без проєкту'), null, st.cars.filter((c) => !c.project).length));
+  const chips = [chip('', T('Усі'), null, myCarsList().length)];
+  for (const p of st.projects) if (used.has(p.id)) chips.push(chip(p.id, p.name, COLORS[p.color] || COLORS[0], myCarsList().filter((c) => c.project === p.id).length));
+  if (used.has('-') && used.size > 1) chips.push(chip('-', T('Без проєкту'), null, myCarsList().filter((c) => !c.project).length));
   box.replaceChildren(...chips);
-  box.hidden = st.cars.length < 2 || used.size < 2;
+  box.hidden = myCarsList().length < 2 || used.size < 2;
   if (box.hidden) filter = '';
 }
 
 function render() {
   if ($('carsView').hidden) return;
   renderFilter();
-  const cars = st.cars
+  const cars = myCarsList()
     .filter((c) => !filter || (filter === '-' ? !c.project : c.project === filter))
     .sort((a, b) => a.plate.localeCompare(b.plate, 'uk'));
-  $('carEmpty').hidden = st.cars.length > 0;
+  $('carEmpty').hidden = myCarsList().length > 0;
   $('carList').replaceChildren(...cars.map((c) => {
     const k = kmOf(c);
     const li = el('li', 'card car');
@@ -123,10 +127,10 @@ function openCar(c) {
     ...drivers().map((u) => Object.assign(el('option', '', (u.name || u.email) + (u.kind === 'emp' ? T(' · працівник') : '')), { value: u.id })));
   sel.value = c?.driver || '';
   const ps = $('carProject');
-  ps.replaceChildren(Object.assign(el('option', '', T('— без проєкту —')), { value: '' }),
+  ps.replaceChildren(...(lead ? [] : [Object.assign(el('option', '', T('— без проєкту —')), { value: '' })]),
     ...st.projects.map((p) => Object.assign(el('option', '', p.name), { value: p.id })));
   // Нова машина з відкритим фільтром проєкту — одразу в цей проєкт
-  ps.value = c ? (c.project || '') : (filter && filter !== '-' ? filter : '');
+  ps.value = c ? (c.project || '') : (filter && filter !== '-' ? filter : lead ? st.projects[0]?.id || '' : '');
   $('carNote').value = c?.note || '';
   // Працівники, яким можна їздити на цій машині
   const emps = st.users.filter((u) => u.kind === 'emp' && u.role !== 'disabled').sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));

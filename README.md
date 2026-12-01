@@ -48,7 +48,7 @@ npm start            # у другому
 ## База даних
 
 ```
-users/{uid}   { name, email, role: "pending" | "driver" | "disabled" | "manager", createdAt }
+users/{uid}   { name, email, role: "pending" | "driver" | "disabled" | "hr" | "lead" | "manager", kind?, leads?, createdAt }
 shifts/{id}   { uid, driverName, start, end, breaks: [{start, end}], note, updatedAt }
 ```
 
@@ -56,7 +56,12 @@ shifts/{id}   { uid, driverName, start, end, breaks: [{start, end}], note, updat
 - `pending` — увійшов, але ще не підтверджений: нічого не записує;
 - `driver` — бачить і змінює лише свої зміни;
 - `disabled` — доступ закрито керівником;
-- `manager` — бачить усіх (зміни лише читає), додає водіїв, підтверджує, закриває доступ.
+- `hr` (kind `hr`) — кадри: календар і імена людей своїх проєктів;
+- `lead` (kind `lead`) — керівник проєкту: лише проєкти, де він у `projects/{id}.leads` — бачить людей
+  (`users/{uid}.leads`, рахує функція `syncLeads`), їхні зміни й кілометраж, виправляє зміни, додає водіїв
+  у свій проєкт, закриває їм доступ, керує машинами, подіями й оголошеннями свого проєкту;
+  не бачить інших проєктів, резервних копій і нових користувачів;
+- `manager` — адміністратор: бачить і змінює все, призначає керівників проєктів і кадри.
 
 Правила (`site/firestore.rules`) публікуються самі разом з апкою при пуші в `main`
 (спершу CI проганяє `npm run test:rules`). Для цього сервісному акаунту з секрету

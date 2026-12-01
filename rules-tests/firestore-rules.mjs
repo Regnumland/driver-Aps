@@ -534,3 +534,124 @@ test('щомісячне нагадування: лише repeat «month» і н
   await assertFails(setDoc(doc(db, 'events/m4'), event('strumet', 'boss', { repeat: 'month', need: true })));
   await assertFails(setDoc(doc(as('bob'), 'events/m5'), event('mlesna', 'bob', { repeat: 'month' })));
 });
+
+// ---------- Керівник проєкту (lead) ----------
+// lena — керівник проєкту «strumet» (alice — водійка там), bob — у чужому проєкті «mlesna».
+async function seedLead() {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'users/lena'), { ...profile('Лена', 'lead'), kind: 'lead' });
+    await setDoc(doc(db, 'users/alice'), { ...profile('Аліса', 'driver'), leads: ['lena'] });
+    await setDoc(doc(db, 'projects/strumet'), project(['alice'], { leads: ['lena'] }));
+    await setDoc(doc(db, 'projects/mlesna'), project(['bob'], { name: 'Млешна' }));
+    await setDoc(doc(db, 'mileage/m-alice'), { uid: 'alice', type: 'odo', at: 1, km: 100, liters: null, amount: null, note: '', updatedAt: 1 });
+    await setDoc(doc(db, 'mileage/m-bob'), { uid: 'bob', type: 'odo', at: 1, km: 100, liters: null, amount: null, note: '', updatedAt: 1 });
+    await setDoc(doc(db, 'events/e1'), event('strumet', 'boss', { need: true }));
+    await setDoc(doc(db, 'events/e2'), event('mlesna', 'boss'));
+  });
+}
+
+test('керівник проєкту бачить людей, зміни й кілометраж лише свого проєкту', async () => {
+  await seedLead();
+  const l = as('lena');
+  await assertSucceeds(getDoc(doc(l, 'users/alice')));
+  await assertFails(getDoc(doc(l, 'users/bob')));
+  await assertSucceeds(getDocs(query(collection(l, 'users'), where('leads', 'array-contains', 'lena'))));
+  await assertFails(getDocs(collection(l, 'users')));
+  await assertSucceeds(getDoc(doc(l, 'shifts/s-alice')));
+  await assertFails(getDoc(doc(l, 'shifts/s-bob')));
+  await assertSucceeds(getDocs(query(collection(l, 'shifts'), where('uid', '==', 'alice'))));
+  await assertFails(getDocs(query(collection(l, 'shifts'), where('uid', '==', 'bob'))));
+  await assertSucceeds(getDocs(query(collection(l, 'mileage'), where('uid', '==', 'alice'))));
+  await assertFails(getDocs(query(collection(l, 'mileage'), where('uid', '==', 'bob'))));
+  // свій час — як у водія
+  await assertSucceeds(setDoc(doc(l, 'shifts/s-lena'), shift('lena')));
+});
+
+test('керівник проєкту виправляє зміни лише своїх водіїв', async () => {
+  await seedLead();
+  const l = as('lena');
+  const mark = { editedBy: 'lena', editedByName: 'Лена', editedAt: 5 };
+  await assertSucceeds(setDoc(doc(l, 'shifts/s-alice'), shift('alice', { end: 2500, ...mark })));
+  await assertSucceeds(setDoc(doc(l, 'shifts/new-alice'), shift('alice', mark)));
+  await assertFails(setDoc(doc(l, 'shifts/s-bob'), shift('bob', { end: 2500, ...mark })));
+  await assertFails(setDoc(doc(l, 'shifts/new-bob'), shift('bob', mark)));
+  await assertSucceeds(deleteDoc(doc(l, 'shifts/new-alice')));
+  await assertFails(deleteDoc(doc(l, 'shifts/s-bob')));
+});
+
+test('керівник проєкту: доступ і тип — лише своїм людям; адміністраторів і кадри не чіпає', async () => {
+  await seedLead();
+  const l = as('lena');
+  await assertSucceeds(updateDoc(doc(l, 'users/alice'), { role: 'disabled' }));
+  await assertSucceeds(updateDoc(doc(l, 'users/alice'), { role: 'driver', kind: 'emp' }));
+  await assertFails(updateDoc(doc(l, 'users/alice'), { role: 'lead' }));
+  await assertFails(updateDoc(doc(l, 'users/alice'), { role: 'manager' }));
+  await assertFails(updateDoc(doc(l, 'users/alice'), { leads: ['lena', 'x'] }));
+  await assertFails(updateDoc(doc(l, 'users/bob'), { role: 'disabled' }));
+  await assertFails(updateDoc(doc(l, 'users/boss'), { role: 'disabled' }));
+  await assertFails(updateDoc(doc(l, 'users/newbie'), { role: 'driver' }), 'нових підтверджує адміністратор');
+});
+
+test('керівник проєкту додає водія у свій проєкт; чужих людей — ні', async () => {
+  await seedLead();
+  const l = as('lena');
+  await assertSucceeds(setDoc(doc(l, 'users/vasyl'), { ...profile('Василь', 'driver'), leads: ['lena'] }));
+  await assertFails(setDoc(doc(l, 'users/x1'), { ...profile('Х', 'driver'), leads: ['other'] }));
+  await assertFails(setDoc(doc(l, 'users/x2'), profile('Х', 'driver')), 'без leads — ні');
+  await assertFails(setDoc(doc(l, 'users/x3'), { ...profile('Х', 'lead'), leads: ['lena'] }));
+  await assertSucceeds(setDoc(doc(l, 'users/x4'), { ...profile('Ольга', 'hr'), kind: 'hr', leads: ['lena'] }), 'кадровика — так');
+  await assertFails(setDoc(doc(l, 'users/x5'), { ...profile('Х', 'hr'), leads: ['lena'] }), 'кадри — з kind hr');
+  await assertSucceeds(updateDoc(doc(l, 'projects/strumet'), { members: ['alice', 'vasyl'], names: { alice: 'alice', vasyl: 'Василь' }, updatedAt: 2 }));
+  await assertFails(updateDoc(doc(l, 'projects/strumet'), { members: ['alice', 'vasyl', 'bob'] }), 'чужого водія — ні');
+  await assertFails(updateDoc(doc(l, 'projects/strumet'), { leads: ['lena', 'x'] }));
+  await assertFails(updateDoc(doc(l, 'projects/strumet'), { name: 'Інше' }));
+  await assertFails(updateDoc(doc(l, 'projects/strumet'), { hr: ['bob'] }), 'чужу людину в кадри — ні');
+  await assertSucceeds(updateDoc(doc(l, 'projects/strumet'), { hr: ['x4'] }), 'свого кадровика — так');
+  await assertSucceeds(updateDoc(doc(l, 'users/x4'), { role: 'disabled' }));
+  await assertSucceeds(updateDoc(doc(l, 'users/x4'), { role: 'hr' }));
+  await assertFails(updateDoc(doc(l, 'users/x4'), { role: 'driver', kind: '' }), 'кадри не стають водієм');
+  await assertFails(updateDoc(doc(l, 'projects/mlesna'), { members: [] }));
+  await assertSucceeds(updateDoc(doc(l, 'projects/strumet'), { members: ['vasyl'], emps: ['alice'] }), 'водій → працівник');
+  await assertFails(setDoc(doc(l, 'projects/new'), project(['vasyl'], { leads: ['lena'] })), 'нові проєкти — лише адміністратор');
+  await assertFails(deleteDoc(doc(l, 'projects/strumet')));
+  await assertSucceeds(getDoc(doc(l, 'projects/strumet')));
+  await assertFails(getDoc(doc(l, 'projects/mlesna')));
+});
+
+test('керівник проєкту: події, завдання й машини свого проєкту, оголошення своїм', async () => {
+  await seedLead();
+  const l = as('lena');
+  await assertSucceeds(getDoc(doc(l, 'events/e1')));
+  await assertFails(getDoc(doc(l, 'events/e2')));
+  await assertSucceeds(setDoc(doc(l, 'events/e3'), event('strumet', 'lena')));
+  await assertFails(setDoc(doc(l, 'events/e4'), event('mlesna', 'lena')));
+  await assertSucceeds(updateDoc(doc(l, 'events/e1'), { status: 'taken', driver: 'alice', driverName: 'Аліса', takenAt: 3, updatedAt: 3 }), 'перепризначити');
+  const car = { plate: 'WX1', model: 'VW', driver: 'alice', driverName: 'Аліса', note: '', createdAt: 1, updatedAt: 1 };
+  await assertSucceeds(setDoc(doc(l, 'cars/c1'), { ...car, project: 'strumet' }));
+  await assertSucceeds(updateDoc(doc(l, 'cars/c1'), { access: ['alice'], updatedAt: 2 }));
+  await assertFails(updateDoc(doc(l, 'cars/c1'), { project: 'mlesna' }));
+  await assertFails(setDoc(doc(l, 'cars/c2'), { ...car, project: 'mlesna' }));
+  await assertFails(setDoc(doc(l, 'cars/c3'), car), 'без проєкту — лише адміністратор');
+  await assertSucceeds(deleteDoc(doc(l, 'cars/c1')));
+  const n = { text: 'Привіт', by: 'lena', byName: 'Лена', important: false, until: null, createdAt: 1, read: {}, names: {} };
+  await assertSucceeds(setDoc(doc(l, 'notices/n1'), { ...n, to: 'project', target: 'strumet', recipients: ['alice'] }));
+  await assertFails(setDoc(doc(l, 'notices/n2'), { ...n, to: 'project', target: 'mlesna', recipients: ['bob'] }));
+  await assertFails(setDoc(doc(l, 'notices/n3'), { ...n, to: 'all', target: null, recipients: ['alice', 'bob'] }));
+});
+
+test('адміністратор призначає керівника проєкту', async () => {
+  await seedLead();
+  const b = as('boss');
+  await assertSucceeds(setDoc(doc(b, 'users/olga'), { ...profile('Ольга', 'lead'), kind: 'lead' }));
+  await assertFails(setDoc(doc(b, 'users/olga1'), profile('Ольга', 'lead')), 'керівник — з kind lead');
+  await assertFails(setDoc(doc(b, 'users/olga2'), { ...profile('Ольга', 'lead'), kind: 'hr' }));
+  await assertFails(updateDoc(doc(b, 'users/bob'), { role: 'lead' }));
+  await assertSucceeds(updateDoc(doc(b, 'users/bob'), { role: 'lead', kind: 'lead' }), 'водія — у керівники проєкту');
+  await assertFails(updateDoc(doc(b, 'users/bob'), { role: 'driver' }), 'kind lead — не водій');
+  await assertSucceeds(updateDoc(doc(b, 'users/lena'), { role: 'disabled' }));
+  await assertSucceeds(updateDoc(doc(b, 'users/lena'), { role: 'lead' }), 'відкрити доступ знову');
+  await assertFails(updateDoc(doc(b, 'users/lena'), { kind: 'hr', role: 'hr' }));
+  await assertSucceeds(updateDoc(doc(b, 'projects/mlesna'), { leads: ['olga'], updatedAt: 2 }));
+  await assertFails(setDoc(doc(as('newbie'), 'users/newbie'), { ...profile('Новий', 'pending'), leads: ['lena'] }));
+});

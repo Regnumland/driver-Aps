@@ -17,7 +17,7 @@ const SHOW = 3; // скільки банерів угорі одночасно
 
 let me = null, st = feed.state, unsub = null, to = 'all', viewing = null;
 
-const canWrite = () => me && (me.role === 'manager' || me.role === 'hr');
+const canWrite = () => me && ['manager', 'hr', 'lead'].includes(me.role);
 const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
 const when = (ms) => (isToday(ms) ? T('сьогодні ') : dateFmt.format(ms) + ', ') + timeFmt.format(ms);
 const nameOf = (uid) => st.users.find((u) => u.id === uid)?.name
@@ -91,9 +91,9 @@ $('ntViewClose').addEventListener('click', () => $('ntViewDlg').close());
 $('ntViewRead').addEventListener('click', () => { if (viewing) markRead(viewing); $('ntViewDlg').close(); });
 
 // ---------- Нове оголошення ----------
-const myProjects = () => st.projects.filter((p) => me.role === 'manager' || (p.hr || []).includes(me.uid));
+const myProjects = () => st.projects.filter((p) => me.role === 'manager' || (p.hr || []).includes(me.uid) || (p.leads || []).includes(me.uid));
 const people = () => st.users
-  .filter((u) => ['driver', 'hr'].includes(u.role) && u.id !== me.uid)
+  .filter((u) => ['driver', 'hr', 'lead'].includes(u.role) && u.id !== me.uid)
   .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
 
 function target() {
@@ -126,8 +126,8 @@ function openCompose() {
   $('inboxPanel').hidden = true;
   $('ntForm').reset();
   $('ntErr').textContent = '';
-  const hr = me.role === 'hr';
-  // Кадри пишуть лише людям своїх проєктів
+  const hr = me.role === 'hr' || me.role === 'lead';
+  // Кадри й керівник проєкту пишуть лише людям своїх проєктів
   for (const b of $('ntTo').querySelectorAll('button')) b.hidden = hr && b.dataset.to !== 'project';
   const projs = myProjects();
   $('ntProject').replaceChildren(...projs.map((p) => Object.assign(el('option', '', p.name), { value: p.id })));

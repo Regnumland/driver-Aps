@@ -8,7 +8,7 @@ import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, warsawKey, testPush } from './messages.js';
+import { leadsFor, touchedBy, noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, warsawKey, testPush } from './messages.js';
 
 // База — у Варшаві (europe-central2); функції там само
 setGlobalOptions({ region: 'europe-central2', maxInstances: 3 });
@@ -60,13 +60,31 @@ export const onEventCreated = onDocumentCreated('events/{id}', async (e) => {
   await send(taskCreatedPush(ev, { id: p.id, ...p.data() }, users));
 });
 
-// Кроки завдання → автору завдання і керівникам
+// Кроки завдання → автору завдання, адміністраторам і керівникам цього проєкту
 export const onEventUpdated = onDocumentUpdated('events/{id}', async (e) => {
   const id = e.params.id;
   const before = e.data.before.data(), after = e.data.after.data();
   if ((before.status || 'open') === (after.status || 'open')) return;
   const managers = (await db.collection('users').where('role', '==', 'manager').get()).docs.map((d) => d.id);
-  await send(taskStepPush({ id, ...before }, { id, ...after }, managers));
+  const p = await db.collection('projects').doc(after.project).get();
+  await send(taskStepPush({ id, ...before }, { id, ...after }, [...managers, ...(p.get('leads') || [])]));
+});
+
+// Склад проєкту змінився → у людей оновлюється users/{uid}.leads (хто їхній керівник проєкту)
+export const syncLeads = onDocumentWritten('projects/{pid}', async (e) => {
+  const before = e.data.before.exists ? e.data.before.data() : null;
+  const after = e.data.after.exists ? e.data.after.data() : null;
+  const uids = touchedBy(before, after);
+  if (!uids.length) return;
+  const projects = await all('projects');
+  for (const uid of uids) {
+    const ref = db.collection('users').doc(uid);
+    const snap = await ref.get();
+    if (!snap.exists) continue;
+    const want = leadsFor(uid, projects);
+    if (JSON.stringify(snap.get('leads') || []) !== JSON.stringify(want)) await ref.update({ leads: want });
+  }
+  logger.info('leads', { project: e.params.pid, users: uids.length });
 });
 
 // Пристрій щойно увімкнув сповіщення або натиснули «Надіслати тест» → тестове сповіщення лише на нього

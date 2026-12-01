@@ -218,7 +218,9 @@ function renderCar() {
 // Працівник: до яких машин фірми є доступ (керівник натискає номер — дати / забрати)
 function renderCarAccess(u) {
   const box = $('pCarAccess');
-  const cars = feed.state.cars;
+  // Керівник проєкту — лише машини своїх проєктів
+  const st = feed.state;
+  const cars = st.user?.role === 'lead' ? st.cars.filter((c) => st.projects.some((p) => p.id === c.project)) : st.cars;
   box.hidden = u?.kind !== 'emp' || !cars.length;
   if (box.hidden) return;
   const chips = cars.slice().sort((a, b) => a.plate.localeCompare(b.plate)).map((c) => {

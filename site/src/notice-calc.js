@@ -6,7 +6,7 @@ import { T } from './i18n.js';
 export const MAX_TEXT = 500;
 export const MAX_RECIPIENTS = 100;
 
-const ACTIVE = ['driver', 'hr', 'manager'];
+const ACTIVE = ['driver', 'hr', 'manager', 'lead'];
 
 // Список uid, кому піде оголошення (без самого автора)
 export function recipientsFor({ to, target, users = [], projects = [], me }) {
@@ -18,7 +18,7 @@ export function recipientsFor({ to, target, users = [], projects = [], me }) {
   else if (to === 'hr') ids = live.filter((u) => u.role === 'hr').map((u) => u.id);
   else if (to === 'project') {
     const p = projects.find((x) => x.id === target);
-    ids = p ? [...(p.members || []), ...(p.hr || [])].filter((id) => !off.has(id)) : [];
+    ids = p ? [...(p.members || []), ...(p.hr || []), ...(p.leads || [])].filter((id) => !off.has(id)) : [];
   } else if (to === 'user' && target) ids = [target];
   return [...new Set(ids)].filter((id) => id !== me).slice(0, MAX_RECIPIENTS);
 }

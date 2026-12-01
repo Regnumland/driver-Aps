@@ -6,8 +6,10 @@ rules_version = '2';
 //   disabled — доступ закрито керівником: нічого не записує.
 //   hr       — кадри: бачить лише календар і імена людей своїх проєктів
 //              (без змін, кілометражу й профілів водіїв). У профілі kind: 'hr'.
-//   manager  — бачить усіх водіїв і всі зміни (лише читання), додає водіїв і кадри,
-//              підтверджує й закриває доступ.
+//   lead     — керівник проєкту: лише в проєктах, де він у leads — бачить людей цих проєктів
+//              (users/{uid}.leads, рахує серверна частина), їхні зміни й кілометраж, виправляє зміни,
+//              додає водіїв і кадри у свій проєкт, закриває їм доступ, керує машинами й подіями проєкту.
+//   manager  — адміністратор: бачить і змінює все, призначає керівників проєктів і кадри.
 // Реєстрації немає. Першого керівника призначають вручну в Firebase Console.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -24,13 +26,27 @@ service cloud.firestore {
       return signedIn() && myRole() == 'manager';
     }
 
+    function isLead() {
+      return signedIn() && myRole() == 'lead';
+    }
+
     function isActive() {
-      return signedIn() && myRole() in ['driver', 'manager'];
+      return signedIn() && myRole() in ['driver', 'manager', 'lead'];
     }
 
     // Хто працює з календарем проєктів
     function isTeam() {
-      return signedIn() && myRole() in ['driver', 'manager', 'hr'];
+      return signedIn() && myRole() in ['driver', 'manager', 'hr', 'lead'];
+    }
+
+    // Керівник проєкту pid
+    function leadOfProject(pid) {
+      return isLead() && request.auth.uid in get(/databases/$(database)/documents/projects/$(pid)).data.get('leads', []);
+    }
+
+    // Людина з проєкту цього керівника (users/{uid}.leads веде серверна частина)
+    function leadOfUser(uid) {
+      return isLead() && request.auth.uid in get(/databases/$(database)/documents/users/$(uid)).data.get('leads', []);
     }
 
     function validName(n) {
@@ -61,12 +77,13 @@ service cloud.firestore {
     }
 
     function validProfile(d) {
-      return d.keys().hasOnly(['name', 'email', 'role', 'kind', 'createdAt', 'photo', 'myCar', 'pushPrefs', 'lang'])
+      return d.keys().hasOnly(['name', 'email', 'role', 'kind', 'createdAt', 'photo', 'myCar', 'pushPrefs', 'lang', 'leads'])
+        && (!('leads' in d) || (d.leads is list && d.leads.size() <= 20))
         && validLang(d.get('lang', null))
         && validName(d.name)
         && validPhoto(d.get('photo', null))
         && validMyCar(d.get('myCar', null))
-        && (!('kind' in d) || d.kind in ['hr', 'emp'])
+        && (!('kind' in d) || d.kind in ['hr', 'emp', 'lead'])
         && d.email is string && d.email.size() <= 200
         && d.createdAt is number;
     }
@@ -83,18 +100,28 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isManager());
+      allow read: if signedIn() && (request.auth.uid == uid || isManager()
+        || (isLead() && request.auth.uid in resource.data.get('leads', [])));
 
       // Перший вхід: профіль створюється сам, але чекає підтвердження
       allow create: if signedIn() && request.auth.uid == uid
         && validProfile(request.resource.data)
+        && !('leads' in request.resource.data) && !('kind' in request.resource.data)
         && request.resource.data.role == 'pending';
 
-      // Керівник додає водія або кадровика (у кадровика kind: 'hr')
+      // Адміністратор додає водія, кадровика (kind: 'hr') або керівника проєкту
       allow create: if isManager() && request.auth.uid != uid
         && validProfile(request.resource.data)
         && ((request.resource.data.role == 'driver' && request.resource.data.get('kind', 'emp') == 'emp')
-          || (request.resource.data.role == 'hr' && request.resource.data.get('kind', '') == 'hr'));
+          || (request.resource.data.role == 'hr' && request.resource.data.get('kind', '') == 'hr')
+          || (request.resource.data.role == 'lead' && request.resource.data.get('kind', '') == 'lead'));
+
+      // Керівник проєкту додає водія, працівника чи кадровика — одразу «свого» (leads: [він])
+      allow create: if isLead() && request.auth.uid != uid
+        && validProfile(request.resource.data)
+        && ((request.resource.data.role == 'driver' && request.resource.data.get('kind', 'emp') == 'emp')
+          || (request.resource.data.role == 'hr' && request.resource.data.get('kind', '') == 'hr'))
+        && request.resource.data.get('leads', []) == [request.auth.uid];
 
       // Свій профіль: лише ім'я
       allow update: if signedIn() && request.auth.uid == uid
@@ -110,13 +137,29 @@ service cloud.firestore {
       allow update: if isManager() && request.auth.uid != uid
         && resource.data.role != 'manager'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role', 'photo', 'kind'])
-        // Тип: водій (без kind) ↔ працівник (kind 'emp'); кадри не змінюються
+        // Тип: водій (без kind) ↔ працівник (kind 'emp'); водія можна зробити керівником проєкту (kind 'lead');
+        // кадри (kind 'hr') і керівники проєктів лишаються собою (закрити / відкрити доступ)
         && (request.resource.data.get('kind', '') == resource.data.get('kind', '')
-          || (resource.data.get('kind', '') != 'hr' && request.resource.data.get('kind', '') in ['', 'emp']))
+          || (resource.data.get('kind', '') in ['', 'emp'] && request.resource.data.get('kind', '') in ['', 'emp'])
+          || (resource.data.get('kind', '') in ['', 'emp'] && request.resource.data.get('kind', '') == 'lead'
+            && request.resource.data.role == 'lead'))
         && validPhoto(request.resource.data.get('photo', null))
-        && request.resource.data.role in ['driver', 'disabled', 'hr']
+        && request.resource.data.role in ['driver', 'disabled', 'hr', 'lead']
         && (request.resource.data.role != 'hr' || resource.data.get('kind', '') == 'hr')
-        && (request.resource.data.role != 'driver' || resource.data.get('kind', '') != 'hr')
+        && (request.resource.data.role != 'lead' || request.resource.data.get('kind', '') == 'lead')
+        && (request.resource.data.role != 'driver' || request.resource.data.get('kind', '') in ['', 'emp'])
+        && validName(request.resource.data.name);
+
+      // Керівник проєкту — людям своїх проєктів: закрити / відновити доступ, водій ↔ працівник, ім'я, фото.
+      // Кадри лишаються кадрами (лише закрити / відкрити доступ)
+      allow update: if isLead() && request.auth.uid != uid
+        && request.auth.uid in resource.data.get('leads', [])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role', 'photo', 'kind'])
+        && ((resource.data.role in ['driver', 'disabled'] && resource.data.get('kind', '') in ['', 'emp']
+            && request.resource.data.role in ['driver', 'disabled'] && request.resource.data.get('kind', '') in ['', 'emp'])
+          || (resource.data.role in ['hr', 'disabled'] && resource.data.get('kind', '') == 'hr'
+            && request.resource.data.role in ['hr', 'disabled'] && request.resource.data.get('kind', '') == 'hr'))
+        && validPhoto(request.resource.data.get('photo', null))
         && validName(request.resource.data.name);
     }
 
@@ -145,7 +188,7 @@ service cloud.firestore {
 
     // Керівник: додати, виправити чи видалити зміну водія — з позначкою, хто й коли
     function managerShiftOk(d) {
-      return isManager() && validShiftData(d)
+      return (isManager() || leadOfUser(d.uid)) && validShiftData(d)
         && d.editedBy == request.auth.uid && d.editedAt is number
         && exists(/databases/$(database)/documents/users/$(d.uid));
     }
@@ -167,7 +210,7 @@ service cloud.firestore {
     }
 
     match /mileage/{id} {
-      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isManager());
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isManager() || leadOfUser(resource.data.uid));
       // Показники одометра машин (від усіх водіїв) — щоб пробіг рахувався до наступного показника машини
       allow read: if isActive() && resource.data.type == 'odo' && resource.data.get('car', null) is string;
       allow create: if isActive() && validMileage(request.resource.data);
@@ -177,7 +220,7 @@ service cloud.firestore {
     }
 
     match /shifts/{id} {
-      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isManager());
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isManager() || leadOfUser(resource.data.uid));
       allow create: if isActive() && validShift(request.resource.data)
         && !('editedBy' in request.resource.data) && !('editedAt' in request.resource.data);
       allow update: if isActive() && resource.data.uid == request.auth.uid
@@ -185,15 +228,22 @@ service cloud.firestore {
       allow delete: if isActive() && resource.data.uid == request.auth.uid;
       allow create: if managerShiftOk(request.resource.data);
       allow update: if managerShiftOk(request.resource.data) && request.resource.data.uid == resource.data.uid;
-      allow delete: if isManager();
+      allow delete: if isManager() || leadOfUser(resource.data.uid);
     }
 
     // ---------- Проєкти й календар ----------
     // Проєкт створює керівник і додає до нього водіїв. Водій бачить лише свої проєкти
     // і події календаря цих проєктів; події додає, змінює й видаляє будь-хто з проєкту.
-    // Учасник проєкту: водій (members) або кадровик (hr)
+    // Учасник проєкту: водій (members), кадровик (hr) або керівник проєкту (leads)
     function inProject(p) {
-      return request.auth.uid in p.members || request.auth.uid in p.get('hr', []);
+      return request.auth.uid in p.members || request.auth.uid in p.get('hr', []) || request.auth.uid in p.get('leads', []);
+    }
+
+    // Керівник проєкту додає людей по одній і лише «своїх» (створених ним або з інших його проєктів)
+    function addedOk(nl, ol) {
+      let added = nl.removeAll(ol);
+      return added.size() == 0 || (added.size() == 1
+        && request.auth.uid in get(/databases/$(database)/documents/users/$(added[0])).data.get('leads', []));
     }
 
     function isMember(pid) {
@@ -201,8 +251,9 @@ service cloud.firestore {
     }
 
     function validProject(d) {
-      return d.keys().hasOnly(['name', 'members', 'hr', 'emps', 'names', 'color', 'createdAt', 'updatedAt'])
+      return d.keys().hasOnly(['name', 'members', 'hr', 'emps', 'leads', 'names', 'color', 'createdAt', 'updatedAt'])
         && (!('emps' in d) || (d.emps is list && d.emps.size() <= 50))
+        && (!('leads' in d) || (d.leads is list && d.leads.size() <= 10))
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 40
         && d.members is list && d.members.size() <= 50
         && (!('hr' in d) || (d.hr is list && d.hr.size() <= 20))
@@ -234,6 +285,13 @@ service cloud.firestore {
     match /projects/{pid} {
       allow read: if isManager() || (isTeam() && inProject(resource.data));
       allow create, update: if isManager() && validProject(request.resource.data);
+      // Керівник проєкту: лише склад — водії, працівники, кадри (не назву, не колір, не керівників)
+      allow update: if isLead() && request.auth.uid in resource.data.get('leads', [])
+        && validProject(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'emps', 'hr', 'names', 'updatedAt'])
+        && addedOk(request.resource.data.members, resource.data.members)
+        && addedOk(request.resource.data.get('emps', []), resource.data.get('emps', []))
+        && addedOk(request.resource.data.get('hr', []), resource.data.get('hr', []));
       allow delete: if isManager();
     }
 
@@ -246,6 +304,7 @@ service cloud.firestore {
       let me = request.auth.uid;
       return !nd.diff(od).affectedKeys().hasAny(['status', 'driver', 'driverName', 'takenAt', 'startedAt', 'doneAt'])
         || isManager()
+        || leadOfProject(od.project)
         || (myRole() == 'driver' && (
           (od.get('driver', null) == null && nd.get('driver', null) == me && nd.status == 'taken')
           || (od.get('driver', null) == me && nd.get('driver', null) == me && nd.status in ['taken', 'onway', 'done'])
@@ -296,7 +355,14 @@ service cloud.firestore {
     match /cars/{id} {
       allow read: if isActive();
       allow create, update: if isManager() && validCar(request.resource.data);
-      allow delete: if isManager();
+      // Керівник проєкту — машини свого проєкту (і не забирає машину з чужого)
+      allow create: if isLead() && validCar(request.resource.data)
+        && request.resource.data.get('project', null) is string && leadOfProject(request.resource.data.project);
+      allow update: if isLead() && validCar(request.resource.data)
+        && resource.data.get('project', null) is string && leadOfProject(resource.data.project)
+        && request.resource.data.get('project', null) is string && leadOfProject(request.resource.data.project);
+      allow delete: if isManager()
+        || (isLead() && resource.data.get('project', null) is string && leadOfProject(resource.data.project));
     }
 
     // ---------- Оголошення ----------
@@ -317,11 +383,12 @@ service cloud.firestore {
         && d.read is map && d.read.size() == 0;
     }
 
+    // Кадри й керівник проєкту — лише людям свого проєкту
     function hrNoticeOk(d) {
       let p = get(/databases/$(database)/documents/projects/$(d.target)).data;
-      return myRole() == 'hr' && d.to == 'project' && d.target is string
-        && request.auth.uid in p.get('hr', [])
-        && d.recipients.hasOnly(p.members.concat(p.get('hr', [])));
+      return myRole() in ['hr', 'lead'] && d.to == 'project' && d.target is string
+        && (request.auth.uid in p.get('hr', []) || request.auth.uid in p.get('leads', []))
+        && d.recipients.hasOnly(p.members.concat(p.get('hr', [])).concat(p.get('leads', [])));
     }
 
     match /notices/{id} {

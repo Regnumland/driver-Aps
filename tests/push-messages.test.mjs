@@ -109,3 +109,19 @@ test('щомісячне нагадування — зранку водіям п
   assert.equal(m.text('pl').title, '🔁 Dziś: Фото лічильника');
   assert.deepEqual(monthlyReminders([e], [{ id: 'p1', members: ['a'] }], users, '2026-12-30'), []);
 });
+
+test('керівники проєктів: users.leads з усіх проєктів людини', async () => {
+  const { leadsFor, touchedBy } = await import('../functions/messages.js');
+  const projects = [
+    { id: 'p1', members: ['a', 'b'], emps: ['e'], hr: ['h'], leads: ['L1'] },
+    { id: 'p2', members: ['a'], leads: ['L2', 'L1'] },
+    { id: 'p3', members: ['c'] },
+  ];
+  assert.deepEqual(leadsFor('a', projects), ['L1', 'L2']);
+  assert.deepEqual(leadsFor('e', projects), ['L1'], 'працівник теж');
+  assert.deepEqual(leadsFor('c', projects), []);
+  assert.deepEqual(leadsFor('h', projects), ['L1'], 'кадри теж');
+  assert.deepEqual(leadsFor('L1', projects), [], 'керівник сам собі — ні');
+  assert.deepEqual(touchedBy({ members: ['a'], emps: ['e'] }, { members: ['b'] }).sort(), ['a', 'b', 'e'], 'і хто вийшов, і хто прийшов');
+  assert.deepEqual(touchedBy(null, { members: ['a'] }), ['a']);
+});

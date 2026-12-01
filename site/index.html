@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071330">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.1.23">
+  <meta name="app-version" content="0.1.24">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -259,6 +259,7 @@
         <button type="button" data-s="drivers" class="on"><i data-i="users"></i> Водії <span id="cntDrivers" class="cnt"></span></button>
         <button type="button" data-s="emp"><i data-i="car"></i> Працівники <span id="cntEmp" class="cnt"></span></button>
         <button type="button" data-s="hr"><i data-i="idcard"></i> Кадри <span id="cntHr" class="cnt"></span></button>
+        <button type="button" data-s="lead" id="segLead"><i data-i="userCheck"></i> Керівники <span id="cntLead" class="cnt"></span></button>
       </div>
       <section class="card period-card st-drv">
         <div class="seg small" id="period">
@@ -289,6 +290,13 @@
         <p class="muted small-text hr-note">Бачать лише календар і імена людей своїх проєктів — без годин і кілометражу. Додати до проєкту — у вкладці «Проєкти».</p>
         <ul id="hrList" class="hr-list"></ul>
         <p id="hrEmpty" class="muted small-text">Ще немає кадровиків.</p>
+      </section>
+      <!-- Адміністратор: керівники проєктів -->
+      <button id="addLeadBtn" class="btn big start add st-lead" type="button"><i data-i="userPlus"></i> Додати керівника проєкту</button>
+      <section class="card hr-box st-lead">
+        <p class="muted small-text hr-note">Керівник проєкту бачить і веде лише свої проєкти: людей, їхні години й кілометраж, виправлення змін, календар, машини й оголошення. Резервних копій, інших проєктів і налаштувань розробки не бачить. Призначити на проєкт — у вкладці «Проєкти».</p>
+        <ul id="leadList" class="hr-list"></ul>
+        <p id="leadEmpty" class="muted small-text">Ще немає керівників проєктів.</p>
       </section>
       <p id="mErr" class="err center"></p>
     </div>
@@ -705,12 +713,23 @@
       </div>
       <div id="projEmps" class="checks"></div>
       <p id="projNoEmps" class="muted small-text" hidden>Ще немає працівників.</p>
+      <div id="projHrBox">
       <div class="row field-row">
         <div class="field-label">Кадри на проєкті</div>
         <button id="projNewHr" class="btn small" type="button"><i data-i="plus"></i> Кадровик</button>
       </div>
       <div id="projHr" class="checks"></div>
       <p id="projNoHr" class="muted small-text" hidden>Ще немає кадровиків.</p>
+      </div>
+      <div id="projLeadsBox">
+      <div class="row field-row">
+        <div class="field-label">Керівники проєкту</div>
+        <button id="projNewLead" class="btn small" type="button"><i data-i="plus"></i> Керівник</button>
+      </div>
+      <div id="projLeads" class="checks"></div>
+      <p id="projNoLeads" class="muted small-text" hidden>Ще немає керівників проєкту.</p>
+      <p class="muted small-text">Керівник проєкту бачить лише свої проєкти: людей, їхні години й кілометраж, календар і машини.</p>
+      </div>
       <p id="projDlgErr" class="err"></p>
       <div class="row">
         <button id="projDel" class="btn danger small" type="button">Видалити</button>
@@ -767,6 +786,7 @@
       <div id="dFields">
         <label>Ім'я та прізвище <input id="dName" maxlength="60" autocomplete="off" required></label>
         <label>Email <input id="dEmail" type="email" autocomplete="off" required></label>
+        <label id="dProjLabel" hidden>Проєкт <select id="dProject"></select></label>
         <label>Пароль <span class="pwrow"><input id="dPass" autocomplete="off" minlength="6" required><button id="dGen" class="btn small" type="button" title="Новий пароль" aria-label="Новий пароль"><i data-i="refresh"></i></button></span></label>
       </div>
       <div id="dDone" hidden>

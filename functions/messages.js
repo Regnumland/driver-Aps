@@ -95,6 +95,20 @@ export function pendingUserPush(user, managers) {
   }));
 }
 
+// ---------- Керівники проєктів ----------
+// users/{uid}.leads — керівники всіх проєктів, де людина водій (members), працівник (emps) чи кадри (hr).
+// За цим полем правила бази дають керівникові проєкту бачити людину, її зміни й кілометраж.
+export function leadsFor(uid, projects) {
+  const out = new Set();
+  for (const p of projects) {
+    if ([...(p.members || []), ...(p.emps || []), ...(p.hr || [])].includes(uid)) for (const l of p.leads || []) out.add(l);
+  }
+  return [...out].sort();
+}
+// Кого зачепила зміна проєкту (було й стало)
+export const touchedBy = (before, after) => [...new Set([before, after].filter(Boolean)
+  .flatMap((p) => [...(p.members || []), ...(p.emps || []), ...(p.hr || [])]))];
+
 // Чи хоче людина цей вид сповіщень (users/{uid}.pushPrefs; немає налаштування — так)
 export const wants = (user, type) => !(user && user.pushPrefs && user.pushPrefs[type] === false);
 

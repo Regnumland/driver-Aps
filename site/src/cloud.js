@@ -129,9 +129,11 @@ export async function createDriver(name, email, password, role = 'driver') {
     const { user } = await fb.createUserWithEmailAndPassword(secAuth, email, password);
     await fb.updateProfile(user, { displayName: name });
     await fb.signOut(secAuth);
-    // Профіль записує керівник (правила дозволяють йому лише роль 'driver')
+    // Профіль записує адміністратор (водій, кадровик, керівник проєкту) або керівник проєкту — водія чи
+    // працівника, одразу «свого» (leads: [він]), щоб міг додати його до свого проєкту
     const prof = { name, email, role: role === 'emp' ? 'driver' : role, createdAt: Date.now() };
-    if (role === 'hr' || role === 'emp') prof.kind = role;
+    if (role === 'hr' || role === 'emp' || role === 'lead') prof.kind = role;
+    if (isLead()) prof.leads = [scope.uid];
     await fb.setDoc(fb.doc(db, 'users', user.uid), prof);
     return user.uid;
   } finally {
@@ -175,14 +177,48 @@ export function watchMyShifts(uid, cb, onError) {
 }
 
 // Для керівника: усі зміни, що почалися в [from, to)
+// Хто зараз увійшов: адміністратор бачить усіх; керівник проєкту — лише людей своїх проєктів
+// (users/{uid}.leads), тому його запити йдуть по кожній людині окремо (так дозволяють правила бази).
+let scope = { uid: null, role: null };
+export function setScope(p) { scope = { uid: p?.uid || null, role: p?.role || null }; }
+const isLead = () => scope.role === 'lead';
+
+// Записи (зміни / кілометраж) усіх «моїх» людей: по запиту uid == … на кожну.
+// Людину беремо лише після того, як її профіль збережено на сервері (щойно доданий водій інакше дав би
+// відмову доступу); якщо запит усе ж відмовлено — пробуємо знову з наступним оновленням списку людей.
+function watchPerUser(colName, keep, cb, onError) {
+  const parts = new Map(), stops = new Map();
+  const emit = () => cb([...parts.values()].flat().filter(keep));
+  const stopUsers = watchWhenReady(() => fb.onSnapshot(
+    fb.query(fb.collection(db, 'users'), fb.where('leads', 'array-contains', scope.uid)),
+    { includeMetadataChanges: true },
+    (usnap) => {
+      const ids = new Set(usnap.docs.filter((d) => !d.metadata.hasPendingWrites).map((d) => d.id));
+      for (const [id, s] of stops) if (!ids.has(id)) { s(); stops.delete(id); parts.delete(id); }
+      for (const id of ids) {
+        if (stops.has(id)) continue;
+        stops.set(id, fb.onSnapshot(fb.query(fb.collection(db, colName), fb.where('uid', '==', id)), (snap) => {
+          parts.set(id, snap.docs.map(fromDoc)); emit();
+        }, (e) => { console.warn(colName, id, e?.code); stops.delete(id); }));
+      }
+      emit();
+    }, onError));
+  return () => { stopUsers(); for (const s of stops.values()) s(); };
+}
+
 export function watchAllShifts(from, to, cb, onError) {
+  if (isLead()) return watchPerUser('shifts', (s) => s.start >= from && s.start < to, cb, onError);
   const q = fb.query(fb.collection(db, 'shifts'), fb.where('start', '>=', from), fb.where('start', '<', to));
   return fb.onSnapshot(q, (snap) => cb(snap.docs.map(fromDoc)), onError);
 }
 
 // Можна викликати ще до завантаження Firebase (швидкий старт) — підпишеться, коли буде готово
 export function watchUsers(cb, onError) {
-  return watchWhenReady(() => fb.onSnapshot(fb.collection(db, 'users'), (snap) => cb(snap.docs.map(fromDoc)), onError));
+  return watchWhenReady(() => {
+    const col = fb.collection(db, 'users');
+    const q = isLead() ? fb.query(col, fb.where('leads', 'array-contains', scope.uid)) : col;
+    return fb.onSnapshot(q, (snap) => cb(snap.docs.map(fromDoc)), onError);
+  });
 }
 
 // Запис не чекаємо: без інтернету проміс завершиться лише після синхронізації,
@@ -220,6 +256,7 @@ export async function removeMileage(id) {
 
 // Для керівника: записи всіх водіїв за [from, to)
 export function watchAllMileage(from, to, cb, onError) {
+  if (isLead()) return watchPerUser('mileage', (e) => e.at >= from && e.at < to, cb, onError);
   let stop = null, cancelled = false;
   ready.then(() => {
     if (cancelled) return;
@@ -242,7 +279,8 @@ function watchWhenReady(make) {
 export function watchProjects(uid, role, cb, onError) {
   return watchWhenReady(() => {
     const col = fb.collection(db, 'projects');
-    const q = role === 'manager' ? col : fb.query(col, fb.where(role === 'hr' ? 'hr' : 'members', 'array-contains', uid));
+    const field = { hr: 'hr', lead: 'leads' }[role] || 'members';
+    const q = role === 'manager' ? col : fb.query(col, fb.where(field, 'array-contains', uid));
     return fb.onSnapshot(q, (snap) => cb(snap.docs.map(fromDoc)), onError);
   });
 }
@@ -306,7 +344,7 @@ export function watchNotices(uid, role, cb, onError) {
     const parts = { to: [], by: [] };
     const emit = () => { const m = new Map(); for (const n of [...parts.to, ...parts.by]) m.set(n.id, n); cb([...m.values()]); };
     const stops = [fb.onSnapshot(fb.query(col, fb.where('recipients', 'array-contains', uid)), (snap) => { parts.to = snap.docs.map(fromDoc); emit(); }, onError)];
-    if (role === 'hr') stops.push(fb.onSnapshot(fb.query(col, fb.where('by', '==', uid)), (snap) => { parts.by = snap.docs.map(fromDoc); emit(); }, onError));
+    if (role === 'hr' || role === 'lead') stops.push(fb.onSnapshot(fb.query(col, fb.where('by', '==', uid)), (snap) => { parts.by = snap.docs.map(fromDoc); emit(); }, onError));
     return () => stops.forEach((s) => s());
   });
 }
@@ -375,6 +413,12 @@ export async function setMyCar(uid, car) {
 export async function patchCar(id, patch) {
   await ready;
   return fb.updateDoc(fb.doc(db, 'cars', id), { ...patch, updatedAt: Date.now() });
+}
+
+// Адміністратор: водія чи працівника — у керівники проєкту (role і kind 'lead')
+export async function makeLead(uid) {
+  await ready;
+  return fb.updateDoc(fb.doc(db, 'users', uid), { role: 'lead', kind: 'lead' });
 }
 
 // Тип людини: '' — водій, 'emp' — працівник (role лишається 'driver')
