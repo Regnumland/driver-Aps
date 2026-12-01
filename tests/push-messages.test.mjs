@@ -125,3 +125,17 @@ test('керівники проєктів: users.leads з усіх проєкт�
   assert.deepEqual(touchedBy({ members: ['a'], emps: ['e'] }, { members: ['b'] }).sort(), ['a', 'b', 'e'], 'і хто вийшов, і хто прийшов');
   assert.deepEqual(touchedBy(null, { members: ['a'] }), ['a']);
 });
+
+test('вихідний: водіям проєкту, кадрам, керівникам, адміністраторам — не працівникам і не собі', async () => {
+  const { dayOffPush } = await import('../functions/messages.js');
+  const users = [{ id: 'a', role: 'driver' }, { id: 'b', role: 'driver' }, { id: 'e', role: 'driver', kind: 'emp' }];
+  const p = { id: 'p1', name: 'Струмет', members: ['a', 'b'], emps: ['e'], hr: ['h'], leads: ['L'] };
+  const ev = { id: 'o1', project: 'p1', date: '2026-12-05', dateTo: '2026-12-07', title: 'Сімейні справи', off: true, by: 'a', byName: 'Андрій' };
+  const m = dayOffPush(ev, p, users, ['boss']);
+  assert.deepEqual(m.uids.sort(), ['L', 'b', 'boss', 'h']);
+  assert.equal(m.type, 'off');
+  assert.equal(m.title, '🏖 Андрій — вихідний');
+  assert.match(m.body, /5 груд.* – .*7 груд.*Сімейні справи · Струмет/);
+  assert.equal(m.text('en').title, '🏖 Андрій — day off');
+  assert.equal(dayOffPush({ ...ev, off: false }, p, users), null);
+});

@@ -21,6 +21,14 @@ export function buildItems({ uid, role, projects = [], events = [], users = [], 
   for (const e of events) {
     if (!proj.has(e.project)) continue;
     const go = { tab: 'calendar', date: e.date, project: e.project };
+    if (e.off) {
+      // Вихідний колеги: «Андрій Коваль — вихідний» · дати · причина
+      if (e.by !== uid && e.createdAt >= since) {
+        const days = e.dateTo && e.dateTo > e.date ? `${cap(dateFmt.format(keyToDate(e.date)))} – ${dateFmt.format(keyToDate(e.dateTo))}` : cap(dateFmt.format(keyToDate(e.date)));
+        items.push({ id: `off-${e.id}`, at: e.createdAt, icon: 'umbrella', text: T('{0} — вихідний', e.byName || T('Водій')), sub: [days, e.title, proj.get(e.project)?.name].filter(Boolean).join(' · '), go });
+      }
+      continue;
+    }
     if (e.by !== uid && e.createdAt >= since) {
       // Водію — «потрібен водій», якщо завдання ще вільне
       const ask = e.need && role === 'driver' && (e.status || 'open') === 'open';

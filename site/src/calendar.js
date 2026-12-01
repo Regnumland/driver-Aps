@@ -7,7 +7,7 @@ import { STATUS, statusOf, statusText, actions } from './tasks.js';
 import { startOfMonth } from './time.js';
 import { dayKey } from './mileage-calc.js';
 import { iconText as repText } from './icons.js';
-import { COLORS, monthGrid, eventsByDate, upcoming, keyToDate, peopleText, MAX_PEOPLE, isMonthly } from './calendar-calc.js';
+import { COLORS, monthGrid, eventsByDate, upcoming, keyToDate, peopleText, MAX_PEOPLE, isMonthly, isOff, MAX_OFF_DAYS } from './calendar-calc.js';
 import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,6 +16,7 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' });
 const dayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
 const shortFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
+const timeFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 let user = null;      // { uid, name, role }
@@ -28,6 +29,9 @@ let unsub = null;
 let editing = null;
 
 const isManager = () => user?.role === 'manager';
+// Ті, хто веде проєкт: бачать, хто з водіїв виконав щомісячне нагадування
+const isBoss = () => ['manager', 'hr', 'lead'].includes(user?.role);
+let done = [], doneFor = '', stopDone = null;
 const projById = (id) => projects.find((p) => p.id === id);
 const colorOf = (id) => COLORS[projById(id)?.color ?? 0] || COLORS[0];
 const visible = () => events.filter((e) => projById(e.project) && (!filter || e.project === filter));
@@ -59,6 +63,7 @@ export function startCalendar() {
 
 export function stopCalendar() {
   unsub?.(); unsub = null;
+  stopDone?.(); stopDone = null; doneFor = ''; done = [];
   $('evDlg').open && $('evDlg').close();
 }
 
@@ -133,6 +138,7 @@ function renderGrid() {
     b.append(el('span', 'n', String(d.day)));
     const dots = el('span', 'dots');
     for (const e of list.slice(0, 3)) {
+      if (isOff(e)) { dots.append(el('i', 'off')); continue; } // вихідний — сіра крапка
       const s = el('i', isMonthly(e) ? 'rep' : '');
       if (isMonthly(e)) s.style.borderColor = colorOf(e.project); else s.style.background = colorOf(e.project); // щомісячна — обідок
       dots.append(s);
@@ -150,7 +156,27 @@ function renderGrid() {
   }
 }
 
+// Вихідний у списку: «Андрій Коваль — вихідний» · дати · причина
+function offItem(e, withDate) {
+  const li = el('li', 'cal-ev off-ev');
+  li.tabIndex = 0;
+  const top = el('div', 'ev-top');
+  if (withDate) top.append(el('span', 'ev-date', cap(shortFmt.format(keyToDate(e.date)))));
+  top.append(iconText(el('b', 'ev-what ih'), 'umbrella', T('{0} — вихідний', e.byName || T('Водій'))));
+  li.append(top);
+  const meta = [];
+  if (e.dateTo && e.dateTo > (e.base || e.date)) meta.push(T('з {0} по {1}', shortFmt.format(keyToDate(e.base || e.date)), shortFmt.format(keyToDate(e.dateTo))));
+  if (projects.length > 1 || isManager()) meta.push(projById(e.project)?.name || '');
+  if (meta.length) li.append(el('div', 'ev-meta', meta.filter(Boolean).join(' · ')));
+  if (e.title) li.append(el('div', 'ev-note', e.title));
+  const open = () => openOff(e);
+  li.addEventListener('click', open);
+  li.addEventListener('keydown', (k) => { if (k.key === 'Enter') open(); });
+  return li;
+}
+
 function item(e, withDate) {
+  if (isOff(e)) return offItem(e, withDate);
   const li = el('li', 'cal-ev');
   li.style.setProperty('--c', colorOf(e.project));
   li.tabIndex = 0;
@@ -167,6 +193,7 @@ function item(e, withDate) {
   if (e.people) iconText(m, 'users', meta.filter(Boolean).join(' · '));
   if (isMonthly(e)) li.append(repText(el('div', 'ev-rep'), 'repeat', T('щомісяця, {0} числа', Number((e.base || e.date).slice(8)))));
   li.append(m);
+  if (isMonthly(e) && !withDate && isBoss() && e.date <= dayKey(Date.now())) { const b = doneBox(e); if (b) li.append(b); }
   if (e.note) li.append(el('div', 'ev-note', e.note));
   const tb = taskBar(e, user, render);
   if (tb) li.append(tb);
@@ -206,9 +233,40 @@ export function taskBar(e, me, after) {
   return bar;
 }
 
+// Хто виконав щомісячні нагадування вибраного дня (підписка лише на цей день)
+function watchDone(list) {
+  const need = isBoss() && selected <= dayKey(Date.now()) && list.some(isMonthly);
+  const key = need ? selected + '|' + projects.map((p) => p.id).join(',') : '';
+  if (key === doneFor) return;
+  stopDone?.(); stopDone = null; done = []; doneFor = key;
+  if (!need) return;
+  stopDone = cloud.watchDoneOn(selected, projects.map((p) => p.id), isManager(),
+    (l) => { done = l; if (!$('calendarView').hidden) renderDay(); }, (e) => console.warn(e));
+}
+
+// «Зробили 2 з 5» + хто так (з часом), хто ще ні — для водіїв проєкту (без працівників)
+function doneBox(e) {
+  const p = projById(e.project);
+  if (!p) return null;
+  const users = feed.state.users;
+  const off = new Set(users.filter((u) => u.role === 'disabled').map((u) => u.id));
+  const emps = new Set(p.emps || []);
+  const who = (p.members || []).filter((u) => !off.has(u) && !emps.has(u));
+  const nameOf = (uid) => users.find((u) => u.id === uid)?.name || p.names?.[uid] || '…';
+  const got = new Map(done.filter((d) => d.event === e.id && d.date === e.date).map((d) => [d.uid, d]));
+  const box = el('div', 'done-box');
+  box.append(el('div', 'nt-sum' + (who.length && who.every((u) => got.has(u)) ? ' all' : ''), T('Зробили {0} з {1}', who.filter((u) => got.has(u)).length, who.length)));
+  const chips = el('div', 'nt-chips');
+  for (const u of who.filter((x) => got.has(x))) chips.append(iconText(el('span', 'pchip ok'), 'check', `${got.get(u).name || nameOf(u)} · ${timeFmt.format(got.get(u).at)}`));
+  for (const u of who.filter((x) => !got.has(x))) chips.append(el('span', 'pchip wait', T('{0} · ще ні', nameOf(u))));
+  box.append(chips);
+  return box;
+}
+
 function renderDay() {
   $('calDayTitle').textContent = cap(dayFmt.format(keyToDate(selected)));
   const list = eventsByDate(visible(), selected, selected).get(selected) || [];
+  watchDone(list);
   $('calDayList').replaceChildren(...list.map((e) => item(e, false)));
   $('calDayEmpty').hidden = list.length > 0;
 }
@@ -237,6 +295,7 @@ function canEditEvent(e) {
   if (!e || !user) return true;
   if (user.role === 'manager' || e.by === user.uid) return true;
   const p = projById(e.project);
+  if (isOff(e)) return user.role === 'lead' && (p?.leads || []).includes(user.uid); // чужий вихідний — не кадри
   return (user.role === 'hr' && (p?.hr || []).includes(user.uid)) || (user.role === 'lead' && (p?.leads || []).includes(user.uid));
 }
 
@@ -283,6 +342,63 @@ function syncRepeat() {
 $('evRepeat').addEventListener('change', syncRepeat);
 
 $('calAdd').addEventListener('click', () => openEvent(null));
+
+// ---------- Вихідний: «мене не буде» ----------
+// Записується в усі проєкти людини (одна подія на проєкт, з однаковим createdAt — це «один вихідний»).
+let offEditing = null;
+const offSiblings = (e) => events.filter((x) => isOff(x) && x.by === e.by && x.createdAt === e.createdAt);
+
+function openOff(e) {
+  offEditing = e || null;
+  const can = !e || canEditEvent(e);
+  $('offTitle').textContent = e ? T('{0} — вихідний', e.byName || T('Водій')) : T('Мене не буде');
+  $('offFrom').value = e ? (e.base || e.date) : selected;
+  $('offTo').value = e?.dateTo || '';
+  $('offReason').value = e?.title === T('Вихідний') ? '' : (e?.title || '');
+  for (const id of ['offFrom', 'offTo', 'offReason']) $(id).disabled = !can;
+  $('offSave').hidden = !can;
+  $('offDel').hidden = !e || !can;
+  $('offRo').hidden = can;
+  $('offHint').hidden = !can;
+  $('offErr').textContent = '';
+  $('offDlg').showModal();
+  if (!e) $('offReason').focus();
+}
+$('calOff').addEventListener('click', () => openOff(null));
+$('offCancel').addEventListener('click', () => $('offDlg').close());
+$('offDel').addEventListener('click', () => {
+  if (!offEditing || !confirm(T('Видалити вихідний?'))) return;
+  for (const x of offSiblings(offEditing)) { events = events.filter((y) => y.id !== x.id); cloud.removeEvent(x.id).catch(showError); }
+  render();
+  $('offDlg').close();
+});
+$('offForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const err = (t) => { $('offErr').textContent = t; };
+  const from = $('offFrom').value, to = $('offTo').value || '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return err(T('Вкажи дату.'));
+  if (to && to < from) return err(T('«По» має бути не раніше за «З».'));
+  if (to && (keyToDate(to) - keyToDate(from)) / 86400000 >= MAX_OFF_DAYS) return err(T('Не більше {0} днів за раз.', MAX_OFF_DAYS));
+  const reason = $('offReason').value.trim().replace(/\s+/g, ' ').slice(0, 80);
+  const now = Date.now();
+  const base = offEditing ? offSiblings(offEditing) : projects.map((p) => ({ project: p.id }));
+  if (!base.length) return err(T('Тебе ще не додано до жодного проєкту. Попроси керівника.'));
+  const createdAt = offEditing?.createdAt || now;
+  for (const b of base) {
+    const e = {
+      id: b.id || newId(), project: b.project, date: from, time: '', title: reason || T('Вихідний'), people: null, note: '',
+      by: offEditing?.by || user.uid, byName: offEditing?.byName || user.name || '', createdAt, need: false, off: true,
+    };
+    if (to && to > from) e.dateTo = to;
+    if (offEditing) Object.assign(e, { editedBy: user.uid, editedByName: user.name || '', editedAt: now });
+    events = events.filter((x) => x.id !== e.id).concat({ ...e, updatedAt: now });
+    cloud.putEvent(e).catch(showError);
+  }
+  selected = from;
+  month = startOfMonth(keyToDate(from));
+  render();
+  $('offDlg').close();
+});
 $('evCancel').addEventListener('click', () => $('evDlg').close());
 for (const b of $('evQuick').querySelectorAll('button')) {
   b.addEventListener('click', () => { $('evWhat').value = b.textContent; $('evPeople').focus(); });

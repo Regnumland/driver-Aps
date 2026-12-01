@@ -1189,3 +1189,19 @@ h3 .rep-tile { margin-right: 4px; }
 
 .shift .n.edited.by-driver { color: var(--c-amber); }
 #editForm input:disabled { opacity: .6; }
+
+/* Хто виконав щомісячне нагадування (у календарі) */
+.done-box { margin-top: 8px; }
+.done-box .nt-sum { margin: 0 0 6px; font-size: 13px; }
+
+/* Вихідні в календарі */
+.cal-btns { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.cal-d .dots i.off { background: var(--muted) !important; }
+.cal-ev.off-ev::before { background: var(--muted) !important; }
+.cal-ev.off-ev .ev-what svg.i { color: var(--muted); }
+.cal-ev.off-ev .ev-what { color: var(--muted); }
+.ii-umbrella { --t1: #94a3b8; --t2: #475569; }
+@media (max-width: 600px) {
+  .cal-day > .row { flex-wrap: wrap; row-gap: 8px; }
+  .cal-day .cal-btns { width: 100%; justify-content: flex-start; flex-wrap: nowrap; }
+}

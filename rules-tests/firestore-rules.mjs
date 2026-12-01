@@ -720,3 +720,60 @@ test('тимчасовий пароль: позначку ставить той,
   await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'users/alice'), { mustChange: false }));
   await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { mustChange: true }), 'сам собі не вмикає');
 });
+
+test('щомісячне нагадування: «Зроблено» пише сам водій проєкту; бачать він і ті, хто веде проєкт', async () => {
+  await seedLead();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'users/olha'), { ...profile('Ольга', 'hr'), kind: 'hr' });
+    await setDoc(doc(db, 'projects/strumet'), project(['alice'], { leads: ['lena'], hr: ['olha'] }));
+    await setDoc(doc(db, 'events/m1'), event('strumet', 'boss', { repeat: 'month' }));
+  });
+  const d = (uid, extra = {}) => ({ event: 'm1', project: 'strumet', date: '2026-12-01', uid, name: uid, at: 1, ...extra });
+  const a = as('alice');
+  await assertSucceeds(setDoc(doc(a, 'monthlyDone/m1_2026-12-01_alice'), d('alice')));
+  await assertFails(setDoc(doc(a, 'monthlyDone/m1_2026-12-01_bob'), d('bob')), 'за іншого — ні');
+  await assertFails(setDoc(doc(a, 'monthlyDone/x'), d('alice')), 'id має відповідати');
+  await assertFails(setDoc(doc(as('bob'), 'monthlyDone/m1_2026-12-01_bob'), d('bob')), 'не з цього проєкту');
+  await assertFails(setDoc(doc(a, 'monthlyDone/m1_2026-12-01_alice'), d('alice', { project: 'mlesna' })));
+  await assertSucceeds(getDoc(doc(a, 'monthlyDone/m1_2026-12-01_alice')));
+  await assertSucceeds(getDocs(query(collection(a, 'monthlyDone'), where('uid', '==', 'alice'), where('date', '==', '2026-12-01'))));
+  await assertSucceeds(getDocs(query(collection(as('boss'), 'monthlyDone'), where('date', '==', '2026-12-01'))));
+  await assertSucceeds(getDocs(query(collection(as('lena'), 'monthlyDone'), where('project', '==', 'strumet'), where('date', '==', '2026-12-01'))));
+  await assertSucceeds(getDocs(query(collection(as('olha'), 'monthlyDone'), where('project', '==', 'strumet'), where('date', '==', '2026-12-01'))));
+  await assertFails(getDocs(query(collection(as('bob'), 'monthlyDone'), where('project', '==', 'strumet'), where('date', '==', '2026-12-01'))));
+  await assertFails(getDoc(doc(as('bob'), 'monthlyDone/m1_2026-12-01_alice')));
+});
+
+test('вихідний: водій проєкту ставить собі; не завдання; змінює й видаляє лише свій', async () => {
+  await seedProjects();
+  const b = as('bob');
+  const off = (by, extra = {}) => event('strumet', by, { title: 'Сімейні справи', time: '', people: null, off: true, need: false, ...extra });
+  await assertSucceeds(setDoc(doc(b, 'events/off1'), off('bob', { dateTo: '2026-12-05' })));
+  await assertSucceeds(setDoc(doc(b, 'events/off2'), off('bob')));
+  await assertFails(setDoc(doc(b, 'events/off3'), off('alice')), 'за іншого — ні');
+  await assertFails(setDoc(doc(b, 'events/off4'), off('bob', { need: true })), 'вихідний — не завдання');
+  await assertFails(setDoc(doc(b, 'events/off5'), off('bob', { dateTo: '2026-12-01' })), 'кінець раніше за початок');
+  await assertFails(setDoc(doc(b, 'events/off6'), event('strumet', 'bob', { dateTo: '2026-12-09' })), 'dateTo — лише у вихідного');
+  await assertFails(setDoc(doc(b, 'events/off7'), off('bob', { repeat: 'month' })));
+  await assertFails(deleteDoc(doc(as('alice'), 'events/off1')), 'чужий вихідний водій не видаляє');
+  await assertSucceeds(updateDoc(doc(b, 'events/off1'), { title: 'Лікар', updatedAt: 5 }));
+  await assertSucceeds(deleteDoc(doc(b, 'events/off2')));
+  await assertSucceeds(updateDoc(doc(as('alice'), 'users/alice'), { pushPrefs: { off: false, notice: true } }));
+});
+
+test('чужий вихідний: змінюють адміністратор і керівник проєкту, кадри — ні', async () => {
+  await seedLead();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'users/olha'), { ...profile('Ольга', 'hr'), kind: 'hr' });
+    await setDoc(doc(db, 'projects/strumet'), project(['alice'], { leads: ['lena'], hr: ['olha'] }));
+    for (const id of ['o1', 'o2', 'o3']) await setDoc(doc(db, 'events/' + id), event('strumet', 'alice', { title: 'Лікар', off: true, need: false }));
+  });
+  await assertFails(updateDoc(doc(as('olha'), 'events/o1'), { title: 'Кадри', updatedAt: 2 }));
+  await assertFails(deleteDoc(doc(as('olha'), 'events/o1')));
+  await assertSucceeds(updateDoc(doc(as('lena'), 'events/o1'), { title: 'Керівник', updatedAt: 3 }));
+  await assertSucceeds(deleteDoc(doc(as('lena'), 'events/o2')));
+  await assertSucceeds(deleteDoc(doc(as('boss'), 'events/o3')));
+  await assertSucceeds(updateDoc(doc(as('alice'), 'events/o1'), { title: 'Сама', updatedAt: 4 }), 'водійка — свій');
+});

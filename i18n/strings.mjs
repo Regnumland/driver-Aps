@@ -734,6 +734,29 @@ export const STRINGS = [
   ["Показати старіші зміни", "Показать старые смены", "Pokaż starsze zmiany", "Show older shifts"],
   ["Старіші місяці…", "Старые месяцы…", "Starsze miesiące…", "Older months…"],
 
+  ["Зробили {0} з {1}", "Сделали {0} из {1}", "Zrobiło {0} z {1}", "Done by {0} of {1}"],
+
+  // ---------- Вихідні ----------
+  ["Вихідний", "Выходной", "Wolne", "Day off"],
+  ["{0} — вихідний", "{0} — выходной", "{0} — wolne", "{0} — day off"],
+  ["🏖 {0} — вихідний", "🏖 {0} — выходной", "🏖 {0} — wolne", "🏖 {0} — day off"],
+  ["Мене не буде", "Меня не будет", "Nie będzie mnie", "I'll be away"],
+  ["з {0} по {1}", "с {0} по {1}", "od {0} do {1}", "from {0} to {1}"],
+  ["Видалити вихідний?", "Удалить выходной?", "Usunąć wolne?", "Delete the day off?"],
+  ["«По» має бути не раніше за «З».", "«По» должно быть не раньше «С».", "„Do” nie może być wcześniej niż „Od”.", "\"To\" can't be earlier than \"From\"."],
+  ["Не більше {0} днів за раз.", "Не больше {0} дней за раз.", "Maksymalnie {0} dni naraz.", "No more than {0} days at once."],
+  ["🏖 Вихідні колег", "🏖 Выходные коллег", "🏖 Wolne współpracowników", "🏖 Colleagues' days off"],
+  ["Хто з проєкту бере вихідний", "Кто из проекта берёт выходной", "Kto z projektu bierze wolne", "Who in the project is taking a day off"],
+  ["З", "С", "Od", "From"],
+  ["По", "По", "Do", "To"],
+  ["(якщо кілька днів)", "(если несколько дней)", "(jeśli kilka dni)", "(if several days)"],
+  ["Причина", "Причина", "Powód", "Reason"],
+  ["(коротко)", "(коротко)", "(krótko)", "(briefly)"],
+  ["Побачать водії твого проєкту, кадри й керівники — щоб спланувати роботу. Їм прийде сповіщення.", "Увидят водители твоего проекта, кадры и руководители — чтобы спланировать работу. Им придёт уведомление.", "Zobaczą to kierowcy twojego projektu, kadry i kierownicy — żeby zaplanować pracę. Dostaną powiadomienie.", "Drivers in your project, HR and managers will see it to plan the work. They'll get a notification."],
+  ["напр. Сімейні справи, лікар", "напр. Семейные дела, врач", "np. Sprawy rodzinne, lekarz", "e.g. Family matters, doctor"],
+
+  ["Змінити чи видалити вихідний може сам водій, керівник проєкту або адміністратор.", "Изменить или удалить выходной может сам водитель, руководитель проекта или администратор.", "Zmienić lub usunąć wolne może sam kierowca, kierownik projektu lub administrator.", "Only the driver, the project manager or the administrator can change or delete this day off."],
+
   // ---------- iPhone: як встановити (HTML) ----------
   ["#iosChrome", "Ты в Chrome. Проще всего — открой эту страницу в <b>Safari</b>. В Chrome тоже можно: кнопка «Поделиться» <span class=\"ico-share\"><i data-i=\"share\"></i></span> справа в адресной строке → «На экран „Домой“».", "Jesteś w Chrome. Najprościej — otwórz tę stronę w <b>Safari</b>. W Chrome też się da: przycisk „Udostępnij” <span class=\"ico-share\"><i data-i=\"share\"></i></span> po prawej w pasku adresu → „Do ekranu początk.”.", "You're in Chrome. The easiest way is to open this page in <b>Safari</b>. Chrome works too: the \"Share\" button <span class=\"ico-share\"><i data-i=\"share\"></i></span> on the right of the address bar → \"Add to Home Screen\"."],
   ["#ios1", "Открой <b>driver-aps.web.app</b> в <b>Safari</b>.", "Otwórz <b>driver-aps.web.app</b> w <b>Safari</b>.", "Open <b>driver-aps.web.app</b> in <b>Safari</b>."],

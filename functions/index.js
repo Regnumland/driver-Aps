@@ -8,7 +8,7 @@ import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-import { leadsFor, touchedBy, noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, warsawKey, testPush } from './messages.js';
+import { leadsFor, touchedBy, dayOffPush, noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, warsawKey, testPush } from './messages.js';
 
 // База — у Варшаві (europe-central2); функції там само
 setGlobalOptions({ region: 'europe-central2', maxInstances: 3 });
@@ -53,10 +53,16 @@ export const onNotice = onDocumentCreated('notices/{id}', async (e) => {
 // Нове завдання «Потрібен водій»
 export const onEventCreated = onDocumentCreated('events/{id}', async (e) => {
   const ev = { id: e.params.id, ...e.data.data() };
-  if (!ev.need) return;
+  if (!ev.need && !ev.off) return;
   const p = await db.collection('projects').doc(ev.project).get();
   if (!p.exists) return;
   const users = (await db.collection('users').where('role', '==', 'driver').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  if (ev.off) {
+    // Вихідний водія
+    const managers = (await db.collection('users').where('role', '==', 'manager').get()).docs.map((d) => d.id);
+    await send(dayOffPush(ev, { id: p.id, ...p.data() }, users, managers));
+    return;
+  }
   await send(taskCreatedPush(ev, { id: p.id, ...p.data() }, users));
 });
 

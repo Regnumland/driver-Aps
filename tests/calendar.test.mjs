@@ -60,3 +60,16 @@ test('щомісячна подія: те саме число щомісяця, 
   assert.deepEqual(monthlyFor([e], projects, 'b', '2027-01-30'), []);
   assert.deepEqual(monthlyFor([e], projects, 'a', '2027-01-29'), []);
 });
+
+test('вихідний: один день або діапазон днів; у найближчих — раз', async () => {
+  const { occursOn, expand, upcoming, isOff } = await import('../site/src/calendar-calc.js');
+  const off = { id: 'o', project: 'p1', date: '2026-12-30', dateTo: '2027-01-02', time: '', title: 'Сімейні справи', off: true };
+  assert.ok(isOff(off));
+  assert.ok(occursOn(off, '2026-12-31') && occursOn(off, '2027-01-02'));
+  assert.ok(!occursOn(off, '2027-01-03') && !occursOn(off, '2026-12-29'));
+  assert.deepEqual(expand([off], '2026-12-01', '2026-12-31').map((e) => e.date), ['2026-12-30', '2026-12-31']);
+  assert.deepEqual(expand([off], '2027-01-01', '2027-01-31').map((e) => e.date), ['2027-01-01', '2027-01-02']);
+  assert.deepEqual(upcoming([off], '2026-12-31').map((e) => e.date), ['2026-12-31']);
+  const one = { ...off, id: 'p', dateTo: undefined, date: '2026-12-20' };
+  assert.deepEqual(expand([one], '2026-12-01', '2026-12-31').map((e) => e.date), ['2026-12-20']);
+});

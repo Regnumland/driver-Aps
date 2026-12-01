@@ -377,6 +377,33 @@ export async function removeEvent(id) {
   return fb.deleteDoc(fb.doc(db, 'events', id));
 }
 
+// ---------- Щомісячні нагадування: хто виконав ----------
+// monthlyDone/{подія_дата_uid} { event, project, date, uid, name, at }
+export async function putMonthlyDone(e, date, uid, name) {
+  await ready;
+  return fb.setDoc(fb.doc(db, 'monthlyDone', `${e.id}_${date}_${uid}`), { event: e.id, project: e.project, date, uid, name: (name || '').slice(0, 60), at: Date.now() });
+}
+
+// Свої позначки за день (щоб «Зроблено» було видно й на іншому телефоні)
+export function watchMyDone(uid, date, cb, onError) {
+  return watchWhenReady(() => fb.onSnapshot(
+    fb.query(fb.collection(db, 'monthlyDone'), fb.where('uid', '==', uid), fb.where('date', '==', date)),
+    (snap) => cb(snap.docs.map(fromDoc)), onError));
+}
+
+// Хто виконав за день: адміністратор — усі; кадри й керівник проєкту — свої проєкти
+export function watchDoneOn(date, projectIds, all, cb, onError) {
+  return watchWhenReady(() => {
+    const col = fb.collection(db, 'monthlyDone');
+    if (all) return fb.onSnapshot(fb.query(col, fb.where('date', '==', date)), (snap) => cb(snap.docs.map(fromDoc)), onError);
+    const parts = new Map();
+    const stops = projectIds.map((pid) => fb.onSnapshot(fb.query(col, fb.where('project', '==', pid), fb.where('date', '==', date)),
+      (snap) => { parts.set(pid, snap.docs.map(fromDoc)); cb([...parts.values()].flat()); }, onError));
+    if (!projectIds.length) cb([]);
+    return () => stops.forEach((s) => s());
+  });
+}
+
 // ---------- Оголошення ----------
 // notices/{id} — див. notice-calc.js. Керівник бачить усі; інші — де вони отримувачі
 // (кадри — ще й ті, що написали самі).

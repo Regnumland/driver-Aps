@@ -31,6 +31,11 @@ export function monthGrid(monthStart) {
 export const byTime = (a, b) => (a.date + (a.time || '99:99') + a.title).localeCompare(b.date + (b.time || '99:99') + b.title);
 
 export const isMonthly = (e) => e.repeat === 'month';
+// Вихідний (off: true): людини цього дня (або з date по dateTo) не буде; title — коротка причина
+export const isOff = (e) => !!e.off;
+const isRange = (e) => !!e.dateTo && e.dateTo > (e.base || e.date);
+export const MAX_OFF_DAYS = 31;
+const nextKey = (k) => { const d = keyToDate(k); d.setDate(d.getDate() + 1); return dayKey(+d); };
 const pad = (n) => String(n).padStart(2, '0');
 const lastDay = (y, m) => new Date(y, m, 0).getDate(); // m: 1–12
 
@@ -42,6 +47,7 @@ function monthKey(e, ym) {
 
 // Чи припадає подія на цей день
 export function occursOn(e, key) {
+  if (isRange(e)) return key >= e.date && key <= e.dateTo;
   if (!isMonthly(e)) return e.date === key;
   return key >= e.date && monthKey(e, key.slice(0, 7)) === key;
 }
@@ -50,6 +56,11 @@ export function occursOn(e, key) {
 export function expand(events, from, to) {
   const out = [];
   for (const e of events) {
+    if (isRange(e)) { // вихідні кілька днів — копія на кожен день
+      let k = e.date > from ? e.date : from;
+      for (let i = 0; k <= e.dateTo && k <= to && i < 400; i++, k = nextKey(k)) out.push({ ...e, date: k, base: e.date });
+      continue;
+    }
     if (!isMonthly(e)) { if (e.date >= from && e.date <= to) out.push(e); continue; }
     let [y, m] = (from > e.date ? from : e.date).slice(0, 7).split('-').map(Number);
     for (let i = 0; i < 400; i++) {
@@ -78,7 +89,7 @@ export function upcoming(events, todayKey, limit = 8) {
   const to = `${y + 1}-${pad(m)}-01`;
   const seen = new Set();
   return expand(events, todayKey, to).sort(byTime)
-    .filter((e) => !isMonthly(e) || (!seen.has(e.id) && seen.add(e.id)))
+    .filter((e) => (!isMonthly(e) && !isRange(e)) || (!seen.has(e.id) && seen.add(e.id)))
     .slice(0, limit);
 }
 

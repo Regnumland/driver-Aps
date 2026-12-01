@@ -60,7 +60,7 @@ service cloud.firestore {
 
     // Які сповіщення людина хоче отримувати: { notice, task, step, pending, remind, km: true/false }
     function validPushPrefs(p) {
-      return p == null || (p is map && p.keys().hasOnly(['notice', 'task', 'step', 'pending', 'remind', 'km'])
+      return p == null || (p is map && p.keys().hasOnly(['notice', 'task', 'step', 'pending', 'remind', 'km', 'off'])
         && p.values().hasOnly([true, false]));
     }
 
@@ -295,7 +295,7 @@ service cloud.firestore {
 
     function validEvent(d) {
       return d.keys().hasOnly(['project', 'date', 'time', 'title', 'people', 'note', 'by', 'byName', 'editedBy', 'editedByName', 'editedAt',
-          'need', 'status', 'driver', 'driverName', 'takenAt', 'startedAt', 'doneAt', 'createdAt', 'updatedAt', 'repeat'])
+          'need', 'status', 'driver', 'driverName', 'takenAt', 'startedAt', 'doneAt', 'createdAt', 'updatedAt', 'repeat', 'off', 'dateTo'])
         && d.project is string
         && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && d.time is string && (d.time == '' || d.time.matches('[0-9]{2}:[0-9]{2}'))
@@ -307,6 +307,11 @@ service cloud.firestore {
         && (!('need' in d) || d.need is bool)
         // Щомісячне нагадування — не завдання (його не беруть)
         && (!('repeat' in d) || (d.repeat == 'month' && d.get('need', false) == false))
+        // Вихідний (off): людини не буде з date по dateTo; не завдання й не повтор
+        && (!('off' in d) || d.off is bool)
+        && (d.get('off', false) == false || (d.get('need', false) == false && !('repeat' in d)))
+        && (!('dateTo' in d) || (d.get('off', false) == true && d.dateTo is string
+          && d.dateTo.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.dateTo >= d.date))
         && d.get('status', 'open') in ['open', 'taken', 'onway', 'done']
         && (d.get('driver', null) == null || d.driver is string)
         && (!('driverName' in d) || (d.driverName is string && d.driverName.size() <= 60))
@@ -357,6 +362,14 @@ service cloud.firestore {
         || (myRole() == 'lead' && request.auth.uid in p.get('leads', []));
     }
 
+    // Чужий вихідний — лише адміністратор і керівник проєкту (кадри — ні); інші події — eventBoss
+    function offBoss(pid) {
+      return isManager() || leadOfProject(pid);
+    }
+    function canManageEvent(d) {
+      return d.get('off', false) == true ? offBoss(d.project) : eventBoss(d.project);
+    }
+
     function taskStepOnly() {
       return request.resource.data.diff(resource.data).affectedKeys()
         .hasOnly(['status', 'driver', 'driverName', 'takenAt', 'startedAt', 'doneAt', 'updatedAt']);
@@ -380,9 +393,30 @@ service cloud.firestore {
           || request.resource.data.get('editedBy', '') == request.auth.uid)
         && taskChangeOk()
         && (isManager() || isMember(resource.data.project))
-        && (resource.data.by == request.auth.uid || taskStepOnly() || eventBoss(resource.data.project));
+        && (resource.data.by == request.auth.uid || taskStepOnly() || canManageEvent(resource.data));
       allow delete: if isManager()
-        || (isMember(resource.data.project) && (resource.data.by == request.auth.uid || eventBoss(resource.data.project)));
+        || (isMember(resource.data.project) && (resource.data.by == request.auth.uid || canManageEvent(resource.data)));
+    }
+
+    // ---------- Щомісячні нагадування: хто виконав ----------
+    // monthlyDone/{подія_дата_uid} { event, project, date, uid, name, at } — водій натиснув «Зроблено».
+    // Бачить сам водій і ті, хто веде проєкт (адміністратор, кадри, керівник проєкту).
+    function validDone(d, id) {
+      return d.keys().hasOnly(['event', 'project', 'date', 'uid', 'name', 'at'])
+        && d.uid == request.auth.uid
+        && d.event is string && d.project is string
+        && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && id == d.event + '_' + d.date + '_' + d.uid
+        && d.name is string && d.name.size() <= 60
+        && d.at is number;
+    }
+
+    match /monthlyDone/{id} {
+      allow read: if isManager() || (signedIn() && resource.data.uid == request.auth.uid) || eventBoss(resource.data.project);
+      allow create: if isActive() && validDone(request.resource.data, id)
+        && request.auth.uid in get(/databases/$(database)/documents/projects/$(request.resource.data.project)).data.members
+        && get(/databases/$(database)/documents/events/$(request.resource.data.event)).data.project == request.resource.data.project;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
     // ---------- Машини ----------

@@ -43,7 +43,7 @@ function render() {
   // Які види сповіщень показувати цій людині
   const driver = me.role === 'driver' && !me.kind;
   const worker = ['driver', 'manager', 'lead'].includes(me.role); // ті, хто має «Мій час» і кілометраж
-  const show = { notice: true, task: driver, remind: driver, km: worker, step: ['manager', 'hr', 'lead'].includes(me.role), pending: me.role === 'manager' };
+  const show = { notice: true, task: driver, remind: driver, km: worker, step: ['manager', 'hr', 'lead'].includes(me.role), pending: me.role === 'manager', off: me.kind !== 'emp' };
   const prefs = me.pushPrefs || {};
   for (const row of $('sPushKinds').querySelectorAll('[data-kind]')) {
     row.hidden = !show[row.dataset.kind];

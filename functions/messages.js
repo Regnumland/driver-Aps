@@ -19,7 +19,8 @@ export function lang(id) {
   const dayText = (key) => { const [y, m, dd] = key.split('-').map(Number); return dateFmt.format(new Date(Date.UTC(y, m - 1, dd, 12))); };
   const at = (time) => (time ? T('о {0}', time) : '');
   const when = (e) => [dayText(e.date), at(e.time)].filter(Boolean).join(' ');
-  const L = { T, at, when };
+  const days = (e) => (e.dateTo && e.dateTo > e.date ? `${dayText(e.date)} – ${dayText(e.dateTo)}` : dayText(e.date));
+  const L = { T, at, when, days };
   cache.set(l, L);
   return L;
 }
@@ -53,6 +54,21 @@ export function taskCreatedPush(ev, project, users) {
   }, ({ T, when }) => ({
     title: T('🚐 Потрібен водій: {0}', cut(ev.title, 60)),
     body: [when(ev), ev.people ? T('{0} люд.', ev.people) : '', project.name, ev.byName ? T('від {0}', ev.byName) : ''].filter(Boolean).join(' · '),
+  }));
+}
+
+// Вихідний водія → водіям проєкту (не працівникам), кадрам, керівникам проєкту й адміністраторам; не автору
+export function dayOffPush(ev, project, users, managers = []) {
+  if (!ev.off || !project) return null;
+  const drivers = new Set(users.filter((u) => u.role === 'driver' && !u.kind).map((u) => u.id));
+  const uids = [...new Set([
+    ...(project.members || []).filter((u) => drivers.has(u)),
+    ...(project.hr || []), ...(project.leads || []), ...managers,
+  ])].filter((u) => u && u !== ev.by);
+  if (!uids.length) return null;
+  return msg({ uids, url: goUrl({ tab: 'calendar', date: ev.date, project: ev.project }), tag: 'off-' + ev.id, type: 'off' }, ({ T, days }) => ({
+    title: T('🏖 {0} — вихідний', ev.byName || T('Водій')),
+    body: [days(ev), ev.title, project.name].filter(Boolean).join(' · '),
   }));
 }
 
