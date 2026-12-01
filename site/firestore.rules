@@ -77,8 +77,9 @@ service cloud.firestore {
     }
 
     function validProfile(d) {
-      return d.keys().hasOnly(['name', 'email', 'role', 'kind', 'createdAt', 'photo', 'myCar', 'pushPrefs', 'lang', 'leads'])
+      return d.keys().hasOnly(['name', 'email', 'role', 'kind', 'createdAt', 'photo', 'myCar', 'pushPrefs', 'lang', 'leads', 'mustChange'])
         && (!('leads' in d) || (d.leads is list && d.leads.size() <= 20))
+        && (!('mustChange' in d) || d.mustChange is bool)
         && validLang(d.get('lang', null))
         && validName(d.name)
         && validPhoto(d.get('photo', null))
@@ -125,7 +126,9 @@ service cloud.firestore {
 
       // Свій профіль: лише ім'я
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photo', 'myCar', 'pushPrefs', 'lang'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photo', 'myCar', 'pushPrefs', 'lang', 'mustChange'])
+        // «змінити пароль»: людина може лише прибрати позначку, а не поставити собі
+        && (request.resource.data.get('mustChange', false) == false || resource.data.get('mustChange', false) == true)
         && validName(request.resource.data.name)
         && validLang(request.resource.data.get('lang', null))
         && validPushPrefs(request.resource.data.get('pushPrefs', null))
@@ -165,7 +168,8 @@ service cloud.firestore {
 
     // editedBy / editedByName / editedAt — зміну виправив керівник (водій забув «Почати» / «Закінчити»)
     function validShiftData(d) {
-      return d.keys().hasOnly(['uid', 'driverName', 'start', 'end', 'breaks', 'note', 'updatedAt', 'editedBy', 'editedByName', 'editedAt'])
+      return d.keys().hasOnly(['uid', 'driverName', 'start', 'end', 'breaks', 'note', 'updatedAt', 'editedBy', 'editedByName', 'editedAt', 'driverEditedAt'])
+        && (!('driverEditedAt' in d) || d.driverEditedAt is number)
         && d.uid is string
         && (!('editedByName' in d) || (d.editedByName is string && d.editedByName.size() <= 60))
         && d.driverName is string && d.driverName.size() <= 60
@@ -184,6 +188,31 @@ service cloud.firestore {
     function editMarkKept() {
       return request.resource.data.get('editedBy', null) == resource.data.get('editedBy', null)
         && request.resource.data.get('editedAt', null) == resource.data.get('editedAt', null);
+    }
+
+    // Водій пише свої зміни лише «свіжими»: не заднім числом і не наперед. 2 доби запасу —
+    // щоб записи, зроблені без інтернету, дійшли пізніше. Старіші зміни виправляє керівник.
+    function freshMs() {
+      return request.time.toMillis() - 2 * 86400000;
+    }
+    function freshShift(d) {
+      return d.start >= freshMs() && d.start <= request.time.toMillis() + 600000
+        && (d.end == null || d.end <= request.time.toMillis() + 600000);
+    }
+    // Водій змінив початок, або кінець / перерви вже закінченої зміни — має стояти позначка «змінено водієм»
+    // (driverEditedAt), і прибрати її не можна
+    function driverMarkOk() {
+      let od = resource.data;
+      let nd = request.resource.data;
+      let touched = nd.start != od.start || (od.end != null && (nd.end != od.end || nd.breaks != od.breaks));
+      return (!touched || nd.get('driverEditedAt', null) is number)
+        && (od.get('driverEditedAt', null) == null || nd.get('driverEditedAt', null) is number);
+    }
+    // Закінчити чи поставити на перерву зміну, що ще йде (навіть дуже давню — забув натиснути «Закінчити»)
+    function endingActive() {
+      return resource.data.end == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['end', 'breaks', 'updatedAt'])
+        && (request.resource.data.end == null || request.resource.data.end <= request.time.toMillis() + 600000);
     }
 
     // Керівник: додати, виправити чи видалити зміну водія — з позначкою, хто й коли
@@ -221,11 +250,13 @@ service cloud.firestore {
 
     match /shifts/{id} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isManager() || leadOfUser(resource.data.uid));
-      allow create: if isActive() && validShift(request.resource.data)
-        && !('editedBy' in request.resource.data) && !('editedAt' in request.resource.data);
+      allow create: if isActive() && validShift(request.resource.data) && freshShift(request.resource.data)
+        && !('editedBy' in request.resource.data) && !('editedAt' in request.resource.data)
+        && !('driverEditedAt' in request.resource.data);
       allow update: if isActive() && resource.data.uid == request.auth.uid
-        && validShift(request.resource.data) && editMarkKept();
-      allow delete: if isActive() && resource.data.uid == request.auth.uid;
+        && validShift(request.resource.data) && editMarkKept()
+        && ((resource.data.start >= freshMs() && freshShift(request.resource.data) && driverMarkOk()) || endingActive());
+      allow delete: if isActive() && resource.data.uid == request.auth.uid && resource.data.start >= freshMs();
       allow create: if managerShiftOk(request.resource.data);
       allow update: if managerShiftOk(request.resource.data) && request.resource.data.uid == resource.data.uid;
       allow delete: if isManager() || leadOfUser(resource.data.uid);

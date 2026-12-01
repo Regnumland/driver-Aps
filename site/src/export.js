@@ -43,6 +43,8 @@ function shiftsSheet(shifts, names, now, range) {
     const notes = [
       s.end == null ? T('(зміна триває)') : '',
       part !== full ? T('(у періоді {0} з {1})', hhmm(part), hhmm(full)) : '',
+      s.driverEditedAt ? T('(змінено водієм)') : '',
+      s.editedBy ? T('(виправив керівник: {0})', s.editedByName || '—') : '',
       s.note || '',
     ].filter(Boolean).join(' ');
     return [

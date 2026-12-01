@@ -115,6 +115,12 @@ export async function changePassword(current, next) {
 }
 export const logout = () => fb.signOut(auth);
 
+// Свій пароль уже придумано — більше не просити
+export async function clearMustChange(uid) {
+  await ready;
+  return fb.updateDoc(fb.doc(db, 'users', uid), { mustChange: fb.deleteField() });
+}
+
 // ---------- Керівник: водії ----------
 
 // Створює обліковий запис водія. Окремий екземпляр Firebase (у пам'яті),
@@ -134,6 +140,7 @@ export async function createDriver(name, email, password, role = 'driver') {
     const prof = { name, email, role: role === 'emp' ? 'driver' : role, createdAt: Date.now() };
     if (role === 'hr' || role === 'emp' || role === 'lead') prof.kind = role;
     if (isLead()) prof.leads = [scope.uid];
+    prof.mustChange = true; // тимчасовий пароль — при першому вході людина придумає свій
     await fb.setDoc(fb.doc(db, 'users', user.uid), prof);
     return user.uid;
   } finally {

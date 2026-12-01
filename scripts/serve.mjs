@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { securityHeaders } from './headers.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'site');
 const PORT = Number(process.argv[2] || process.env.PORT || 5173);
@@ -36,7 +37,14 @@ const server = createServer(async (req, res) => {
     catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('404'); }
     const info = await stat(file);
     /* без кешу, як на Firebase Hosting — завжди свіжі файли; service worker має власний кеш */
+    // Ті самі захисні заголовки, що й на Firebase Hosting (+ емулятор бази для ?emulator)
+    const sec = securityHeaders();
+    if (sec['Content-Security-Policy']) {
+      sec['Content-Security-Policy'] = sec['Content-Security-Policy'].replace('connect-src', 'connect-src http://127.0.0.1:8080 http://127.0.0.1:9099 ws://127.0.0.1:8080');
+    }
+    delete sec['Strict-Transport-Security']; // локально — http
     res.writeHead(200, {
+      ...sec,
       'Content-Type': MIME[extname(file).toLowerCase()] || 'application/octet-stream',
       'Content-Length': info.size,
       'Cache-Control': 'no-cache',

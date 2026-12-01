@@ -721,6 +721,16 @@ export const STRINGS = [
 
   ["Змінити чи видалити цю подію може її автор, кадри або керівник проєкту.", "Изменить или удалить это событие может его автор, кадры или руководитель проекта.", "Zmienić lub usunąć to wydarzenie może jego autor, kadry lub kierownik projektu.", "Only its author, HR or the project manager can change or delete this event."],
 
+  // ---------- Зміни: що водій може виправити сам ----------
+  ["Змінено водієм · {0}, {1}", "Изменено водителем · {0}, {1}", "Zmienione przez kierowcę · {0}, {1}", "Changed by driver · {0}, {1}"],
+  ["(змінено водієм)", "(изменено водителем)", "(zmienione przez kierowcę)", "(changed by driver)"],
+  ["(виправив керівник: {0})", "(исправил руководитель: {0})", "(poprawił kierownik: {0})", "(fixed by manager: {0})"],
+  ["Старіші зміни виправляє керівник. Якщо тут помилка — напиши йому.", "Старые смены исправляет руководитель. Если здесь ошибка — напиши ему.", "Starsze zmiany poprawia kierownik. Jeśli jest tu błąd — napisz do niego.", "Older shifts are fixed by your manager. If something is wrong here, let them know."],
+  ["Якщо змінити час, біля зміни буде позначка «змінено водієм» — її бачить керівник.", "Если изменить время, у смены будет отметка «изменено водителем» — её видит руководитель.", "Jeśli zmienisz czas, przy zmianie pojawi się znacznik „zmienione przez kierowcę” — widzi go kierownik.", "If you change the time, the shift gets a \"changed by driver\" mark that your manager can see."],
+
+  ["Придумай свій пароль", "Придумай свой пароль", "Ustaw własne hasło", "Create your own password"],
+  ["Тобі надіслали тимчасовий пароль. Заміни його на свій — його знатимеш лише ти.", "Тебе прислали временный пароль. Замени его на свой — его будешь знать только ты.", "Otrzymałeś tymczasowe hasło. Zmień je na własne — będziesz je znać tylko ty.", "You were sent a temporary password. Replace it with your own — only you will know it."],
+
   // ---------- iPhone: як встановити (HTML) ----------
   ["#iosChrome", "Ты в Chrome. Проще всего — открой эту страницу в <b>Safari</b>. В Chrome тоже можно: кнопка «Поделиться» <span class=\"ico-share\"><i data-i=\"share\"></i></span> справа в адресной строке → «На экран „Домой“».", "Jesteś w Chrome. Najprościej — otwórz tę stronę w <b>Safari</b>. W Chrome też się da: przycisk „Udostępnij” <span class=\"ico-share\"><i data-i=\"share\"></i></span> po prawej w pasku adresu → „Do ekranu początk.”.", "You're in Chrome. The easiest way is to open this page in <b>Safari</b>. Chrome works too: the \"Share\" button <span class=\"ico-share\"><i data-i=\"share\"></i></span> on the right of the address bar → \"Add to Home Screen\"."],
   ["#ios1", "Открой <b>driver-aps.web.app</b> в <b>Safari</b>.", "Otwórz <b>driver-aps.web.app</b> w <b>Safari</b>.", "Open <b>driver-aps.web.app</b> in <b>Safari</b>."],

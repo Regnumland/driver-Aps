@@ -9,6 +9,9 @@ const shift = (uid, extra = {}) => ({
   uid, driverName: 'Тест', start: 1000, end: 2000, breaks: [], note: '', updatedAt: 3000, ...extra,
 });
 const profile = (name, role) => ({ name, email: name + '@x', role, createdAt: 1 });
+// «Свіжа» зміна (сьогодні): водій пише лише такі
+const H = 3600e3;
+const fresh = (uid, extra = {}) => { const now = Date.now(); return shift(uid, { start: now - 3 * H, end: now - H, updatedAt: now, ...extra }); };
 
 before(async () => {
   env = await initializeTestEnvironment({
@@ -48,9 +51,12 @@ test('водій бачить і змінює лише свої зміни', asy
   await assertSucceeds(getDocs(query(collection(db, 'shifts'), where('uid', '==', 'alice'))));
   await assertFails(getDoc(doc(db, 'shifts/s-bob')));
   await assertFails(getDocs(collection(db, 'shifts')));
-  await assertSucceeds(setDoc(doc(db, 'shifts/new'), shift('alice', { end: null })));
-  await assertSucceeds(updateDoc(doc(db, 'shifts/s-alice'), { note: 'Київ – Львів', updatedAt: 4000 }));
-  await assertSucceeds(deleteDoc(doc(db, 'shifts/s-alice')));
+  await assertSucceeds(setDoc(doc(db, 'shifts/new'), fresh('alice', { end: null })));
+  await assertSucceeds(updateDoc(doc(db, 'shifts/new'), { note: 'Київ – Львів', updatedAt: Date.now() }));
+  await assertSucceeds(deleteDoc(doc(db, 'shifts/new')));
+  // стара зміна (тиждень тому і раніше) — лише керівник
+  await assertFails(updateDoc(doc(db, 'shifts/s-alice'), { note: 'Київ – Львів', updatedAt: 4000 }));
+  await assertFails(deleteDoc(doc(db, 'shifts/s-alice')));
   await assertFails(updateDoc(doc(db, 'shifts/s-bob'), { note: 'хак' }));
   await assertFails(deleteDoc(doc(db, 'shifts/s-bob')));
 });
@@ -119,12 +125,13 @@ test('керівник бачить усіх і всі зміни; чужу зм
 test('водій не ставить і не прибирає позначку «виправив керівник»', async () => {
   const a = as('alice');
   const mark = { editedBy: 'boss', editedByName: 'Шеф', editedAt: 5000 };
-  await assertFails(setDoc(doc(a, 'shifts/fake'), shift('alice', mark)));
-  await assertFails(updateDoc(doc(a, 'shifts/s-alice'), mark));
-  await assertSucceeds(updateDoc(doc(as('boss'), 'shifts/s-alice'), { end: 2500, ...mark }));
-  await assertSucceeds(updateDoc(doc(a, 'shifts/s-alice'), { note: 'ок', updatedAt: 6000 })); // позначка лишається
-  await assertFails(updateDoc(doc(a, 'shifts/s-alice'), { editedBy: null, editedAt: null }));
-  await assertFails(updateDoc(doc(as('bob'), 'shifts/s-alice'), { end: 2600, ...mark }));
+  await assertFails(setDoc(doc(a, 'shifts/fake'), fresh('alice', mark)));
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'shifts/f-alice'), fresh('alice')));
+  await assertFails(updateDoc(doc(a, 'shifts/f-alice'), mark));
+  await assertSucceeds(updateDoc(doc(as('boss'), 'shifts/f-alice'), { end: Date.now() - 1000, ...mark }));
+  await assertSucceeds(updateDoc(doc(a, 'shifts/f-alice'), { note: 'ок', updatedAt: Date.now() })); // позначка лишається
+  await assertFails(updateDoc(doc(a, 'shifts/f-alice'), { editedBy: null, editedAt: null }));
+  await assertFails(updateDoc(doc(as('bob'), 'shifts/f-alice'), { end: Date.now() - 2000, ...mark }));
 });
 
 test('керівник додає водіїв, підтверджує й закриває доступ', async () => {
@@ -482,7 +489,7 @@ test('працівник на своєму авто: створює керівн
   await assertFails(updateDoc(doc(e, 'users/emp1'), { kind: 'hr' }));
   await assertFails(updateDoc(doc(as('alice'), 'users/emp1'), { myCar: null }));
   // працює як водій: зміни й кілометраж
-  await assertSucceeds(setDoc(doc(e, 'shifts/se'), shift('emp1')));
+  await assertSucceeds(setDoc(doc(e, 'shifts/se'), fresh('emp1')));
   await assertSucceeds(setDoc(doc(e, 'mileage/me'), { uid: 'emp1', type: 'odo', at: 1, km: 5000, liters: null, amount: null, note: '', updatedAt: 1, car: 'own_emp1', plate: 'WX12345' }));
   // керівник закриває / відкриває доступ
   await assertSucceeds(updateDoc(doc(m, 'users/emp1'), { role: 'disabled' }));
@@ -572,7 +579,7 @@ test('керівник проєкту бачить людей, зміни й к�
   await assertSucceeds(getDocs(query(collection(l, 'mileage'), where('uid', '==', 'alice'))));
   await assertFails(getDocs(query(collection(l, 'mileage'), where('uid', '==', 'bob'))));
   // свій час — як у водія
-  await assertSucceeds(setDoc(doc(l, 'shifts/s-lena'), shift('lena')));
+  await assertSucceeds(setDoc(doc(l, 'shifts/s-lena'), fresh('lena')));
 });
 
 test('керівник проєкту виправляє зміни лише своїх водіїв', async () => {
@@ -676,4 +683,40 @@ test('кадри й керівник проєкту змінюють і вида
   await assertSucceeds(updateDoc(doc(as('lena'), 'events/a1'), { title: 'Керівник змінив', updatedAt: 3 }));
   await assertSucceeds(deleteDoc(doc(as('olha'), 'events/a1')));
   await assertSucceeds(deleteDoc(doc(as('lena'), 'events/a2')));
+});
+
+test('водій: свої зміни лише «свіжі», виправлення — з позначкою «змінено водієм»', async () => {
+  const a = as('alice');
+  const now = Date.now();
+  // заднім числом і наперед — ні
+  await assertFails(setDoc(doc(a, 'shifts/back'), shift('alice', { start: now - 5 * 86400000, end: now - 5 * 86400000 + 8 * H, updatedAt: now })));
+  await assertFails(setDoc(doc(a, 'shifts/future'), shift('alice', { start: now + 5 * H, end: null, updatedAt: now })));
+  await assertFails(setDoc(doc(a, 'shifts/marked'), fresh('alice', { driverEditedAt: now })), 'нова — без позначки');
+  // свіжа: закінчити — без позначки
+  await assertSucceeds(setDoc(doc(a, 'shifts/today'), fresh('alice', { end: null })));
+  await assertSucceeds(updateDoc(doc(a, 'shifts/today'), { end: now, updatedAt: now }));
+  // виправити початок / кінець закінченої — лише з позначкою
+  await assertFails(updateDoc(doc(a, 'shifts/today'), { start: now - 4 * H, updatedAt: now }));
+  await assertFails(updateDoc(doc(a, 'shifts/today'), { end: now - 30 * 60000, updatedAt: now }));
+  await assertSucceeds(updateDoc(doc(a, 'shifts/today'), { start: now - 4 * H, driverEditedAt: now, updatedAt: now }));
+  await assertFails(updateDoc(doc(a, 'shifts/today'), { driverEditedAt: null, updatedAt: now }), 'позначку не прибрати');
+  await assertFails(updateDoc(doc(a, 'shifts/today'), { start: now - 4 * 86400000, driverEditedAt: now }), 'не перенести в минуле');
+  // давня зміна, яка ще йде (забув «Закінчити»): закінчити можна, змінити початок — ні
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'shifts/long'), shift('alice', { start: now - 4 * 86400000, end: null, updatedAt: now })));
+  await assertFails(updateDoc(doc(a, 'shifts/long'), { start: now - H, driverEditedAt: now }));
+  await assertSucceeds(updateDoc(doc(a, 'shifts/long'), { end: now, updatedAt: now }));
+  await assertFails(updateDoc(doc(a, 'shifts/long'), { end: now - H, updatedAt: now }), 'закінчена — вже стара');
+  // керівник — будь-яку
+  await assertSucceeds(updateDoc(doc(as('boss'), 'shifts/long'), { end: now - 2 * H, editedBy: 'boss', editedByName: 'Шеф', editedAt: now }));
+});
+
+test('тимчасовий пароль: позначку ставить той, хто створив вхід; людина лише прибирає', async () => {
+  await seedLead();
+  await assertSucceeds(setDoc(doc(as('boss'), 'users/p1'), { ...profile('Петро', 'driver'), mustChange: true }));
+  await assertSucceeds(setDoc(doc(as('lena'), 'users/p2'), { ...profile('Павло', 'driver'), leads: ['lena'], mustChange: true }));
+  await assertFails(setDoc(doc(as('boss'), 'users/p3'), { ...profile('Х', 'driver'), mustChange: 'так' }));
+  await assertSucceeds(updateDoc(doc(as('p1'), 'users/p1'), { lang: 'pl' }), 'поки не змінив пароль — інше в профілі можна');
+  await assertSucceeds(updateDoc(doc(as('p1'), 'users/p1'), { mustChange: false }));
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'users/alice'), { mustChange: false }));
+  await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { mustChange: true }), 'сам собі не вмикає');
 });

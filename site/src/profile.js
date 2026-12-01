@@ -383,6 +383,7 @@ function renderHistory() {
       const b = breakMs(s, now);
       const meta = [b >= 60000 ? T('перерви {0}', hm(b)) : '', s.note].filter(Boolean).join(' · ');
       if (meta) left.append(el('div', 'n', meta));
+      if (s.driverEditedAt) left.append(driverMark(s));
       if (s.editedBy) left.append(editedMark(s));
       li.append(left, el('div', 'd', hm(workMs(s, now))));
       li.tabIndex = 0;
@@ -532,6 +533,11 @@ const fromLocal = (v) => (v ? new Date(v).getTime() : NaN);
 
 export function editedMark(s) {
   return iconText(el('div', 'n edited ih'), 'pencil', T('Виправлено керівником ({0}) · {1}, {2}', s.editedByName || '—', shortDate.format(s.editedAt), timeFmt.format(s.editedAt)));
+}
+
+// Водій сам змінив час зміни (початок, кінець, перерви) — видно і йому, і керівникам
+export function driverMark(s) {
+  return iconText(el('div', 'n edited by-driver ih'), 'pencil', T('Змінено водієм · {0}, {1}', shortDate.format(s.driverEditedAt), timeFmt.format(s.driverEditedAt)));
 }
 
 function openShift(s) {

@@ -1,7 +1,7 @@
 import { breakMs, workMs, totalSince, clock, hm, startOfDay, startOfWeek, startOfMonth } from './time.js';
 import * as cloud from './cloud.js';
 import { startManager, stopManager, setStaff } from './manager.js';
-import { closeProfile, editedMark } from './profile.js';
+import { closeProfile, editedMark, driverMark } from './profile.js';
 import { startMileage, stopMileage } from './mileage.js';
 import { startCalendar, stopCalendar, showDate } from './calendar.js';
 import { startFeed, stopFeed, setUserName, subscribe as onFeed } from './feed.js';
@@ -20,6 +20,7 @@ import { startNotices, stopNotices, openNotice } from './notices.js';
 import { initUpdates } from './update.js';
 import { startPush, stopPush, updatePushProfile } from './push.js';
 import { setAvatar } from './photo.js';
+import { checkFirstPass, rememberLoginPass } from './firstpass.js';
 import { T, LOCALE } from './i18n.js';
 
 hydrateIcons();
@@ -171,8 +172,18 @@ $('exportBtn').addEventListener('click', async () => {
 let editing = null;
 const toLocal = (ms) => { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 
+// Водій виправляє лише свіжі зміни (за останню добу); старіші — керівник (так і в правилах бази, з запасом)
+const EDIT_WINDOW = 24 * 3600e3;
+const canEditShift = (s) => !profile || s.start >= Date.now() - EDIT_WINDOW; // без входу — усе на телефоні
+
 function openEdit(s) {
   editing = s;
+  const can = canEditShift(s);
+  for (const id of ['eStart', 'eEnd', 'eBreak', 'eNote']) $(id).disabled = !can;
+  $('eSave').hidden = !can;
+  $('eDel').hidden = !can;
+  $('eRo').hidden = can;
+  $('eHint').hidden = !can || !profile;
   $('eStart').value = toLocal(s.start);
   $('eEnd').value = toLocal(s.end);
   $('eBreak').value = Math.round(breakMs(s) / 60000);
@@ -193,11 +204,14 @@ $('editForm').addEventListener('submit', (e) => {
     if (!(end > start)) { e.preventDefault(); $('eErr').textContent = T('Кінець має бути пізніше за початок.'); return; }
     if (brk >= end - start) { e.preventDefault(); $('eErr').textContent = T('Перерви довші за саму зміну.'); return; }
     // Перерви зберігаємо як один блок — точні межі після редагування не важливі
+    const breaks = brk ? [{ start: end - brk, end }] : [];
+    const timeChanged = start !== editing.start || end !== editing.end || brk !== Math.round(breakMs(editing) / 60000) * 60000;
     store.put({
       ...editing,
-      start, end,
-      breaks: brk ? [{ start: end - brk, end }] : [],
+      start, end, breaks,
       note: $('eNote').value.trim(),
+      // Змінив час — позначка «змінено водієм» (бачить керівник); у хмарі без неї база не прийме
+      ...(timeChanged && profile ? { driverEditedAt: Date.now() } : {}),
     });
   }
   editing = null;
@@ -258,6 +272,7 @@ function renderHistory() {
       const b = breakMs(s);
       const meta = [b >= 60000 ? T('перерви {0}', hm(b)) : '', s.note].filter(Boolean).join(' · ');
       if (meta) left.append(Object.assign(document.createElement('div'), { className: 'n', textContent: meta }));
+      if (s.driverEditedAt) left.append(driverMark(s)); // змінив сам водій
       if (s.editedBy && s.editedBy !== profile?.uid) left.append(editedMark(s)); // виправив керівник
       li.append(left, Object.assign(document.createElement('div'), { className: 'd', textContent: hm(workMs(s)) }));
       li.addEventListener('click', () => openEdit(s));
@@ -404,6 +419,7 @@ $('authForm').addEventListener('submit', async (e) => {
   $('authSubmit').disabled = true;
   $('aErr').textContent = '';
   try {
+    rememberLoginPass(pass);
     await cloud.signIn(email, pass, remember);
     try {
       if (remember) localStorage.setItem(EMAIL_KEY, email);
@@ -496,6 +512,7 @@ function onProfile(p) {
   updatePushProfile(p);
   for (const [op, arg] of pending) store[op](arg); // натискання, зроблені під час запуску
   roleNav(p.role, p.kind);
+  checkFirstPass(p); // тимчасовий пароль — придумати свій
   setEmpCar(p.kind === 'emp' ? p.uid : null, p.myCar);
   cloud.setScope(p);
   if (!sameUser) { startFeed(p); startInbox(p); startMyTasks(); startNotices(p); if (p.role !== 'hr') startOdo(p); startMonthly(p); startPush(p); }
