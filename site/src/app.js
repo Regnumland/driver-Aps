@@ -356,8 +356,8 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 const ROLE_NAMES = { manager: T('Адміністратор'), lead: T('Керівник проєкту'), driver: T('Водій'), hr: T('Кадри') };
 
 // Меню за роллю. Кадри: лише Календар, Проєкти (свої, перегляд) і Налаштування.
-// Керівник проєкту — як адміністратор, але лише свої проєкти; починає з «Персоналу».
-const homeTab = (role) => ({ hr: 'calendar', lead: 'manager' }[role] || 'driver');
+// Керівник проєкту й адміністратор відкривають апку на «Мій час» (як водії).
+const homeTab = (role) => (role === 'hr' ? 'calendar' : 'driver');
 // Працівник (kind 'emp'): лише «Мій час», «Кілометраж» і «Налаштування» (календар і проєкти — для водіїв)
 function roleNav(role, kind) {
   const nav = (tab) => document.querySelector(`.side-nav [data-tab=${tab}]`);
