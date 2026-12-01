@@ -6,7 +6,8 @@
       ".firebaserc",
       "firestore.rules",
       "**/.*",
-      "**/*.bak*"
+      "**/*.bak*",
+      "firestore.indexes.json"
     ],
     "cleanUrls": true,
     "headers": [
@@ -60,7 +61,8 @@
     ]
   },
   "firestore": {
-    "rules": "firestore.rules"
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
   },
   "emulators": {
     "auth": {

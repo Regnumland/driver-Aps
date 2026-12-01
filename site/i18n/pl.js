@@ -681,6 +681,8 @@ export default {
 "Якщо змінити час, біля зміни буде позначка «змінено водієм» — її бачить керівник.":"Jeśli zmienisz czas, przy zmianie pojawi się znacznik „zmienione przez kierowcę” — widzi go kierownik.",
 "Придумай свій пароль":"Ustaw własne hasło",
 "Тобі надіслали тимчасовий пароль. Заміни його на свій — його знатимеш лише ти.":"Otrzymałeś tymczasowe hasło. Zmień je na własne — będziesz je znać tylko ty.",
+"Показати старіші зміни":"Pokaż starsze zmiany",
+"Старіші місяці…":"Starsze miesiące…",
 "#iosChrome":"Jesteś w Chrome. Najprościej — otwórz tę stronę w <b>Safari</b>. W Chrome też się da: przycisk „Udostępnij” <span class=\"ico-share\"><i data-i=\"share\"></i></span> po prawej w pasku adresu → „Do ekranu początk.”.",
 "#ios1":"Otwórz <b>driver-aps.web.app</b> w <b>Safari</b>.",
 "#ios2":"Kliknij <b>„Udostępnij”</b> <span class=\"ico-share\"><i data-i=\"share\"></i></span> — kwadrat ze strzałką w górę na dole ekranu.<br><small>W nowym Safari najpierw kliknij <b>„•••”</b> w prawym dolnym rogu, potem „Udostępnij”.</small>",

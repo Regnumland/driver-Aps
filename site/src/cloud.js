@@ -177,10 +177,32 @@ export function authError(e) {
 
 const fromDoc = (d) => ({ id: d.id, ...d.data() });
 
+// ---------- Економія читань ----------
+// Підписки беруть лише свіжі дані (не всю історію). Такі запити потребують складених індексів бази
+// (site/firestore.indexes.json). Поки індекс не готовий (щойно опубліковано) — запит відмовляє
+// з failed-precondition, і ми тихо переходимо на старий запит без обмеження (працює, лише дорожче).
+const DAY_MS = 86400000;
+export const WINDOW = { shifts: 93 * DAY_MS, mileage: 120 * DAY_MS, carKm: 40 * DAY_MS, events: 62 * DAY_MS, notices: 62 * DAY_MS };
+const isoDay = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+function snapWithFallback(bounded, unbounded, cb, onError) {
+  let stop = fb.onSnapshot(bounded, (snap) => cb(snap.docs.map(fromDoc)), (e) => {
+    if (e?.code === 'failed-precondition' && unbounded) {
+      console.warn('index not ready, fallback', e.message);
+      stop = fb.onSnapshot(unbounded, (snap) => cb(snap.docs.map(fromDoc)), onError);
+    } else onError?.(e);
+  });
+  return () => stop();
+}
+
 // Зміни одного водія (без складених індексів — сортуємо на клієнті)
-export function watchMyShifts(uid, cb, onError) {
-  const q = fb.query(fb.collection(db, 'shifts'), fb.where('uid', '==', uid));
-  return fb.onSnapshot(q, (snap) => cb(snap.docs.map(fromDoc)), onError);
+// all: true — уся історія (сторінка водія в керівника, «Показати старіші», Excel); інакше — останні ~3 місяці
+export function watchMyShifts(uid, cb, onError, { all = false } = {}) {
+  const col = fb.collection(db, 'shifts');
+  const full = fb.query(col, fb.where('uid', '==', uid));
+  if (all) return fb.onSnapshot(full, (snap) => cb(snap.docs.map(fromDoc)), onError);
+  const recent = fb.query(col, fb.where('uid', '==', uid), fb.where('start', '>=', Date.now() - WINDOW.shifts));
+  return snapWithFallback(recent, full, cb, onError);
 }
 
 // Для керівника: усі зміни, що почалися в [from, to)
@@ -193,7 +215,7 @@ const isLead = () => scope.role === 'lead';
 // Записи (зміни / кілометраж) усіх «моїх» людей: по запиту uid == … на кожну.
 // Людину беремо лише після того, як її профіль збережено на сервері (щойно доданий водій інакше дав би
 // відмову доступу); якщо запит усе ж відмовлено — пробуємо знову з наступним оновленням списку людей.
-function watchPerUser(colName, keep, cb, onError) {
+function watchPerUser(colName, keep, cb, onError, field = null, from = null) {
   const parts = new Map(), stops = new Map();
   const emit = () => cb([...parts.values()].flat().filter(keep));
   const stopUsers = watchWhenReady(() => fb.onSnapshot(
@@ -204,9 +226,11 @@ function watchPerUser(colName, keep, cb, onError) {
       for (const [id, s] of stops) if (!ids.has(id)) { s(); stops.delete(id); parts.delete(id); }
       for (const id of ids) {
         if (stops.has(id)) continue;
-        stops.set(id, fb.onSnapshot(fb.query(fb.collection(db, colName), fb.where('uid', '==', id)), (snap) => {
-          parts.set(id, snap.docs.map(fromDoc)); emit();
-        }, (e) => { console.warn(colName, id, e?.code); stops.delete(id); }));
+        const col = fb.collection(db, colName);
+        const full = fb.query(col, fb.where('uid', '==', id));
+        const q = field ? fb.query(col, fb.where('uid', '==', id), fb.where(field, '>=', from)) : full;
+        stops.set(id, snapWithFallback(q, full, (list) => { parts.set(id, list); emit(); },
+          (e) => { console.warn(colName, id, e?.code); stops.delete(id); }));
       }
       emit();
     }, onError));
@@ -214,7 +238,7 @@ function watchPerUser(colName, keep, cb, onError) {
 }
 
 export function watchAllShifts(from, to, cb, onError) {
-  if (isLead()) return watchPerUser('shifts', (s) => s.start >= from && s.start < to, cb, onError);
+  if (isLead()) return watchPerUser('shifts', (s) => s.start >= from && s.start < to, cb, onError, 'start', from);
   const q = fb.query(fb.collection(db, 'shifts'), fb.where('start', '>=', from), fb.where('start', '<', to));
   return fb.onSnapshot(q, (snap) => cb(snap.docs.map(fromDoc)), onError);
 }
@@ -239,12 +263,15 @@ export const removeShift = (id) => fb.deleteDoc(fb.doc(db, 'shifts', id));
 
 // ---------- Кілометраж і заправки ----------
 // mileage/{id} { uid, type: 'odo' | 'fuel', at, km, liters, amount, note, updatedAt }
-export function watchMileage(uid, cb, onError) {
+// all: true — уся історія; інакше — останні ~4 місяці (сьогоднішній показник, попередній, місяці поруч)
+export function watchMileage(uid, cb, onError, { all = false } = {}) {
   let stop = null, cancelled = false;
   ready.then(() => {
     if (cancelled) return;
-    const q = fb.query(fb.collection(db, 'mileage'), fb.where('uid', '==', uid));
-    stop = fb.onSnapshot(q, (snap) => cb(snap.docs.map(fromDoc)), onError);
+    const col = fb.collection(db, 'mileage');
+    const full = fb.query(col, fb.where('uid', '==', uid));
+    if (all) stop = fb.onSnapshot(full, (snap) => cb(snap.docs.map(fromDoc)), onError);
+    else stop = snapWithFallback(fb.query(col, fb.where('uid', '==', uid), fb.where('at', '>=', Date.now() - WINDOW.mileage)), full, cb, onError);
   });
   return () => { cancelled = true; stop?.(); };
 }
@@ -263,7 +290,7 @@ export async function removeMileage(id) {
 
 // Для керівника: записи всіх водіїв за [from, to)
 export function watchAllMileage(from, to, cb, onError) {
-  if (isLead()) return watchPerUser('mileage', (e) => e.at >= from && e.at < to, cb, onError);
+  if (isLead()) return watchPerUser('mileage', (e) => e.at >= from && e.at < to, cb, onError, 'at', from);
   let stop = null, cancelled = false;
   ready.then(() => {
     if (cancelled) return;
@@ -309,17 +336,26 @@ export async function removeProject(id) {
 }
 
 // Керівник — усі події; водій — події своїх проєктів (окремий запит на кожен проєкт)
+// Події: з ~2 місяців тому й далі + усі щомісячні (їхня дата — перший раз, може бути давно)
 export function watchEvents(projectIds, all, cb, onError) {
   return watchWhenReady(() => {
     const col = fb.collection(db, 'events');
-    if (all) return fb.onSnapshot(col, (snap) => cb(snap.docs.map(fromDoc)), onError);
+    const since = isoDay(Date.now() - WINDOW.events);
     const parts = new Map();
-    const emit = () => cb([...parts.values()].flat());
-    const stops = projectIds.map((pid) => fb.onSnapshot(fb.query(col, fb.where('project', '==', pid)), (snap) => {
-      parts.set(pid, snap.docs.map(fromDoc));
-      emit();
-    }, onError));
-    if (!projectIds.length) cb([]);
+    const emit = () => { const m = new Map(); for (const e of [...parts.values()].flat()) m.set(e.id, e); cb([...m.values()]); };
+    const part = (key) => (list) => { parts.set(key, list); emit(); };
+    const stops = [];
+    if (all) {
+      stops.push(snapWithFallback(fb.query(col, fb.where('date', '>=', since)), col, part('*'), onError));
+      stops.push(fb.onSnapshot(fb.query(col, fb.where('repeat', '==', 'month')), (snap) => part('*m')(snap.docs.map(fromDoc)), onError));
+    } else {
+      for (const pid of projectIds) {
+        const full = fb.query(col, fb.where('project', '==', pid));
+        stops.push(snapWithFallback(fb.query(col, fb.where('project', '==', pid), fb.where('date', '>=', since)), full, part(pid), onError));
+        stops.push(snapWithFallback(fb.query(col, fb.where('project', '==', pid), fb.where('repeat', '==', 'month')), null, part(pid + '*m'), onError));
+      }
+      if (!projectIds.length) cb([]);
+    }
     return () => stops.forEach((s) => s());
   });
 }
@@ -347,11 +383,13 @@ export async function removeEvent(id) {
 export function watchNotices(uid, role, cb, onError) {
   return watchWhenReady(() => {
     const col = fb.collection(db, 'notices');
-    if (role === 'manager') return fb.onSnapshot(col, (snap) => cb(snap.docs.map(fromDoc)), onError);
+    const since = Date.now() - WINDOW.notices; // оголошення за ~2 місяці
+    if (role === 'manager') return snapWithFallback(fb.query(col, fb.where('createdAt', '>=', since)), col, cb, onError);
     const parts = { to: [], by: [] };
     const emit = () => { const m = new Map(); for (const n of [...parts.to, ...parts.by]) m.set(n.id, n); cb([...m.values()]); };
-    const stops = [fb.onSnapshot(fb.query(col, fb.where('recipients', 'array-contains', uid)), (snap) => { parts.to = snap.docs.map(fromDoc); emit(); }, onError)];
-    if (role === 'hr' || role === 'lead') stops.push(fb.onSnapshot(fb.query(col, fb.where('by', '==', uid)), (snap) => { parts.by = snap.docs.map(fromDoc); emit(); }, onError));
+    const q = (f, op, v) => [fb.query(col, fb.where(f, op, v), fb.where('createdAt', '>=', since)), fb.query(col, fb.where(f, op, v))];
+    const stops = [snapWithFallback(...q('recipients', 'array-contains', uid), (list) => { parts.to = list; emit(); }, onError)];
+    if (role === 'hr' || role === 'lead') stops.push(snapWithFallback(...q('by', '==', uid), (list) => { parts.by = list; emit(); }, onError));
     return () => stops.forEach((s) => s());
   });
 }
@@ -405,8 +443,12 @@ export async function removeCar(id) {
 export function watchCarMileage(carIds, cb, onError) {
   return watchWhenReady(() => {
     if (!carIds.length) { cb([]); return () => {}; }
-    const q = fb.query(fb.collection(db, 'mileage'), fb.where('type', '==', 'odo'), fb.where('car', 'in', carIds.slice(0, 30)));
-    return fb.onSnapshot(q, (snap) => cb(snap.docs.map(fromDoc)), onError);
+    const col = fb.collection(db, 'mileage');
+    const ids = carIds.slice(0, 30);
+    const full = fb.query(col, fb.where('type', '==', 'odo'), fb.where('car', 'in', ids));
+    // Показники за ~40 днів (останній показник машини й пробіг між ними цього місяця)
+    const recent = fb.query(col, fb.where('type', '==', 'odo'), fb.where('car', 'in', ids), fb.where('at', '>=', Date.now() - WINDOW.carKm));
+    return snapWithFallback(recent, full, cb, onError);
   });
 }
 

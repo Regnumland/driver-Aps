@@ -71,13 +71,24 @@ function localStore(onChange) {
   };
 }
 
+// Спершу — зміни за ~3 місяці (економія читань з бази); «Показати старіші» чи Excel — уся історія
 function cloudStore(user, onChange) {
-  const stop = cloud.watchMyShifts(user.uid, onChange, showCloudError);
+  let stop = cloud.watchMyShifts(user.uid, onChange, showCloudError);
+  let all = false;
   const fail = (e) => showCloudError(e);
   return {
     put(s) { cloud.putShift({ ...s, uid: user.uid, driverName: user.name }).catch(fail); },
     remove(id) { cloud.removeShift(id).catch(fail); },
-    stop,
+    get full() { return all; },
+    loadAll() {
+      if (all) return Promise.resolve();
+      all = true;
+      stop();
+      return new Promise((done) => {
+        stop = cloud.watchMyShifts(user.uid, (l) => { onChange(l); done(); }, (e) => { fail(e); done(); }, { all: true });
+      });
+    },
+    stop: () => stop(),
   };
 }
 
@@ -164,6 +175,7 @@ $('breakBtn').addEventListener('click', () => {
 });
 
 $('exportBtn').addEventListener('click', async () => {
+  await store?.loadAll?.(); // уся історія, а не лише останні місяці
   const { exportMine } = await import('./export.js');
   exportMine(shifts, profile?.name);
 });
@@ -281,7 +293,11 @@ function renderHistory() {
   }
 }
 
-function render() { renderNow(); renderHistory(); renderMyTabs(); }
+function render() {
+  renderNow(); renderHistory(); renderMyTabs();
+  $('histMore').hidden = !store?.loadAll || store.full || !shifts.length;
+}
+$('histMore').addEventListener('click', () => { store?.loadAll?.(); });
 
 // ---------- «Мій час»: плитки «Завдання» / «Історія змін» ----------
 // На телефоні — розділи по одному (не розтягується); на широкому екрані видно обидва.

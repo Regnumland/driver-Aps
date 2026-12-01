@@ -69,10 +69,24 @@ export function startMileage(profile) {
   user = profile ? { uid: profile.uid, name: profile.name } : null;
   if (!user) { entries = loadLocal(); render(); return; }
   entries = [];
+  full = false;
   render();
   stop = cloud.watchMileage(user.uid, (list) => { entries = list; render(); }, showError);
 }
 export function stopMileage() { stop?.(); stop = null; }
+
+// Спершу — лише останні ~4 місяці (економія читань з бази). Старіші місяці чи «Excel за весь час» —
+// дочитуємо всю історію (раз за відкриття вкладки).
+let full = false;
+function loadAll() {
+  if (full || !user) return Promise.resolve();
+  full = true;
+  stop?.();
+  return new Promise((done) => {
+    stop = cloud.watchMileage(user.uid, (list) => { entries = list; render(); done(); }, (e) => { showError(e); done(); }, { all: true });
+  });
+}
+const beyondWindow = (ms) => ms < Date.now() - cloud.WINDOW.mileage + 31 * 86400000;
 
 // ---------- Кілометраж сьогодні ----------
 $('odoForm').addEventListener('submit', (e) => {
@@ -162,12 +176,16 @@ const isCurrent = () => +month === +startOfMonth();
 function setMonth(d) {
   const cur = startOfMonth();
   month = +d > +cur ? cur : startOfMonth(d);
+  if (user && !full && beyondWindow(+month)) loadAll(); // старий місяць — дочитати історію
   renderStats();
   renderHistory();
 }
 $('kmPrev').addEventListener('click', () => setMonth(addMonths(month, -1)));
 $('kmNext').addEventListener('click', () => setMonth(addMonths(month, 1)));
-$('kmMonthSel').addEventListener('change', (e) => setMonth(new Date(Number(e.target.value))));
+$('kmMonthSel').addEventListener('change', (e) => {
+  if (e.target.value === 'more') { loadAll(); return; } // «Старіші місяці…»
+  setMonth(new Date(Number(e.target.value)));
+});
 
 // Список місяців: від найстаршого запису до поточного
 function fillMonthSelect() {
@@ -183,6 +201,7 @@ function fillMonthSelect() {
     o.textContent = cap(monthFmt.format(v).replace(/\s*р\.$/, ''));
     return o;
   }));
+  if (user && !full) sel.append(Object.assign(document.createElement('option'), { value: 'more', textContent: T('Старіші місяці…') }));
   sel.value = String(+month);
   $('kmNext').disabled = isCurrent();
 }
@@ -193,6 +212,7 @@ $('kmExport').addEventListener('click', async () => {
   exportMileage(entries, from, to, user?.name);
 });
 $('kmExportAll').addEventListener('click', async () => {
+  await loadAll();
   const { exportMileage } = await import('./export.js');
   const first = entries.length ? Math.min(...entries.map((e) => e.at)) : Date.now();
   exportMileage(entries, +startOfDay(new Date(first)), +startOfDay() + 86400000, user?.name);

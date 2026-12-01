@@ -731,6 +731,9 @@ export const STRINGS = [
   ["Придумай свій пароль", "Придумай свой пароль", "Ustaw własne hasło", "Create your own password"],
   ["Тобі надіслали тимчасовий пароль. Заміни його на свій — його знатимеш лише ти.", "Тебе прислали временный пароль. Замени его на свой — его будешь знать только ты.", "Otrzymałeś tymczasowe hasło. Zmień je na własne — będziesz je znać tylko ty.", "You were sent a temporary password. Replace it with your own — only you will know it."],
 
+  ["Показати старіші зміни", "Показать старые смены", "Pokaż starsze zmiany", "Show older shifts"],
+  ["Старіші місяці…", "Старые месяцы…", "Starsze miesiące…", "Older months…"],
+
   // ---------- iPhone: як встановити (HTML) ----------
   ["#iosChrome", "Ты в Chrome. Проще всего — открой эту страницу в <b>Safari</b>. В Chrome тоже можно: кнопка «Поделиться» <span class=\"ico-share\"><i data-i=\"share\"></i></span> справа в адресной строке → «На экран „Домой“».", "Jesteś w Chrome. Najprościej — otwórz tę stronę w <b>Safari</b>. W Chrome też się da: przycisk „Udostępnij” <span class=\"ico-share\"><i data-i=\"share\"></i></span> po prawej w pasku adresu → „Do ekranu początk.”.", "You're in Chrome. The easiest way is to open this page in <b>Safari</b>. Chrome works too: the \"Share\" button <span class=\"ico-share\"><i data-i=\"share\"></i></span> on the right of the address bar → \"Add to Home Screen\"."],
   ["#ios1", "Открой <b>driver-aps.web.app</b> в <b>Safari</b>.", "Otwórz <b>driver-aps.web.app</b> w <b>Safari</b>.", "Open <b>driver-aps.web.app</b> in <b>Safari</b>."],

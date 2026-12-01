@@ -56,6 +56,22 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           npx firebase deploy --only firestore:rules --project driver-aps --config site/firebase.json --non-interactive
           rm -f "$RUNNER_TEMP/sa.json"
+      # Індекси бази (site/firestore.indexes.json) — для запитів «лише свіжі дані» (економія читань).
+      # Потрібна роль «Cloud Datastore Index Admin». Якщо її немає — попередження; апка працює
+      # і без індексів (читає по-старому, усю історію).
+      - if: env.HAS_KEY == 'true'
+        name: Deploy Firestore indexes
+        id: indexes
+        continue-on-error: true
+        env:
+          SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA_KEY" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx firebase deploy --only firestore:indexes --project driver-aps --config site/firebase.json --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
+      - if: env.HAS_KEY == 'true' && steps.indexes.outcome == 'failure'
+        run: echo "::warning::Індекси Firestore не опубліковано (потрібна роль Cloud Datastore Index Admin) — апка працює, але читає більше даних."
       # Серверна частина пуш-сповіщень (functions/). Потрібні ролі сервісного акаунта (див. README);
       # якщо їх ще немає — попередження, а апка однаково публікується.
       - if: env.HAS_KEY == 'true'

@@ -1,0 +1,19 @@
+{
+  "indexes": [
+    { "collectionGroup": "shifts", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "uid", "order": "ASCENDING" }, { "fieldPath": "start", "order": "ASCENDING" } ] },
+    { "collectionGroup": "mileage", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "uid", "order": "ASCENDING" }, { "fieldPath": "at", "order": "ASCENDING" } ] },
+    { "collectionGroup": "mileage", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "type", "order": "ASCENDING" }, { "fieldPath": "car", "order": "ASCENDING" }, { "fieldPath": "at", "order": "ASCENDING" } ] },
+    { "collectionGroup": "events", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "project", "order": "ASCENDING" }, { "fieldPath": "date", "order": "ASCENDING" } ] },
+    { "collectionGroup": "events", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "project", "order": "ASCENDING" }, { "fieldPath": "repeat", "order": "ASCENDING" } ] },
+    { "collectionGroup": "notices", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "recipients", "arrayConfig": "CONTAINS" }, { "fieldPath": "createdAt", "order": "ASCENDING" } ] },
+    { "collectionGroup": "notices", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "by", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "ASCENDING" } ] }
+  ],
+  "fieldOverrides": []
+}
