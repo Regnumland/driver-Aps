@@ -238,7 +238,7 @@ function openEvent(e) {
   const sel = $('evProject');
   sel.replaceChildren(...own.map((p) => Object.assign(el('option', '', p.name), { value: p.id })));
   sel.value = e?.project || filter || own[0]?.id || '';
-  $('evProjLabel').hidden = own.length < 2 && !!sel.value;
+  $('evProjLabel').hidden = false; // завжди видно, у який проєкт іде подія (і кому прийде нагадування)
   $('evTitle').textContent = e ? T('Подія') : T('Нова подія');
   $('evDate').value = e?.base || e?.date || selected; // щомісячна — дата першого разу
   $('evTime').value = e?.time || '';
