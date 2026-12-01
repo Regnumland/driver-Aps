@@ -1,3 +1,4 @@
+import { T } from './i18n.js';
 // Оголошення — чиста логіка без DOM (tests/notices.test.mjs).
 // notices/{id} { text, by, byName, to: 'all'|'drivers'|'hr'|'project'|'user', target: pid|uid|null,
 //                recipients: [uid], names: {uid: ім'я}, important, until: мс|null, createdAt, read: {uid: мс} }
@@ -23,11 +24,11 @@ export function recipientsFor({ to, target, users = [], projects = [], me }) {
 }
 
 export function toLabel(n, projects = [], names = {}) {
-  if (n.to === 'all') return 'Усім';
-  if (n.to === 'drivers') return 'Водіям';
-  if (n.to === 'hr') return 'Кадрам';
-  if (n.to === 'project') return `Проєкт «${projects.find((p) => p.id === n.target)?.name || '…'}»`;
-  return names[n.target] || n.names?.[n.target] || 'Одній людині';
+  if (n.to === 'all') return T('Усім');
+  if (n.to === 'drivers') return T('Водіям');
+  if (n.to === 'hr') return T('Кадрам');
+  if (n.to === 'project') return T('Проєкт «{0}»', projects.find((p) => p.id === n.target)?.name || '…');
+  return names[n.target] || n.names?.[n.target] || T('Одній людині');
 }
 
 export const isLive = (n, now = Date.now()) => n.until == null || n.until > now;

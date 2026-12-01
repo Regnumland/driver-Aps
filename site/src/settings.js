@@ -4,13 +4,14 @@ import { VERSION_LABEL } from './version.js';
 import { photoFromFile, setAvatar } from './photo.js';
 import { driverCarEl, getPersonal } from './cars.js';
 import * as feed from './feed.js';
+import { T, LANG, LANGS, CHOSEN, setLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
 
 // ---------- Налаштування на цьому пристрої (localStorage) ----------
 const PREFS_KEY = 'driver-prefs';
-const DEFAULTS = { confirmEnd: true, bigText: false };
+const DEFAULTS = { confirmEnd: true, bigText: false, dark: false };
 
 export const prefs = (() => {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
@@ -23,17 +24,62 @@ function savePrefs() {
 
 export function applyPrefs() {
   document.documentElement.classList.toggle('big-text', !!prefs.bigText);
+  document.documentElement.classList.toggle('theme-dark', !!prefs.dark);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', prefs.dark ? '#000000' : '#071330');
 }
 
 $('pConfirm').addEventListener('change', (e) => { prefs.confirmEnd = e.target.checked; savePrefs(); });
 $('pBig').addEventListener('change', (e) => { prefs.bigText = e.target.checked; savePrefs(); });
+$('pDark').addEventListener('change', (e) => { prefs.dark = e.target.checked; savePrefs(); });
+
+// ---------- Мова ----------
+// Підпис під назвою — та сама мова українською (щоб керівник розумів, що вибрав працівник)
+const LANG_UK = { uk: T('Українська'), ru: T('Російська'), pl: T('Польська'), en: T('Англійська') };
+let langUid = null;
+function chooseLang(id) {
+  if (id === LANG) return;
+  setLang(id, { reload: false });
+  // Пуш-сповіщення — тією ж мовою; не чекаємо сервера (без інтернету збережеться пізніше)
+  if (langUid) cloud.setUserLang(langUid, id).catch((e) => console.error(e));
+  setTimeout(() => location.reload(), 150);
+}
+function renderLangs() {
+  $('sLangCur').textContent = LANGS.find((l) => l.id === LANG).name;
+  $('sLangList').replaceChildren(...LANGS.map((l) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'lang-btn' + (l.id === LANG ? ' on' : '');
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(l.id === LANG));
+    b.lang = l.id;
+    const code = Object.assign(document.createElement('span'), { className: 'lang-code', textContent: l.id });
+    const txt = document.createElement('span');
+    txt.append(l.name, Object.assign(document.createElement('small'), { textContent: LANG_UK[l.id] }));
+    b.append(code, txt);
+    b.addEventListener('click', () => chooseLang(l.id));
+    return b;
+  }));
+}
+renderLangs();
+// Екран входу: короткий вибір мови
+$('loginLang').replaceChildren(...LANGS.map((l) => Object.assign(document.createElement('option'), { value: l.id, textContent: l.name, selected: l.id === LANG })));
+$('loginLang').addEventListener('change', (e) => chooseLang(e.target.value));
+
+// Після входу: мова пристрою ↔ мова в профілі (для пуш-сповіщень).
+// Новий телефон без вибраної мови — береться з профілю; інакше профіль оновлюється за телефоном.
+export function syncLang(p) {
+  langUid = p?.uid || null;
+  if (!p || p.error || p.optimistic) return;
+  if (!CHOSEN && p.lang && p.lang !== LANG) { setLang(p.lang); return; }
+  if ((p.lang || 'uk') !== LANG) cloud.setUserLang(p.uid, LANG).catch((e) => console.error(e));
+}
 
 // ---------- Профіль і пароль ----------
 let profile = null;
 let onNameChanged = () => {};
 export function onProfileName(cb) { onNameChanged = cb; }
 
-const ROLE_NAMES = { manager: 'керівник', driver: 'водій', hr: 'кадри' };
+const ROLE_NAMES = { manager: T('керівник'), driver: T('водій'), hr: T('кадри') };
 
 function msg(id, text, ok) {
   $(id).textContent = text;
@@ -58,27 +104,28 @@ export function showSettings(p) {
   $('sPassForm').reset();
   $('pConfirm').checked = !!prefs.confirmEnd;
   $('pBig').checked = !!prefs.bigText;
+  $('pDark').checked = !!prefs.dark;
   $('sVer').textContent = VERSION_LABEL;
   $('sAppUrl').textContent = APP_URL;
-  $('sCopyUrl').textContent = 'Скопіювати посилання';
+  $('sCopyUrl').textContent = T('Скопіювати посилання');
 }
 
 $('sNameForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!profile) return;
   const name = $('sName').value.trim().replace(/\s+/g, ' ');
-  if (!name || name.length > 60) { msg('sNameMsg', 'Ім\'я — від 1 до 60 символів.'); return; }
-  if (name === profile.name) { msg('sNameMsg', 'Ім\'я не змінилось.', true); return; }
+  if (!name || name.length > 60) { msg('sNameMsg', T('Ім\'я — від 1 до 60 символів.')); return; }
+  if (name === profile.name) { msg('sNameMsg', T('Ім\'я не змінилось.'), true); return; }
   const btn = e.submitter; if (btn) btn.disabled = true;
-  msg('sNameMsg', 'Зберігаю…', true);
+  msg('sNameMsg', T('Зберігаю…'), true);
   try {
     await cloud.updateMyName(profile.uid, name);
     profile.name = name;
     onNameChanged(profile);
-    msg('sNameMsg', '✓ Ім\'я збережено.', true);
+    msg('sNameMsg', T('✓ Ім\'я збережено.'), true);
   } catch (err) {
     console.error(err);
-    msg('sNameMsg', 'Не вдалося зберегти: ' + (err?.message || err));
+    msg('sNameMsg', T('Не вдалося зберегти: ') + (err?.message || err));
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -89,7 +136,7 @@ $('sHardRefresh').addEventListener('click', () => window.appHardRefresh?.());
 // Резервна копія (керівник): скачати JSON-файл з усією базою
 $('sBackupBtn').addEventListener('click', async () => {
   const m = (t, ok) => { $('sBackupMsg').textContent = t; $('sBackupMsg').className = 'msg ' + (ok ? 'ok' : 'err'); };
-  m('Збираю дані…', true);
+  m(T('Збираю дані…'), true);
   try {
     const dump = await cloud.exportAll();
     const d = new Date(); const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -98,10 +145,10 @@ $('sBackupBtn').addEventListener('click', async () => {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
     const n = Object.values(dump.data).reduce((x, v) => x + v.length, 0);
-    m(`✓ Скачано: ${n} записів.`, true);
+    m(T('✓ Скачано: {0} записів.', n), true);
   } catch (e) {
     console.error(e);
-    m('Не вдалося: ' + (e?.message || e), false);
+    m(T('Не вдалося: ') + (e?.message || e), false);
   }
 });
 
@@ -119,22 +166,22 @@ document.addEventListener('own-car-changed', () => { if (profile && !$('settings
 function renderPhoto() {
   setAvatar($('sPhotoBtn'), profile?.name, profile?.photo);
   $('sPhotoDel').hidden = !profile?.photo;
-  $('sPhotoSet').lastChild.textContent = profile?.photo ? ' Змінити фото' : ' Додати фото';
+  $('sPhotoSet').lastChild.textContent = profile?.photo ? T(' Змінити фото') : T(' Додати фото');
 }
 const pickPhoto = () => $('sPhotoFile').click();
 $('sPhotoBtn').addEventListener('click', pickPhoto);
 $('sPhotoSet').addEventListener('click', pickPhoto);
 async function savePhoto(photo) {
-  msg('sPhotoMsg', 'Зберігаю…', true);
+  msg('sPhotoMsg', T('Зберігаю…'), true);
   try {
     await cloud.setUserPhoto(profile.uid, photo);
     profile.photo = photo;
     renderPhoto();
     onNameChanged(profile);
-    msg('sPhotoMsg', photo ? '✓ Фото збережено.' : 'Фото прибрано.', true);
+    msg('sPhotoMsg', photo ? T('✓ Фото збережено.') : T('Фото прибрано.'), true);
   } catch (err) {
     console.error(err);
-    msg('sPhotoMsg', err?.code === 'permission-denied' ? 'Немає доступу — онови апку.' : 'Не вдалося: ' + (err?.message || err));
+    msg('sPhotoMsg', err?.code === 'permission-denied' ? T('Немає доступу — онови апку.') : T('Не вдалося: ') + (err?.message || err));
   }
 }
 $('sPhotoFile').addEventListener('change', async () => {
@@ -146,25 +193,25 @@ $('sPhotoFile').addEventListener('change', async () => {
     if (photo) await savePhoto(photo);
   } catch (err) { msg('sPhotoMsg', err.message); }
 });
-$('sPhotoDel').addEventListener('click', () => { if (profile && confirm('Прибрати фото?')) savePhoto(null); });
+$('sPhotoDel').addEventListener('click', () => { if (profile && confirm(T('Прибрати фото?'))) savePhoto(null); });
 
 $('sPassForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const cur = $('sCur').value, next = $('sNew').value, next2 = $('sNew2').value;
-  if (!cur) { msg('sPassMsg', 'Введи поточний пароль.'); return; }
-  if (next.length < 6) { msg('sPassMsg', 'Новий пароль — щонайменше 6 символів.'); return; }
-  if (next !== next2) { msg('sPassMsg', 'Нові паролі не збігаються.'); return; }
-  if (next === cur) { msg('sPassMsg', 'Новий пароль такий самий, як поточний.'); return; }
+  if (!cur) { msg('sPassMsg', T('Введи поточний пароль.')); return; }
+  if (next.length < 6) { msg('sPassMsg', T('Новий пароль — щонайменше 6 символів.')); return; }
+  if (next !== next2) { msg('sPassMsg', T('Нові паролі не збігаються.')); return; }
+  if (next === cur) { msg('sPassMsg', T('Новий пароль такий самий, як поточний.')); return; }
   const btn = e.submitter; if (btn) btn.disabled = true;
-  msg('sPassMsg', 'Змінюю…', true);
+  msg('sPassMsg', T('Змінюю…'), true);
   try {
     await cloud.changePassword(cur, next);
     $('sPassForm').reset();
-    msg('sPassMsg', '✓ Пароль змінено. Наступного разу входь з новим паролем.', true);
+    msg('sPassMsg', T('✓ Пароль змінено. Наступного разу входь з новим паролем.'), true);
   } catch (err) {
     console.error(err);
     const wrong = ['auth/invalid-credential', 'auth/wrong-password', 'auth/invalid-login-credentials'].includes(err?.code);
-    msg('sPassMsg', wrong ? 'Поточний пароль невірний.' : cloud.authError(err));
+    msg('sPassMsg', wrong ? T('Поточний пароль невірний.') : cloud.authError(err));
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -174,9 +221,9 @@ $('sPassForm').addEventListener('submit', async (e) => {
 $('sCopyUrl').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(APP_URL);
-    $('sCopyUrl').textContent = 'Скопійовано ✓';
+    $('sCopyUrl').textContent = T('Скопійовано ✓');
   } catch {
-    $('sCopyUrl').textContent = 'Виділи адресу й скопіюй';
+    $('sCopyUrl').textContent = T('Виділи адресу й скопіюй');
   }
 });
 

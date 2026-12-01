@@ -1,6 +1,7 @@
 // Календар — чиста логіка без DOM (tests/calendar.test.mjs).
 // Подія: { id, project, date: 'РРРР-ММ-ДД', time: 'ГГ:ХХ' | '', title, people|null, note, by, byName }
 import { dayKey } from './mileage-calc.js';
+import { plural } from './i18n.js';
 
 // Кольори проєктів (індекс зберігається в проєкті)
 export const COLORS = ['#60a5fa', '#2dd4bf', '#fbbf24', '#a78bfa', '#f472b6', '#4ade80', '#fb923c', '#f87171'];
@@ -50,7 +51,5 @@ export const MAX_PEOPLE = 8;
 
 export function peopleText(n) {
   if (!n) return '';
-  const t = n % 100, u = n % 10;
-  const w = t >= 11 && t <= 14 ? 'чоловік' : u === 1 ? 'чоловік' : u >= 2 && u <= 4 ? 'чоловіки' : 'чоловік';
-  return `${n} ${w}`;
+  return `${n} ${plural(n, 'чоловік|чоловіки|чоловік')}`;
 }

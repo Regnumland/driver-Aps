@@ -3,12 +3,13 @@
 import * as feed from './feed.js';
 import { buildItems, isUnread, trackJoins } from './inbox-calc.js';
 import { iconEl } from './icons.js';
+import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
 const KEY = 'driver-inbox-';
-const ago = new Intl.RelativeTimeFormat('uk-UA', { numeric: 'auto' });
-const dateFmt = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const ago = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' });
+const dateFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 let uid = null, seen = {}, items = [], go = () => {};
 let unsub = null;
@@ -22,7 +23,7 @@ function save() {
 
 function when(ms) {
   const diff = Date.now() - ms;
-  if (diff < 60e3) return 'щойно';
+  if (diff < 60e3) return T('щойно');
   if (diff < 3600e3) return ago.format(-Math.round(diff / 60e3), 'minute');
   if (diff < 12 * 3600e3) return ago.format(-Math.round(diff / 3600e3), 'hour');
   return dateFmt.format(ms);
@@ -60,7 +61,7 @@ export function stopInbox() {
 function setBadge(n) {
   $('inboxBadge').hidden = !n;
   $('inboxBadge').textContent = n > 9 ? '9+' : String(n);
-  $('inboxBtn').setAttribute('aria-label', n ? `Сповіщення: ${n} нових` : 'Сповіщення');
+  $('inboxBtn').setAttribute('aria-label', n ? T('Сповіщення: {0} нових', n) : T('Сповіщення'));
   $('inboxBtn').classList.toggle('has', !!n);
   // Цифра на іконці встановленої апки (де підтримується)
   try { if (n) navigator.setAppBadge?.(n); else navigator.clearAppBadge?.(); } catch { /* не підтримується */ }

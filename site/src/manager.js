@@ -9,6 +9,7 @@ import { openProfile, refreshProfile } from './profile.js';
 import { iconText } from './icons.js';
 import { avatarEl } from './photo.js';
 import * as feed from './feed.js';
+import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const DAY = 24 * 3600e3;
@@ -21,10 +22,10 @@ let range = null;
 let stopUsers = null, stopShifts = null, timer = null;
 let mileage = [], stopMileageW = null;
 let unsubFeed = null;
-const kmFmt = new Intl.NumberFormat('uk-UA');
+const kmFmt = new Intl.NumberFormat(LOCALE);
 
-const timeFmt = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' });
-const dateLong = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' });
+const timeFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
+const dateLong = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
 const isoDay = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
 
 function computeRange() {
@@ -41,8 +42,8 @@ function computeRange() {
 function showError(e) {
   console.error(e);
   $('mErr').textContent = e?.code === 'permission-denied'
-    ? 'Немає доступу. У Firebase Console у users/{твій uid} має бути role: "manager".'
-    : 'Помилка: ' + (e?.message || e);
+    ? T('Немає доступу. У Firebase Console у users/{твій uid} має бути role: "manager".')
+    : T('Помилка: ') + (e?.message || e);
 }
 
 function subscribe() {
@@ -95,7 +96,7 @@ $('mExportBtn').addEventListener('click', async () => {
   const { exportTeam } = await import('./export.js');
   const label = period === 'custom'
     ? `${dateLong.format(range[0])} – ${dateLong.format(range[1] - 1)}`
-    : { day: 'сьогодні', week: 'цей тиждень', month: 'цей місяць' }[period];
+    : { day: T('сьогодні'), week: T('цей тиждень'), month: T('цей місяць') }[period];
   exportTeam(shifts, users, range[0], range[1], label, mileage);
 });
 
@@ -114,7 +115,7 @@ let onDriverCreated = null;
 // onCreated(uid, name) — напр., щоб одразу додати нового водія до проєкту
 // role: 'driver' або 'hr' (кадровик)
 let newRole = 'driver';
-export function openAddDriver(onCreated = null, title = 'Новий водій', role = 'driver') {
+export function openAddDriver(onCreated = null, title = T('Новий водій'), role = 'driver') {
   onDriverCreated = onCreated;
   newRole = role;
   $('dTitle').textContent = title;
@@ -129,16 +130,16 @@ export function openAddDriver(onCreated = null, title = 'Новий водій',
   $('dName').focus();
 }
 
-$('addDriverBtn').addEventListener('click', () => (staff() === 'emp' ? openAddDriver(null, 'Новий працівник', 'emp') : openAddDriver()));
-$('addHrBtn').addEventListener('click', () => openAddDriver(null, 'Новий кадровик', 'hr'));
+$('addDriverBtn').addEventListener('click', () => (staff() === 'emp' ? openAddDriver(null, T('Новий працівник'), 'emp') : openAddDriver()));
+$('addHrBtn').addEventListener('click', () => openAddDriver(null, T('Новий кадровик'), 'hr'));
 $('dGen').addEventListener('click', () => { $('dPass').value = genPassword(); });
 $('dCancel').addEventListener('click', () => $('driverDlg').close());
 $('dCopy').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText($('dCreds').textContent);
-    $('dCopy').textContent = 'Скопійовано ✓';
+    $('dCopy').textContent = T('Скопійовано ✓');
   } catch {
-    $('dCopy').textContent = 'Виділи текст і скопіюй вручну';
+    $('dCopy').textContent = T('Виділи текст і скопіюй вручну');
   }
 });
 
@@ -147,25 +148,25 @@ $('driverForm').addEventListener('submit', async (e) => {
   const name = $('dName').value.trim();
   const email = $('dEmail').value.trim().toLowerCase();
   const pass = $('dPass').value.trim();
-  if (!name) { $('dErr').textContent = 'Введи ім\'я та прізвище.'; return; }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('dErr').textContent = 'Перевір email.'; return; }
-  if (pass.length < 6) { $('dErr').textContent = 'Пароль — щонайменше 6 символів.'; return; }
+  if (!name) { $('dErr').textContent = T('Введи ім\'я та прізвище.'); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('dErr').textContent = T('Перевір email.'); return; }
+  if (pass.length < 6) { $('dErr').textContent = T('Пароль — щонайменше 6 символів.'); return; }
   $('dSubmit').disabled = true;
-  $('dErr').textContent = 'Додаю…';
+  $('dErr').textContent = T('Додаю…');
   try {
     const uid = await cloud.createDriver(name, email, pass, newRole);
-    $('dDoneText').textContent = newRole === 'hr' ? 'Кадровика додано. Передай дані для входу:'
-      : newRole === 'emp' ? 'Працівника додано. Передай йому дані для входу:' : 'Водія додано. Передай йому дані для входу:';
+    $('dDoneText').textContent = newRole === 'hr' ? T('Кадровика додано. Передай дані для входу:')
+      : newRole === 'emp' ? T('Працівника додано. Передай йому дані для входу:') : T('Водія додано. Передай йому дані для входу:');
     onDriverCreated?.(uid, name);
     $('dErr').textContent = '';
-    $('dCreds').textContent = `Driver-Aps\n${APP_URL}\nEmail: ${email}\nПароль: ${pass}`;
-    $('dCopy').textContent = 'Скопіювати';
+    $('dCreds').textContent = T('Driver-Aps\n{0}\nEmail: {1}\nПароль: {2}', APP_URL, email, pass);
+    $('dCopy').textContent = T('Скопіювати');
     $('dFields').hidden = true;
     $('dDone').hidden = false;
     $('dSubmit').hidden = true;
   } catch (err) {
     console.error(err);
-    $('dErr').textContent = err?.code?.startsWith('auth/') ? cloud.authError(err) : 'Помилка: ' + (err?.message || err);
+    $('dErr').textContent = err?.code?.startsWith('auth/') ? cloud.authError(err) : T('Помилка: ') + (err?.message || err);
     $('dSubmit').disabled = false;
   }
 });
@@ -174,8 +175,8 @@ $('driverForm').addEventListener('submit', async (e) => {
 // працівник — у emps (лише у списку проєкту)
 async function changeKind(uid, name, kind) {
   const text = kind === 'emp'
-    ? `Зробити «${name}» працівником? Бачитиме лише «Мій час», «Кілометраж» і «Налаштування»; календаря й оголошень проєктів не буде. У проєктах — у списку «Працівники».`
-    : `Зробити «${name}» водієм? Бачитиме календар, завдання й оголошення своїх проєктів.`;
+    ? T('Зробити «{0}» працівником? Бачитиме лише «Мій час», «Кілометраж» і «Налаштування»; календаря й оголошень проєктів не буде. У проєктах — у списку «Працівники».', name)
+    : T('Зробити «{0}» водієм? Бачитиме календар, завдання й оголошення своїх проєктів.', name);
   if (!confirm(text)) return;
   try {
     await cloud.setUserKind(uid, kind);
@@ -202,14 +203,14 @@ function renderPending() {
   for (const u of pending) {
     const li = el('li', 'pend');
     const l = el('div');
-    l.append(el('div', 'dname', u.name || 'Без імені'), el('div', 'n', u.email || ''));
+    l.append(el('div', 'dname', u.name || T('Без імені')), el('div', 'n', u.email || ''));
     const btns = el('span', 'actions');
-    const ok = el('button', 'btn small start', 'Підтвердити');
+    const ok = el('button', 'btn small start', T('Підтвердити'));
     ok.type = 'button';
     ok.addEventListener('click', () => setRole(u.id, 'driver'));
-    const no = el('button', 'btn small danger', 'Відхилити');
+    const no = el('button', 'btn small danger', T('Відхилити'));
     no.type = 'button';
-    no.addEventListener('click', () => setRole(u.id, 'disabled', `Відхилити ${u.email}? Доступу не буде.`));
+    no.addEventListener('click', () => setRole(u.id, 'disabled', T('Відхилити {0}? Доступу не буде.', u.email)));
     btns.append(no, ok);
     li.append(l, btns);
     ul.append(li);
@@ -228,12 +229,12 @@ function renderHr() {
     const l = el('div');
     const projs = feed.state.projects.filter((p) => (p.hr || []).includes(u.id)).map((p) => p.name);
     const nr = el('div', 'd-name-row');
-    nr.append(avatarEl(u.name, u.photo, 'sm'), el('div', 'dname', u.name || 'Без імені'));
+    nr.append(avatarEl(u.name, u.photo, 'sm'), el('div', 'dname', u.name || T('Без імені')));
     l.append(nr, el('div', 'n', u.email || ''));
-    l.append(el('div', off ? 'badge off' : 'badge', off ? 'Доступ закрито' : projs.length ? 'Проєкти: ' + projs.join(', ') : 'Ще не додана до проєкту'));
-    const b = el('button', 'btn small ' + (off ? 'start' : 'danger'), off ? 'Відкрити доступ' : 'Закрити доступ');
+    l.append(el('div', off ? 'badge off' : 'badge', off ? T('Доступ закрито') : projs.length ? T('Проєкти: ') + projs.join(', ') : T('Ще не додана до проєкту')));
+    const b = el('button', 'btn small ' + (off ? 'start' : 'danger'), off ? T('Відкрити доступ') : T('Закрити доступ'));
     b.type = 'button';
-    b.addEventListener('click', () => (off ? setRole(u.id, 'hr') : setRole(u.id, 'disabled', `Закрити доступ для «${u.name}»?`)));
+    b.addEventListener('click', () => (off ? setRole(u.id, 'hr') : setRole(u.id, 'disabled', T('Закрити доступ для «{0}»?', u.name))));
     li.append(l, b);
     return li;
   }));
@@ -246,7 +247,7 @@ export function setStaff(s) {
   $('managerView').dataset.staff = s;
   for (const b of document.querySelectorAll('#staffSeg button')) b.classList.toggle('on', b.dataset.s === s);
   try { localStorage.setItem(STAFF_KEY, s); } catch { /* немає доступу */ }
-  $('addDriverText').textContent = s === 'emp' ? 'Додати працівника' : 'Додати водія';
+  $('addDriverText').textContent = s === 'emp' ? T('Додати працівника') : T('Додати водія');
   $('empHint').hidden = s !== 'emp';
   if (running) render();
 }
@@ -267,14 +268,14 @@ function render() {
   const list = $('drivers');
   list.replaceChildren();
   $('mEmpty').hidden = rows.length > 0;
-  $('mEmpty').textContent = emp ? 'Ще немає жодного працівника. Натисни «Додати працівника».' : 'Ще немає жодного водія. Натисни «Додати водія».';
+  $('mEmpty').textContent = emp ? T('Ще немає жодного працівника. Натисни «Додати працівника».') : T('Ще немає жодного водія. Натисни «Додати водія».');
 
   const onShift = rows.filter((r) => r.active).length;
   const total = rows.reduce((a, r) => a + r.total, 0);
   const periodLabel = period === 'custom'
     ? `${dateLong.format(range[0])} – ${dateLong.format(range[1] - 1)}`
-    : { day: 'сьогодні', week: 'цей тиждень', month: 'цей місяць' }[period];
-  $('mSummary').textContent = `${periodLabel}: ${hm(total)} · у дорозі зараз: ${onShift}`;
+    : { day: T('сьогодні'), week: T('цей тиждень'), month: T('цей місяць') }[period];
+  $('mSummary').textContent = T('{0}: {1} · у дорозі зараз: {2}', periodLabel, hm(total), onShift);
 
   for (const r of rows) {
     const off = r.role === 'disabled';
@@ -284,11 +285,11 @@ function render() {
     const nameRow = el('div', 'd-name-row');
     nameRow.append(avatarEl(r.name, users.find((u) => u.id === r.uid)?.photo, 'sm'), el('div', 'dname', r.name));
     left.append(nameRow);
-    let status = 'Не на зміні', cls = 'badge';
+    let status = T('Не на зміні'), cls = 'badge';
     if (off) {
-      status = 'Доступ закрито'; cls = 'badge off';
+      status = T('Доступ закрито'); cls = 'badge off';
     } else if (r.active) {
-      status = r.onBreak ? `Перерва · з ${timeFmt.format(r.active.start)}` : `● У дорозі з ${timeFmt.format(r.active.start)}`;
+      status = r.onBreak ? T('Перерва · з {0}', timeFmt.format(r.active.start)) : T('● У дорозі з {0}', timeFmt.format(r.active.start));
       cls = 'badge ' + (r.onBreak ? 'pause' : 'on');
     }
     const badge = el('div', cls, status);
@@ -296,28 +297,28 @@ function render() {
     left.append(badge);
     // Зміна триває підозріло довго — мабуть, забув натиснути «Закінчити»
     if (!off && r.active && now - r.active.start > LONG_SHIFT) {
-      left.append(iconText(el('div', 'badge warn ih'), 'warn', `${Math.floor((now - r.active.start) / 3600e3)} год без зупинки — забув закінчити?`));
+      left.append(iconText(el('div', 'badge warn ih'), 'warn', T('{0} год без зупинки — забув закінчити?', Math.floor((now - r.active.start) / 3600e3))));
     }
     // Сьогодні працював, а кілометраж на початок дня не вписав
     const today = +startOfDay(now);
     if (!off && today >= range[0] && today < range[1]
       && shifts.some((s) => s.uid === r.uid && (s.start >= today || s.end == null))
       && !hasOdoOn(mileage.filter((e) => e.uid === r.uid), today)) {
-      left.append(iconText(el('div', 'badge warn ih'), 'gauge', 'Км за сьогодні не вписано'));
+      left.append(iconText(el('div', 'badge warn ih'), 'gauge', T('Км за сьогодні не вписано')));
     }
     const right = el('div', 'dtotal');
-    right.append(el('b', '', hm(r.total)), el('span', 'muted', `${r.count} змін(и)`));
+    right.append(el('b', '', hm(r.total)), el('span', 'muted', T('{0} змін(и)', r.count)));
     const mine = mileage.filter((e) => e.uid === r.uid);
-    if (mine.length) right.append(iconText(el('span', 'dkm'), 'car', `${kmFmt.format(kmForDriver(mileage, r.uid, range[0], range[1]))} км`));
+    if (mine.length) right.append(iconText(el('span', 'dkm'), 'car', T('{0} км', kmFmt.format(kmForDriver(mileage, r.uid, range[0], range[1])))));
     head.append(left, right);
     li.append(head);
 
     // Тип: водій ↔ працівник — прямо зі списку
     if (r.role === 'driver' || r.role === 'disabled') {
       const toEmp = r.kind !== 'emp';
-      const kb = el('button', 'btn small kind-btn', toEmp ? '→ у працівники' : '→ у водії');
+      const kb = el('button', 'btn small kind-btn', toEmp ? T('→ у працівники') : T('→ у водії'));
       kb.type = 'button';
-      kb.title = toEmp ? 'Зробити працівником (свій час і кілометраж, без календаря)' : 'Зробити водієм (календар, завдання, оголошення проєктів)';
+      kb.title = toEmp ? T('Зробити працівником (свій час і кілометраж, без календаря)') : T('Зробити водієм (календар, завдання, оголошення проєктів)');
       kb.addEventListener('click', (ev) => { ev.stopPropagation(); changeKind(r.uid, r.name, toEmp ? 'emp' : ''); });
       kb.addEventListener('keydown', (ev) => ev.stopPropagation());
       left.append(kb);
@@ -325,14 +326,14 @@ function render() {
     li.append(el('span', 'chev', '›'));
     li.tabIndex = 0;
     li.setAttribute('role', 'button');
-    li.setAttribute('aria-label', `Відкрити сторінку водія ${r.name}`);
+    li.setAttribute('aria-label', T('Відкрити сторінку водія {0}', r.name));
     const openIt = () => {
       $('managerView').hidden = true;
       openProfile(
         r.uid,
         (id) => users.find((u) => u.id === id) || { name: r.name, email: r.email, role: r.role },
         setRole,
-        () => { $('managerView').hidden = false; $('pageTitle').textContent = 'Персонал'; render(); },
+        () => { $('managerView').hidden = false; $('pageTitle').textContent = T('Персонал'); render(); },
       );
     };
     li.addEventListener('click', openIt);

@@ -82,3 +82,14 @@ test('кілометраж: зміна 60–90 хв тому і без пока�
   assert.deepEqual(r.map((m) => m.uids[0]), ['a']);
   assert.equal(warsawKey(Date.UTC(2026, 10, 30, 23, 30)), '2026-12-01'); // після півночі у Варшаві
 });
+
+test('пуш-сповіщення — мовою людини (text(lang))', () => {
+  const m = noticePush({ id: 'n1', by: 'boss', byName: 'Денис', recipients: ['a'], text: 'Привіт', important: false });
+  assert.match(m.title, /Нове оголошення · Денис/);
+  assert.equal(m.text('en').title, '📢 New announcement · Денис');
+  assert.equal(m.text('pl').body, 'Привіт'); // текст людини не перекладається
+  const ev = { id: 'ev1', project: 'p1', date: '2026-12-01', time: '07:00', title: 'Медкомісія', people: 3, need: true, status: 'open', by: 'b' };
+  const t = taskCreatedPush(ev, { id: 'p1', name: 'Струмет', members: ['a'] }, [{ id: 'a', role: 'driver' }]);
+  assert.match(t.text('ru').body, /в 07:00 · 3 чел\. · Струмет/);
+  assert.match(t.text('pl').title, /Potrzebny kierowca/);
+});

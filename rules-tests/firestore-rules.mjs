@@ -75,7 +75,8 @@ test('новий користувач без підтвердження: про�
   await assertFails(setDoc(doc(db, 'users/stranger'), profile('Чужий', 'driver')));
   await assertFails(setDoc(doc(db, 'users/stranger'), profile('Чужий', 'manager')));
   await assertFails(setDoc(doc(db, 'users/other'), profile('Інший', 'pending')));
-  await assertSucceeds(setDoc(doc(db, 'users/stranger'), profile('Чужий', 'pending')));
+  await assertFails(setDoc(doc(db, 'users/stranger'), { ...profile('Чужий', 'pending'), lang: 'hi' }));
+  await assertSucceeds(setDoc(doc(db, 'users/stranger'), { ...profile('Чужий', 'pending'), lang: 'en' }));
   await assertFails(setDoc(doc(db, 'shifts/st'), shift('stranger')));
   const nb = as('newbie');
   await assertFails(setDoc(doc(nb, 'shifts/nb'), shift('newbie')));
@@ -514,4 +515,12 @@ test('налаштування сповіщень — лише свої, лиш�
   await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { pushPrefs: { notice: 'off' } }));
   await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { pushPrefs: { spam: true } }));
   await assertFails(updateDoc(doc(as('bob'), 'users/alice'), { pushPrefs: { notice: true } }));
+});
+
+test('мова профілю — лише своя і лише з дозволених', async () => {
+  await assertSucceeds(updateDoc(doc(as('alice'), 'users/alice'), { lang: 'pl' }));
+  await assertSucceeds(updateDoc(doc(as('alice'), 'users/alice'), { lang: 'uk' }));
+  await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { lang: 'xx' }));
+  await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { lang: 5 }));
+  await assertFails(updateDoc(doc(as('bob'), 'users/alice'), { lang: 'pl' }));
 });

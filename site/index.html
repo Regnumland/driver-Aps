@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071330">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.1.20">
+  <meta name="app-version" content="0.1.21">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -14,6 +14,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <script>
+    try {
+      if (JSON.parse(localStorage.getItem('driver-prefs') || '{}').dark) {
+        document.documentElement.classList.add('theme-dark');
+        document.querySelector('meta[name=theme-color]').content = '#000000';
+      }
+      document.documentElement.lang = localStorage.getItem('driver-lang') || 'uk';
+    } catch (e) { /* немає доступу */ }
+  </script>
   <link rel="stylesheet" href="style.css">
   <!-- Завантажувати паралельно з основним кодом, а не по черзі -->
   <link rel="modulepreload" href="src/app.js">
@@ -22,6 +31,7 @@
   <link rel="modulepreload" href="vendor/firebase.js">
   <link rel="modulepreload" href="src/install.js">
   <link rel="modulepreload" href="src/version.js">
+  <link rel="modulepreload" href="src/i18n.js">
 </head>
 <body>
   <!-- Бічне меню (після входу): на ПК постійне, на телефоні — висувне -->
@@ -89,6 +99,17 @@
        Вхід і дані не зачіпаються. -->
   <script>
     (function () {
+      // Тексти екрана завантаження — вибраною мовою ще до старту апки (якщо апка не запуститься)
+      var B = {
+        ru: ['Загрузка…', 'Приложение не запустилось. Чаще всего помогает обновление — данные и вход сохранятся.', 'Обновить приложение', 'Очищаю старые файлы…'],
+        pl: ['Ładowanie…', 'Aplikacja się nie uruchomiła. Zwykle pomaga aktualizacja — dane i logowanie zostaną zachowane.', 'Zaktualizuj aplikację', 'Czyszczę stare pliki…'],
+        en: ['Loading…', "The app didn't start. Updating usually helps — your data and login will be kept.", 'Update the app', 'Clearing old files…'],
+      }[document.documentElement.lang];
+      if (B) {
+        document.querySelector('#loading > p').textContent = B[0];
+        document.querySelector('#bootFail .boot-msg').textContent = B[1];
+        document.getElementById('bootFix').textContent = B[2];
+      }
       var started = false;
       function fail(msg) {
         var l = document.getElementById('loading');
@@ -124,7 +145,7 @@
       setTimeout(function () { fail(''); }, 15000);
       document.getElementById('bootFix').addEventListener('click', function () {
         this.disabled = true;
-        this.textContent = 'Очищую старі файли…';
+        this.textContent = B ? B[3] : 'Очищую старі файли…';
         window.appHardRefresh();
       });
     })();
@@ -136,6 +157,7 @@
     <div class="hero-name">Driver-Aps</div>
     <div class="hero-sub">Облік робочого часу водіїв</div>
   </div>
+  <label id="loginLangBox" class="login-lang" hidden><i data-i="globe"></i><select id="loginLang" aria-label="Мова / Language"></select></label>
   <button id="loginInstall" class="btn install-link" type="button" hidden><i data-i="phone"></i> Встановити апку на телефон</button>
   <section id="authView" class="card" hidden>
     <h2 class="center">Вхід</h2>
@@ -468,6 +490,11 @@
     </div>
 
     <div id="settingsView" class="settings" hidden>
+      <section class="card acc" id="sLang">
+        <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="globe"></i><span>Мова</span><span id="sLangCur" class="acc-val"></span><span class="acc-chev">›</span></h2>
+        <p class="muted small-text">Мова кнопок і написів апки на цьому телефоні. Тексти, які пишуть люди (оголошення, нотатки), не перекладаються.</p>
+        <div id="sLangList" class="lang-list" role="radiogroup" aria-label="Мова"></div>
+      </section>
       <section class="card acc install-card">
         <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="phone"></i><span>Встановити апку</span><span class="acc-chev">›</span></h2>
         <div id="instTodo">
@@ -475,13 +502,13 @@
           <!-- iPhone / iPad: кнопки встановлення немає — лише інструкція -->
           <div id="instIos" class="inst-ios" hidden>
             <h3 class="inst-sub">iPhone / iPad</h3>
-          <p class="note ios-chrome-note" hidden>Ти в Chrome. Найпростіше — відкрий цю сторінку в <b>Safari</b>. У Chrome теж можна: кнопка «Поділитися» <span class="ico-share"><i data-i="share"></i></span> праворуч в адресному рядку → «На екран „Додому“».</p>
+          <p class="note ios-chrome-note" data-th="iosChrome" hidden>Ти в Chrome. Найпростіше — відкрий цю сторінку в <b>Safari</b>. У Chrome теж можна: кнопка «Поділитися» <span class="ico-share"><i data-i="share"></i></span> праворуч в адресному рядку → «На екран „Додому“».</p>
           <ol class="steps">
-            <li>Відкрий <b>driver-aps.web.app</b> у <b>Safari</b>.</li>
-            <li>Натисни <b>«Поділитися»</b> <span class="ico-share"><i data-i="share"></i></span> — квадрат зі стрілкою вгору внизу екрана.<br><small>У новому Safari спершу натисни <b>«•••»</b> внизу праворуч, потім «Поділитися».</small></li>
-            <li>Прокрути список униз і вибери <b>«На екран „Додому“»</b> <span class="ico-share"><i data-i="addSquare"></i></span>.</li>
-            <li>Перевір, що увімкнено <b>«Відкрити як вебпрограму»</b> (якщо є), і натисни <b>«Додати»</b>.</li>
-            <li>Готово: іконка <b>Driver-Aps</b> з'явиться на головному екрані. Відкривай апку з неї.</li>
+            <li data-th="ios1">Відкрий <b>driver-aps.web.app</b> у <b>Safari</b>.</li>
+            <li data-th="ios2">Натисни <b>«Поділитися»</b> <span class="ico-share"><i data-i="share"></i></span> — квадрат зі стрілкою вгору внизу екрана.<br><small>У новому Safari спершу натисни <b>«•••»</b> внизу праворуч, потім «Поділитися».</small></li>
+            <li data-th="ios3">Прокрути список униз і вибери <b>«На екран „Додому“»</b> <span class="ico-share"><i data-i="addSquare"></i></span>.</li>
+            <li data-th="ios4">Перевір, що увімкнено <b>«Відкрити як вебпрограму»</b> (якщо є), і натисни <b>«Додати»</b>.</li>
+            <li data-th="ios5">Готово: іконка <b>Driver-Aps</b> з'явиться на головному екрані. Відкривай апку з неї.</li>
           </ol>
           </div>
           <!-- Android і комп'ютер: одна кнопка -->
@@ -547,6 +574,10 @@
         <label class="toggle">
           <span><b>Підтвердження перед «Закінчити роботу»</b><small>Захист від випадкового натискання</small></span>
           <input type="checkbox" id="pConfirm">
+        </label>
+        <label class="toggle">
+          <span><b>Темна тема</b><small>Чорний фон — менше світить уночі</small></span>
+          <input type="checkbox" id="pDark">
         </label>
         <label class="toggle">
           <span><b>Великий текст</b><small>Зручніше читати в дорозі</small></span>
@@ -689,13 +720,13 @@
     <h3 class="ih"><i data-i="phone"></i> Як встановити на iPhone</h3>
 
     <div class="inst-ios">
-          <p class="note ios-chrome-note" hidden>Ти в Chrome. Найпростіше — відкрий цю сторінку в <b>Safari</b>. У Chrome теж можна: кнопка «Поділитися» <span class="ico-share"><i data-i="share"></i></span> праворуч в адресному рядку → «На екран „Додому“».</p>
+          <p class="note ios-chrome-note" data-th="iosChrome" hidden>Ти в Chrome. Найпростіше — відкрий цю сторінку в <b>Safari</b>. У Chrome теж можна: кнопка «Поділитися» <span class="ico-share"><i data-i="share"></i></span> праворуч в адресному рядку → «На екран „Додому“».</p>
           <ol class="steps">
-            <li>Відкрий <b>driver-aps.web.app</b> у <b>Safari</b>.</li>
-            <li>Натисни <b>«Поділитися»</b> <span class="ico-share"><i data-i="share"></i></span> — квадрат зі стрілкою вгору внизу екрана.<br><small>У новому Safari спершу натисни <b>«•••»</b> внизу праворуч, потім «Поділитися».</small></li>
-            <li>Прокрути список униз і вибери <b>«На екран „Додому“»</b> <span class="ico-share"><i data-i="addSquare"></i></span>.</li>
-            <li>Перевір, що увімкнено <b>«Відкрити як вебпрограму»</b> (якщо є), і натисни <b>«Додати»</b>.</li>
-            <li>Готово: іконка <b>Driver-Aps</b> з'явиться на головному екрані. Відкривай апку з неї.</li>
+            <li data-th="ios1">Відкрий <b>driver-aps.web.app</b> у <b>Safari</b>.</li>
+            <li data-th="ios2">Натисни <b>«Поділитися»</b> <span class="ico-share"><i data-i="share"></i></span> — квадрат зі стрілкою вгору внизу екрана.<br><small>У новому Safari спершу натисни <b>«•••»</b> внизу праворуч, потім «Поділитися».</small></li>
+            <li data-th="ios3">Прокрути список униз і вибери <b>«На екран „Додому“»</b> <span class="ico-share"><i data-i="addSquare"></i></span>.</li>
+            <li data-th="ios4">Перевір, що увімкнено <b>«Відкрити як вебпрограму»</b> (якщо є), і натисни <b>«Додати»</b>.</li>
+            <li data-th="ios5">Готово: іконка <b>Driver-Aps</b> з'явиться на головному екрані. Відкривай апку з неї.</li>
           </ol>
     </div>
 

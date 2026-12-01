@@ -7,12 +7,13 @@ import { startOfDay } from './time.js';
 import { hasOdoOn, previousOdo, dayKey, defaultCar, withCarKm } from './mileage-calc.js';
 import { carChips, carById, myCars } from './cars.js';
 import * as feed from './feed.js';
+import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
-const num = new Intl.NumberFormat('uk-UA');
-const dayFmt = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
-const dateFmt = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' });
-const km = (v) => `${num.format(v)} км`;
+const num = new Intl.NumberFormat(LOCALE);
+const dayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+const dateFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long' });
+const km = (v) => T('{0} км', num.format(v));
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 let user = null, entries = [], loaded = false, stop = null;
@@ -55,8 +56,8 @@ function renderCars() {
   const car = carById(carSel);
   const prev = previousOdo(withCarKm(entries, feed.state.carKm, user.uid), today, car ? car.id : undefined);
   $('odoAskPrev').textContent = prev
-    ? `${dayKey(prev.at) === dayKey(today - 86400000) ? 'Учора' : 'Останній запис ' + dateFmt.format(prev.at)}${car ? ' на ' + car.plate : ''} було: ${km(prev.km)}`
-    : car ? `На ${car.plate} ти ще не вписував — впиши, скільки зараз на одометрі.` : 'Перший запис — впиши, скільки зараз на одометрі.';
+    ? T('{0}{1} було: {2}', dayKey(prev.at) === dayKey(today - 86400000) ? T('Учора') : T('Останній запис {0}', dateFmt.format(prev.at)), car ? T(' на {0}', car.plate) : '', km(prev.km))
+    : car ? T('На {0} ти ще не вписував — впиши, скільки зараз на одометрі.', car.plate) : T('Перший запис — впиши, скільки зараз на одометрі.');
 }
 
 function open(starting) {
@@ -67,8 +68,8 @@ function open(starting) {
   renderCars();
   $('odoAskInput').value = '';
   $('odoAskErr').textContent = '';
-  $('odoAskSave').lastChild.textContent = starting ? ' Зберегти і почати роботу' : ' Зберегти';
-  $('odoAskLater').textContent = starting ? 'Пізніше' : 'Скасувати';
+  $('odoAskSave').lastChild.textContent = starting ? T(' Зберегти і почати роботу') : T(' Зберегти');
+  $('odoAskLater').textContent = starting ? T('Пізніше') : T('Скасувати');
   $('odoAskDlg').showModal();
   $('odoAskInput').focus();
 }
@@ -86,13 +87,13 @@ $('odoAskDlg').addEventListener('cancel', (e) => { e.preventDefault(); finish();
 $('odoAskForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const v = Math.round(Number(String($('odoAskInput').value).replace(/\s/g, '').replace(',', '.')));
-  if (!Number.isFinite(v) || v <= 0) { $('odoAskErr').textContent = 'Впиши кілометраж числом, наприклад 152400.'; return; }
+  if (!Number.isFinite(v) || v <= 0) { $('odoAskErr').textContent = T('Впиши кілометраж числом, наприклад 152400.'); return; }
   const today = +startOfDay();
   const car = carById(carSel);
-  if (myCars().length && !car) { $('odoAskErr').textContent = 'Вибери машину, на якій їдеш сьогодні.'; return; }
+  if (myCars().length && !car) { $('odoAskErr').textContent = T('Вибери машину, на якій їдеш сьогодні.'); return; }
   const prev = previousOdo(withCarKm(entries, feed.state.carKm, user.uid), today, car ? car.id : undefined);
-  if (prev && v < prev.km && !confirm(`Це менше, ніж ${km(prev.km)} (${dateFmt.format(prev.at)}). Перевір. Зберегти все одно?`)) return;
-  if (prev && v - prev.km > 3000 && !confirm(`Від попереднього запису +${km(v - prev.km)}. Точно правильно?`)) return;
+  if (prev && v < prev.km && !confirm(T('Це менше, ніж {0} ({1}). Перевір. Зберегти все одно?', km(prev.km), dateFmt.format(prev.at)))) return;
+  if (prev && v - prev.km > 3000 && !confirm(T('Від попереднього запису +{0}. Точно правильно?', km(v - prev.km)))) return;
   const id = `odo_${user.uid}_${dayKey(today)}`;
   const entry = { id, type: 'odo', at: today, km: v, liters: null, amount: null, note: '', ...(car ? { car: car.id, plate: car.plate } : {}) };
   // Одразу на екрані (нагадування зникає), сервер підтвердить у фоні — працює й без інтернету

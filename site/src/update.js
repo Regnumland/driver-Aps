@@ -1,3 +1,4 @@
+import { T } from './i18n.js';
 // Оновлення апки з видимим прогресом.
 // Нова версія завантажується у фоні (sw.js шле «завантажено N з M»). Унизу з'являється
 // «Доступна нова версія — Оновити». Натиснув — відкривається вікно зі смужкою завантаження;
@@ -70,23 +71,23 @@ function showDialog() {
 function render() {
   const pct = prog.ready ? 100 : prog.total ? Math.round((prog.done / prog.total) * 100) : 0;
   // Смужка внизу
-  $('updateText').textContent = prog.failed ? 'Оновлення не завантажилось'
-    : prog.ready ? 'Доступна нова версія' : `Нова версія: ${pct}%`;
+  $('updateText').textContent = prog.failed ? T('Оновлення не завантажилось')
+    : prog.ready ? T('Доступна нова версія') : T('Нова версія: {0}%', pct);
   if (!open) return;
   $('updFill').style.width = `${pct}%`;
   $('updPct').textContent = `${pct}%`;
   $('updRetry').hidden = $('updClose').hidden = !prog.failed;
   $('updDlg').classList.toggle('failed', prog.failed);
   if (prog.failed) {
-    $('updStep').textContent = 'Не вдалося завантажити нову версію. Перевір інтернет і спробуй ще раз.';
+    $('updStep').textContent = T('Не вдалося завантажити нову версію. Перевір інтернет і спробуй ще раз.');
     $('updCount').textContent = '';
     return;
   }
-  $('updCount').textContent = prog.total ? `Завантажено файлів: ${prog.ready ? prog.total : prog.done} з ${prog.total}` : 'Готуємо завантаження…';
-  if (!prog.ready) { $('updStep').textContent = 'Завантажую нову версію…'; return; }
+  $('updCount').textContent = prog.total ? T('Завантажено файлів: {0} з {1}', prog.ready ? prog.total : prog.done, prog.total) : T('Готуємо завантаження…');
+  if (!prog.ready) { $('updStep').textContent = T('Завантажую нову версію…'); return; }
   if (reloading) return;
   // Усе завантажено — вмикаємо нову версію (sw.js → controllerchange → перезапуск)
-  $('updStep').textContent = 'Усе завантажено. Вмикаю нову версію…';
+  $('updStep').textContent = T('Усе завантажено. Вмикаю нову версію…');
   if (reg?.waiting) reg.waiting.postMessage({ type: 'skip' });
   else if (navigator.serviceWorker.controller && !reg?.installing) finish(true);
 }
@@ -100,7 +101,7 @@ function finish(reload) {
   $('updFill').style.width = '100%';
   $('updPct').textContent = '100%';
   $('updDlg').classList.add('done');
-  $('updStep').textContent = reload ? 'Готово ✓ Перезапускаю апку…' : 'Готово ✓ Апка оновлена.';
+  $('updStep').textContent = reload ? T('Готово ✓ Перезапускаю апку…') : T('Готово ✓ Апка оновлена.');
   const wait = Math.max(900, 1200 - (Date.now() - shownAt));
   setTimeout(() => {
     if (reload) location.reload();

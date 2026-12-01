@@ -7,13 +7,14 @@ import { STATUS, statusOf, statusText, actions } from './tasks.js';
 import { startOfMonth } from './time.js';
 import { dayKey } from './mileage-calc.js';
 import { COLORS, monthGrid, eventsByDate, upcoming, keyToDate, peopleText, MAX_PEOPLE } from './calendar-calc.js';
+import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-const monthFmt = new Intl.DateTimeFormat('uk-UA', { month: 'long', year: 'numeric' });
-const dayFmt = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
-const shortFmt = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'short' });
+const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' });
+const dayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+const shortFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 let user = null;      // { uid, name, role }
@@ -35,8 +36,8 @@ function showError(e) {
   $('calNote').hidden = false;
   $('calNote').className = 'err center';
   $('calNote').textContent = e?.code === 'permission-denied'
-    ? '⚠ Немає доступу до календаря. Керівнику: онови правила Firestore (site/firestore.rules).'
-    : '⚠ Помилка: ' + (e?.message || e);
+    ? T('⚠ Немає доступу до календаря. Керівнику: онови правила Firestore (site/firestore.rules).')
+    : T('⚠ Помилка: ') + (e?.message || e);
 }
 
 // ---------- Відкрити / закрити вкладку ----------
@@ -73,11 +74,11 @@ function render() {
   const noProj = !user || !projects.length;
   $('calNote').hidden = !noProj;
   $('calNote').className = 'muted center';
-  if (!user) $('calNote').textContent = 'Календар працює після входу в обліковий запис.';
+  if (!user) $('calNote').textContent = T('Календар працює після входу в обліковий запис.');
   else if (!projects.length) {
     $('calNote').textContent = isManager()
-      ? 'Ще немає проєктів. Створи проєкт у вкладці «Проєкти» і додай до нього водіїв.'
-      : 'Тебе ще не додано до жодного проєкту. Попроси керівника.';
+      ? T('Ще немає проєктів. Створи проєкт у вкладці «Проєкти» і додай до нього водіїв.')
+      : T('Тебе ще не додано до жодного проєкту. Попроси керівника.');
   }
   $('calAdd').disabled = noProj;
   renderProjects();
@@ -102,7 +103,7 @@ function renderProjects() {
     b.addEventListener('click', () => { filter = id; render(); });
     return b;
   };
-  if (projects.length > 1) box.append(chip('', 'Усі'));
+  if (projects.length > 1) box.append(chip('', T('Усі')));
   for (const p of projects) {
     const names = teamNames(p).join(', ');
     box.append(chip(projects.length > 1 ? p.id : '', p.name, COLORS[p.color] || COLORS[0], names));
@@ -111,9 +112,9 @@ function renderProjects() {
   const one = filter ? projById(filter) : projects.length === 1 ? projects[0] : null;
   if (one) {
     const names = teamNames(one);
-    box.append(iconText(el('p', 'cal-team muted ih'), 'users', names.length ? names.join(', ') : 'Водіїв ще не додано'));
+    box.append(iconText(el('p', 'cal-team muted ih'), 'users', names.length ? names.join(', ') : T('Водіїв ще не додано')));
     const hr = (one.hr || []).map((uid) => one.names?.[uid]).filter(Boolean);
-    if (hr.length) box.append(iconText(el('p', 'cal-team muted ih'), 'idcard', 'Кадри: ' + hr.join(', ')));
+    if (hr.length) box.append(iconText(el('p', 'cal-team muted ih'), 'idcard', T('Кадри: ') + hr.join(', ')));
   }
 }
 
@@ -132,7 +133,7 @@ function renderGrid() {
     for (const e of list.slice(0, 3)) { const s = el('i'); s.style.background = colorOf(e.project); dots.append(s); }
     if (list.length > 3) dots.append(el('em', '', '+' + (list.length - 3)));
     b.append(dots);
-    b.setAttribute('aria-label', `${cap(dayFmt.format(keyToDate(d.key)))}${list.length ? `, подій: ${list.length}` : ''}`);
+    b.setAttribute('aria-label', `${cap(dayFmt.format(keyToDate(d.key)))}${list.length ? T(', подій: {0}', list.length) : ''}`);
     b.addEventListener('click', () => {
       selected = d.key;
       if (!d.inMonth) month = startOfMonth(keyToDate(d.key));
@@ -155,7 +156,7 @@ function item(e, withDate) {
   const meta = [];
   if (e.people) meta.push(peopleText(e.people));
   if (projects.length > 1 || isManager()) meta.push(projById(e.project)?.name || '');
-  if (e.byName) meta.push('додав(ла): ' + e.byName);
+  if (e.byName) meta.push(T('додав(ла): ') + e.byName);
   const m = el('div', 'ev-meta', meta.filter(Boolean).join(' · '));
   if (e.people) iconText(m, 'users', meta.filter(Boolean).join(' · '));
   li.append(m);
@@ -181,7 +182,7 @@ export function taskBar(e, me, after) {
     if (a.ask && !confirm(a.ask)) return;
     Object.assign(e, a.patch);          // одразу на екрані; база підтвердить у фоні
     after?.();
-    cloud.patchEvent(e.id, a.patch).catch((err) => { console.error(err); alert('Не вдалося зберегти: ' + (err?.message || err)); });
+    cloud.patchEvent(e.id, a.patch).catch((err) => { console.error(err); alert(T('Не вдалося зберегти: ') + (err?.message || err)); });
   };
   if (main) {
     const b = iconText(el('button', 'btn small start task-go'), main.icon, main.label);
@@ -231,7 +232,7 @@ function openEvent(e) {
   sel.replaceChildren(...own.map((p) => Object.assign(el('option', '', p.name), { value: p.id })));
   sel.value = e?.project || filter || own[0]?.id || '';
   $('evProjLabel').hidden = own.length < 2 && !!sel.value;
-  $('evTitle').textContent = e ? 'Подія' : 'Нова подія';
+  $('evTitle').textContent = e ? T('Подія') : T('Нова подія');
   $('evDate').value = e?.date || selected;
   $('evTime').value = e?.time || '';
   $('evWhat').value = e?.title || '';
@@ -239,7 +240,7 @@ function openEvent(e) {
   $('evNote').value = e?.note || '';
   $('evNeed').checked = e ? !!e.need : true;
   $('evNeed').disabled = !!(e && statusOf(e) && statusOf(e) !== 'open'); // взяте завдання не перетворити на подію
-  $('evBy').textContent = [e?.byName && `Додав(ла): ${e.byName}`, e?.editedByName && `змінив(ла): ${e.editedByName}`].filter(Boolean).join(' · ');
+  $('evBy').textContent = [e?.byName && T('Додав(ла): {0}', e.byName), e?.editedByName && T('змінив(ла): {0}', e.editedByName)].filter(Boolean).join(' · ');
   $('evDel').hidden = !e;
   $('evErr').textContent = '';
   $('evDlg').showModal();
@@ -252,7 +253,7 @@ for (const b of $('evQuick').querySelectorAll('button')) {
   b.addEventListener('click', () => { $('evWhat').value = b.textContent; $('evPeople').focus(); });
 }
 $('evDel').addEventListener('click', () => {
-  if (!editing || !confirm(`Видалити подію «${editing.title}»?`)) return;
+  if (!editing || !confirm(T('Видалити подію «{0}»?', editing.title))) return;
   const id = editing.id;
   events = events.filter((x) => x.id !== id);
   render();
@@ -268,13 +269,13 @@ $('evForm').addEventListener('submit', (ev) => {
   const title = $('evWhat').value.trim().replace(/\s+/g, ' ');
   const pRaw = String($('evPeople').value).replace(/\s/g, '');
   const people = pRaw === '' ? null : Number(pRaw);
-  if (!project) return err('Вибери проєкт.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return err('Вкажи дату.');
-  if (!title) return err('Напиши, що за подія (напр. «Медкомісія»).');
-  if (people != null && !(Number.isInteger(people) && people >= 1)) return err('Кількість людей — ціле число, наприклад 5.');
+  if (!project) return err(T('Вибери проєкт.'));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return err(T('Вкажи дату.'));
+  if (!title) return err(T('Напиши, що за подія (напр. «Медкомісія»).'));
+  if (people != null && !(Number.isInteger(people) && people >= 1)) return err(T('Кількість людей — ціле число, наприклад 5.'));
   // У машині 8 місць для пасажирів (стара подія з більшою кількістю лишається, поки її не змінюють)
   if (people > MAX_PEOPLE && people !== editing?.people) {
-    return err(`У машині лише ${MAX_PEOPLE} місць для пасажирів (9-те — водій). Якщо людей більше — додай ще одну поїздку.`);
+    return err(T('У машині лише {0} місць для пасажирів (9-те — водій). Якщо людей більше — додай ще одну поїздку.', MAX_PEOPLE));
   }
   const now = Date.now();
   const e = {

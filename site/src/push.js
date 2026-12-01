@@ -2,6 +2,7 @@
 // iPhone: працює лише з апки, встановленої на екран «Додому» (iOS 16.4+).
 import * as cloud from './cloud.js';
 import { isInstalled } from './install.js';
+import { T } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const ua = navigator.userAgent;
@@ -29,16 +30,16 @@ function render() {
   const denied = 'Notification' in window && Notification.permission === 'denied';
   $('sPush').hidden = false;
   $('sPushBtn').hidden = !supported && !iosNotInstalled;
-  $('sPushBtn').textContent = on ? 'Вимкнути на цьому телефоні' : 'Увімкнути сповіщення';
+  $('sPushBtn').textContent = on ? T('Вимкнути на цьому телефоні') : T('Увімкнути сповіщення');
   $('sPushBtn').className = 'btn ' + (on ? '' : 'start');
   $('sPushBtn').disabled = iosNotInstalled || (denied && !on);
   $('sPushTest').hidden = !on;
   $('sPushText').textContent = on
-    ? '✓ Увімкнено: оголошення, «Потрібен водій» і кроки завдань приходять одразу, навіть коли апка закрита.'
-    : iosNotInstalled ? 'На iPhone сповіщення працюють лише з апки на екрані «Додому». Встанови апку (вище) і відкрий її з іконки.'
-      : denied ? 'Сповіщення заборонені в налаштуваннях телефона/браузера для цього сайту. Дозволь їх там і повернись сюди.'
-        : supported ? 'Оголошення, «Потрібен водій» і кроки завдань приходитимуть одразу, навіть коли апка закрита.'
-          : 'Цей браузер не підтримує сповіщення. Спробуй Chrome або встанови апку.';
+    ? T('✓ Увімкнено: оголошення, «Потрібен водій» і кроки завдань приходять одразу, навіть коли апка закрита.')
+    : iosNotInstalled ? T('На iPhone сповіщення працюють лише з апки на екрані «Додому». Встанови апку (вище) і відкрий її з іконки.')
+      : denied ? T('Сповіщення заборонені в налаштуваннях телефона/браузера для цього сайту. Дозволь їх там і повернись сюди.')
+        : supported ? T('Оголошення, «Потрібен водій» і кроки завдань приходитимуть одразу, навіть коли апка закрита.')
+          : T('Цей браузер не підтримує сповіщення. Спробуй Chrome або встанови апку.');
   // Які види сповіщень показувати цій людині
   const driver = me.role === 'driver' && !me.kind;
   const worker = me.role === 'driver' || me.role === 'manager'; // ті, хто має «Мій час» і кілометраж
@@ -51,7 +52,7 @@ function render() {
   $('sPushKinds').classList.toggle('off', !on);
   // Порада на головному екрані
   $('pushAsk').hidden = on || denied || askHidden() || !(supported || iosNotInstalled);
-  if (iosNotInstalled) $('pushAskText').textContent = 'На iPhone спершу встанови апку на екран «Додому» (Налаштування → «Встановити апку»), тоді сповіщення приходитимуть одразу.';
+  if (iosNotInstalled) $('pushAskText').textContent = T('На iPhone спершу встанови апку на екран «Додому» (Налаштування → «Встановити апку»), тоді сповіщення приходитимуть одразу.');
   $('pushAskOn').hidden = iosNotInstalled;
 }
 
@@ -61,15 +62,15 @@ async function toggle(fromAsk) {
   try {
     if (cloud.pushOnHere() && !fromAsk) {
       await cloud.disablePush(uid);
-      msg('Сповіщення на цьому телефоні вимкнено.', true);
+      msg(T('Сповіщення на цьому телефоні вимкнено.'), true);
     } else {
-      msg('Зачекай…', true);
+      msg(T('Зачекай…'), true);
       const r = await cloud.enablePush(uid);
-      msg(r === 'on' ? '✓ Сповіщення увімкнено.' : r === 'denied' ? 'Дозвіл не надано. Його можна дати в налаштуваннях телефона.' : 'Цей пристрій не підтримує сповіщення.', r === 'on');
+      msg(r === 'on' ? T('✓ Сповіщення увімкнено.') : r === 'denied' ? T('Дозвіл не надано. Його можна дати в налаштуваннях телефона.') : T('Цей пристрій не підтримує сповіщення.'), r === 'on');
     }
   } catch (e) {
     console.error(e);
-    msg('Не вдалося: ' + (e?.message || e), false);
+    msg(T('Не вдалося: ') + (e?.message || e), false);
   }
   render();
 }
@@ -80,8 +81,8 @@ $('sPushTest').addEventListener('click', async () => {
   try {
     // Токен міг оновитись — спершу перереєструвати пристрій, тоді тест
     await cloud.enablePush(uid);
-    msg('Надіслано. Сповіщення має прийти за кілька секунд (можна згорнути апку). Якщо не прийшло — напиши керівнику.', true);
-  } catch (e) { msg('Не вдалося: ' + (e?.message || e), false); }
+    msg(T('Надіслано. Сповіщення має прийти за кілька секунд (можна згорнути апку). Якщо не прийшло — напиши керівнику.'), true);
+  } catch (e) { msg(T('Не вдалося: ') + (e?.message || e), false); }
 });
 $('pushAskOn').addEventListener('click', () => toggle(true));
 $('pushAskLater').addEventListener('click', () => {
@@ -99,7 +100,7 @@ for (const row of document.querySelectorAll('#sPushKinds [data-kind]')) {
     try { await cloud.setPushPrefs(uid, prefs); } catch (err) {
       console.error(err);
       e.target.checked = !e.target.checked;
-      $('sPushMsg').textContent = 'Не вдалося зберегти: ' + (err?.message || err);
+      $('sPushMsg').textContent = T('Не вдалося зберегти: ') + (err?.message || err);
       $('sPushMsg').className = 'msg err';
     }
   });

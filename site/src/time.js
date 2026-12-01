@@ -1,3 +1,4 @@
+import { T } from './i18n.js';
 // Чиста логіка підрахунку часу — без DOM, тому її легко тестувати (tests/time.test.mjs).
 // Зміна: { id, start, end|null, breaks: [{start, end|null}], note }  (час у мс)
 
@@ -36,7 +37,7 @@ export function clock(ms) {
 
 export function hm(ms) {
   const m = Math.round(ms / 60000);
-  return `${Math.floor(m / 60)} год ${pad(m % 60)} хв`;
+  return T('{0} год {1} хв', Math.floor(m / 60), pad(m % 60));
 }
 
 export function startOfDay(d = new Date()) {

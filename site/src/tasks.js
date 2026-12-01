@@ -1,12 +1,13 @@
+import { T } from './i18n.js';
 // Завдання — подія календаря, де потрібен водій (need: true).
 // Шлях: Потрібен водій (open) → Взяв (taken) → В дорозі (onway) → Виконано (done).
 // Чиста логіка без DOM (tests/tasks.test.mjs).
 
 export const STATUS = {
-  open: { label: 'Потрібен водій', icon: 'alarm', cls: 'open' },
-  taken: { label: 'Взяв', icon: 'userCheck', cls: 'taken' },
-  onway: { label: 'В дорозі', icon: 'car', cls: 'onway' },
-  done: { label: 'Виконано', icon: 'checkCircle', cls: 'done' },
+  open: { label: T('Потрібен водій'), icon: 'alarm', cls: 'open' },
+  taken: { label: T('Взяв'), icon: 'userCheck', cls: 'taken' },
+  onway: { label: T('В дорозі'), icon: 'car', cls: 'onway' },
+  done: { label: T('Виконано'), icon: 'checkCircle', cls: 'done' },
 };
 
 export const isTask = (e) => !!e.need;
@@ -27,13 +28,13 @@ export function actions(e, uid, name, role, now = Date.now()) {
   if (!s || role !== 'driver') return none;
   const mine = e.driver === uid;
   if (s === 'open') {
-    return { main: { label: 'Беру завдання', icon: 'userCheck', patch: { status: 'taken', driver: uid, driverName: name, takenAt: now } }, undo: null };
+    return { main: { label: T('Беру завдання'), icon: 'userCheck', patch: { status: 'taken', driver: uid, driverName: name, takenAt: now } }, undo: null };
   }
   if (!mine) return none;
-  const giveUp = { label: 'Відмовитись', ask: 'Відмовитись від завдання? Воно знову стане вільним для інших водіїв.', patch: { status: 'open', driver: null, driverName: '', takenAt: null, startedAt: null } };
-  if (s === 'taken') return { main: { label: 'Забрав людей — їду', icon: 'car', patch: { status: 'onway', startedAt: now } }, undo: giveUp };
-  if (s === 'onway') return { main: { label: 'Привіз — виконано', icon: 'checkCircle', patch: { status: 'done', doneAt: now } }, undo: { label: 'Ще не забрав', patch: { status: 'taken', startedAt: null } } };
-  return { main: null, undo: { label: 'Скасувати «виконано»', patch: { status: 'onway', doneAt: null } } };
+  const giveUp = { label: T('Відмовитись'), ask: T('Відмовитись від завдання? Воно знову стане вільним для інших водіїв.'), patch: { status: 'open', driver: null, driverName: '', takenAt: null, startedAt: null } };
+  if (s === 'taken') return { main: { label: T('Забрав людей — їду'), icon: 'car', patch: { status: 'onway', startedAt: now } }, undo: giveUp };
+  if (s === 'onway') return { main: { label: T('Привіз — виконано'), icon: 'checkCircle', patch: { status: 'done', doneAt: now } }, undo: { label: T('Ще не забрав'), patch: { status: 'taken', startedAt: null } } };
+  return { main: null, undo: { label: T('Скасувати «виконано»'), patch: { status: 'onway', doneAt: null } } };
 }
 
 // Для «Мій час»: завдання водія — активні (свої), вільні (у моїх проєктах, від сьогодні), виконані за період

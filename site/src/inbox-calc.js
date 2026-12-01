@@ -4,9 +4,10 @@
 // Елемент: { id, at, icon, text, sub, go: { tab, date?, project? } }
 import { dayKey } from './mileage-calc.js';
 import { keyToDate, peopleText } from './calendar-calc.js';
+import { T, LOCALE } from './i18n.js';
 
 const DAY = 86400000;
-const dateFmt = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'long' });
+const dateFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'long' });
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export function buildItems({ uid, role, projects = [], events = [], users = [], notices = [], joined = {}, since = 0, now = Date.now() }) {
@@ -15,7 +16,7 @@ export function buildItems({ uid, role, projects = [], events = [], users = [], 
   const today = dayKey(now);
   const tomorrow = dayKey(+keyToDate(today) + DAY + 3 * 3600e3);
   const startToday = +keyToDate(today);
-  const evSub = (e) => [cap(dateFmt.format(keyToDate(e.date))) + (e.time ? ` о ${e.time}` : ''), proj.get(e.project)?.name].filter(Boolean).join(' · ');
+  const evSub = (e) => [cap(dateFmt.format(keyToDate(e.date))) + (e.time ? T(' о {0}', e.time) : ''), proj.get(e.project)?.name].filter(Boolean).join(' · ');
 
   for (const e of events) {
     if (!proj.has(e.project)) continue;
@@ -25,28 +26,28 @@ export function buildItems({ uid, role, projects = [], events = [], users = [], 
       const ask = e.need && role === 'driver' && (e.status || 'open') === 'open';
       items.push({
         id: `new-${e.id}`, at: e.createdAt, icon: ask ? 'alarm' : 'calendar',
-        text: ask ? `Потрібен водій: «${e.title}»` : `${e.byName || 'Хтось'} додав(ла) ${e.need ? 'завдання' : 'подію'} «${e.title}»`,
-        sub: evSub(e) + (ask && e.byName ? ` · від ${e.byName}` : ''), go,
+        text: ask ? T('Потрібен водій: «{0}»', e.title) : T('{0} додав(ла) {1} «{2}»', e.byName || T('Хтось'), e.need ? T('завдання') : T('подію'), e.title),
+        sub: evSub(e) + (ask && e.byName ? T(' · від {0}', e.byName) : ''), go,
       });
     }
     const editedAt = e.editedAt || e.updatedAt;
     if (e.editedBy && e.editedBy !== uid && editedAt >= since && editedAt - e.createdAt > 2000) {
-      items.push({ id: `edit-${e.id}-${editedAt}`, at: editedAt, icon: 'pencil', text: `${e.editedByName || 'Хтось'} змінив(ла) подію «${e.title}»`, sub: evSub(e), go });
+      items.push({ id: `edit-${e.id}-${editedAt}`, at: editedAt, icon: 'pencil', text: T('{0} змінив(ла) подію «{1}»', e.editedByName || T('Хтось'), e.title), sub: evSub(e), go });
     }
     // Кроки завдання — усім у проєкті, крім самого водія
     if (e.need && e.driver && e.driver !== uid) {
       if (e.takenAt >= since && (e.status === 'taken' || e.status === 'onway' || e.status === 'done')) {
-        items.push({ id: `take-${e.id}-${e.takenAt}`, at: e.takenAt, icon: 'userCheck', text: `${e.driverName || 'Водій'} взяв(ла) завдання «${e.title}»`, sub: evSub(e), go });
+        items.push({ id: `take-${e.id}-${e.takenAt}`, at: e.takenAt, icon: 'userCheck', text: T('{0} взяв(ла) завдання «{1}»', e.driverName || T('Водій'), e.title), sub: evSub(e), go });
       }
       if (e.status === 'done' && e.doneAt >= since) {
-        items.push({ id: `done-${e.id}-${e.doneAt}`, at: e.doneAt, icon: 'checkCircle', text: `${e.driverName || 'Водій'} виконав(ла) «${e.title}»`, sub: evSub(e), go });
+        items.push({ id: `done-${e.id}-${e.doneAt}`, at: e.doneAt, icon: 'checkCircle', text: T('{0} виконав(ла) «{1}»', e.driverName || T('Водій'), e.title), sub: evSub(e), go });
       }
     }
     if (e.date === today || e.date === tomorrow) {
-      const when = e.date === today ? 'Сьогодні' : 'Завтра';
+      const when = e.date === today ? T('Сьогодні') : T('Завтра');
       items.push({
         id: `soon-${e.id}-${e.date}`, at: Math.max(startToday, e.createdAt || 0), icon: 'alarm',
-        text: `${when}: ${e.title}${e.time ? ` о ${e.time}` : ''}`,
+        text: `${when}: ${e.title}${e.time ? T(' о {0}', e.time) : ''}`,
         sub: [e.people ? peopleText(e.people) : '', proj.get(e.project)?.name].filter(Boolean).join(' · '), go,
       });
     }
@@ -57,7 +58,7 @@ export function buildItems({ uid, role, projects = [], events = [], users = [], 
     if (!(n.recipients || []).includes(uid) || (n.until != null && n.until <= now)) continue;
     items.push({
       id: `note-${n.id}`, at: n.createdAt, icon: 'megaphone', read: !!n.read?.[uid],
-      text: `${n.important ? 'Важливе оголошення' : 'Оголошення'} від ${n.byName || 'керівника'}`,
+      text: T('{0} від {1}', n.important ? T('Важливе оголошення') : T('Оголошення'), n.byName || T('керівника')),
       sub: n.text.length > 120 ? n.text.slice(0, 117) + '…' : n.text, go: { notice: n.id },
     });
   }
@@ -65,12 +66,12 @@ export function buildItems({ uid, role, projects = [], events = [], users = [], 
   if (role !== 'manager') {
     for (const [pid, at] of Object.entries(joined)) {
       const p = proj.get(pid);
-      if (p) items.push({ id: `join-${pid}`, at, icon: 'folder', text: `Тебе додали до проєкту «${p.name}»`, sub: 'Події проєкту — у Календарі', go: { tab: 'calendar', project: pid } });
+      if (p) items.push({ id: `join-${pid}`, at, icon: 'folder', text: T('Тебе додали до проєкту «{0}»', p.name), sub: T('Події проєкту — у Календарі'), go: { tab: 'calendar', project: pid } });
     }
   } else {
     for (const u of users) {
       if (u.role === 'pending') {
-        items.push({ id: `pend-${u.id}`, at: u.createdAt || now, icon: 'userPlus', text: `${u.name || 'Новий користувач'} чекає підтвердження`, sub: u.email || '', go: { tab: 'manager' } });
+        items.push({ id: `pend-${u.id}`, at: u.createdAt || now, icon: 'userPlus', text: T('{0} чекає підтвердження', u.name || T('Новий користувач')), sub: u.email || '', go: { tab: 'manager' } });
       }
     }
   }

@@ -9,6 +9,7 @@ import { COLORS, nextColor } from './calendar-calc.js';
 import { openAddDriver } from './manager.js';
 import { iconText } from './icons.js';
 import { plate } from './cars.js';
+import { T } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
@@ -32,8 +33,8 @@ const isManager = () => role === 'manager';
 function showError(e) {
   console.error(e);
   $('projErr').textContent = e?.code === 'permission-denied'
-    ? '⚠ Немає доступу. Онови правила Firestore (site/firestore.rules) у Firebase Console.'
-    : '⚠ Помилка: ' + (e?.message || e);
+    ? T('⚠ Немає доступу. Онови правила Firestore (site/firestore.rules) у Firebase Console.')
+    : T('⚠ Помилка: ') + (e?.message || e);
 }
 
 export function startProjects() {
@@ -71,18 +72,18 @@ function render() {
     // Водії проєкту — «чипами»; імена актуальні з профілів
     // Водії — так само, як «Кадри» і «Машини»: підпис і чипи
     const team = el('div', 'proj-team proj-drv');
-    team.append(iconText(el('span', 'muted small-text ih'), 'users', 'Водії:'));
+    team.append(iconText(el('span', 'muted small-text ih'), 'users', T('Водії:')));
     const es = empIds(p);
     const drv = (p.members || []).filter((uid) => !es.has(uid));
     for (const uid of drv) {
       const off = users.find((u) => u.id === uid)?.role === 'disabled';
       team.append(el('span', 'pchip' + (off ? ' off' : ''), nameOf(uid, p) || '…'));
     }
-    if (!drv.length) team.append(el('span', 'muted small-text', 'Водіїв ще не додано'));
+    if (!drv.length) team.append(el('span', 'muted small-text', T('Водіїв ще не додано')));
     li.append(team);
     if (es.size) {
       const er = el('div', 'proj-team proj-emp');
-      er.append(iconText(el('span', 'muted small-text ih'), 'user', 'Працівники:'));
+      er.append(iconText(el('span', 'muted small-text ih'), 'user', T('Працівники:')));
       for (const uid of p.emps) {
         const off = users.find((u) => u.id === uid)?.role === 'disabled';
         er.append(el('span', 'pchip emp' + (off ? ' off' : ''), nameOf(uid, p) || '…'));
@@ -91,7 +92,7 @@ function render() {
     }
     if (p.hr?.length) {
       const hr = el('div', 'proj-team proj-hr');
-      hr.append(iconText(el('span', 'muted small-text ih'), 'idcard', 'Кадри:'));
+      hr.append(iconText(el('span', 'muted small-text ih'), 'idcard', T('Кадри:')));
       for (const uid of p.hr) hr.append(el('span', 'pchip hr', nameOf(uid, p) || '…'));
       li.append(hr);
     }
@@ -99,22 +100,22 @@ function render() {
     const pc = cars.filter((c) => c.project === p.id).sort((a, b) => a.plate.localeCompare(b.plate));
     if (pc.length) {
       const row = el('div', 'proj-cars');
-      row.append(iconText(el('span', 'muted small-text ih'), 'car', 'Машини:'));
+      row.append(iconText(el('span', 'muted small-text ih'), 'car', T('Машини:')));
       for (const c of pc) row.append(plate(c.plate));
       li.append(row);
     }
     const ahead = events.filter((e) => e.project === p.id && e.date >= today).length;
     const foot = el('div', 'row proj-foot');
-    foot.append(iconText(el('span', 'badge ih'), 'calendar', ahead ? `Подій попереду: ${ahead}` : 'Подій попереду немає'));
-    const add = iconText(el('button', 'btn small'), 'userPlus', 'Водій');
+    foot.append(iconText(el('span', 'badge ih'), 'calendar', ahead ? T('Подій попереду: {0}', ahead) : T('Подій попереду немає')));
+    const add = iconText(el('button', 'btn small'), 'userPlus', T('Водій'));
     add.type = 'button';
-    add.title = 'Створити нового водія одразу в цьому проєкті';
+    add.title = T('Створити нового водія одразу в цьому проєкті');
     add.addEventListener('click', (ev) => {
       ev.stopPropagation();
       openAddDriver((uid, name) => {
         extra.set(uid, name);
         save({ ...p, members: [...new Set([...(p.members || []), uid])] });
-      }, `Новий водій · ${p.name}`);
+      }, T('Новий водій · {0}', p.name));
     });
     if (isManager()) foot.append(add);
     li.append(foot);
@@ -125,8 +126,8 @@ function render() {
   }
   $('projEmpty').hidden = projects.length > 0;
   $('projEmptyText').textContent = isManager()
-    ? 'Ще немає жодного проєкту. Створи перший — наприклад, «Струмет», — і додай до нього водіїв.'
-    : 'Тебе ще не додано до жодного проєкту. Попроси керівника.';
+    ? T('Ще немає жодного проєкту. Створи перший — наприклад, «Струмет», — і додай до нього водіїв.')
+    : T('Тебе ще не додано до жодного проєкту. Попроси керівника.');
 }
 
 // ---------- Діалог проєкту ----------
@@ -136,7 +137,7 @@ function renderSwatches() {
     const b = el('button', 'sw' + (i === color ? ' on' : ''));
     b.type = 'button';
     b.style.background = c;
-    b.setAttribute('aria-label', `Колір ${i + 1}`);
+    b.setAttribute('aria-label', T('Колір {0}', i + 1));
     b.addEventListener('click', () => { color = i; renderSwatches(); });
     return b;
   }));
@@ -146,14 +147,14 @@ function driverRow(uid, name, checked, off) {
   const lab = el('label', 'check');
   const cb = Object.assign(el('input'), { type: 'checkbox', value: uid, checked });
   lab.append(cb, el('span', '', name));
-  if (off) lab.append(el('small', 'muted', ' (доступ закрито)'));
+  if (off) lab.append(el('small', 'muted', T(' (доступ закрито)')));
   return lab;
 }
 
 function openProject(p) {
   editing = p || null;
   color = p ? p.color : nextColor(projects);
-  $('projTitle').textContent = p ? 'Проєкт' : 'Новий проєкт';
+  $('projTitle').textContent = p ? T('Проєкт') : T('Новий проєкт');
   $('projName').value = p?.name || '';
   renderSwatches();
   const box = $('projDrivers');
@@ -182,7 +183,7 @@ $('projNewDriver').addEventListener('click', () => {
     extra.set(uid, name);
     $('projDrivers').prepend(driverRow(uid, name, true, false));
     $('projNoDrivers').hidden = true;
-  }, pname ? `Новий водій · ${pname}` : 'Новий водій');
+  }, pname ? T('Новий водій · {0}', pname) : T('Новий водій'));
 });
 
 // Новий кадровик прямо з проєкту
@@ -191,7 +192,7 @@ $('projNewHr').addEventListener('click', () => {
     extra.set(uid, name);
     $('projHr').prepend(driverRow(uid, name, true, false));
     $('projNoHr').hidden = true;
-  }, 'Новий кадровик', 'hr');
+  }, T('Новий кадровик'), 'hr');
 });
 
 // Новий працівник прямо з проєкту
@@ -200,13 +201,13 @@ $('projNewEmp').addEventListener('click', () => {
     extra.set(uid, name);
     $('projEmps').prepend(driverRow(uid, name, true, false));
     $('projNoEmps').hidden = true;
-  }, 'Новий працівник', 'emp');
+  }, T('Новий працівник'), 'emp');
 });
 
 $('projDel').addEventListener('click', async () => {
   if (!editing) return;
   const n = events.filter((e) => e.project === editing.id).length;
-  if (!confirm(`Видалити проєкт «${editing.name}»${n ? ` і всі його події (${n})` : ''}? Водії залишаться у фірмі. Це не можна скасувати.`)) return;
+  if (!confirm(T('Видалити проєкт «{0}»{1}? Водії залишаться у фірмі. Це не можна скасувати.', editing.name, n ? T(' і всі його події ({0})', n) : ''))) return;
   const id = editing.id;
   $('projDlg').close();
   cloud.removeProject(id).catch(showError);
@@ -215,9 +216,9 @@ $('projDel').addEventListener('click', async () => {
 $('projForm').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const name = $('projName').value.trim().replace(/\s+/g, ' ');
-  if (!name) { $('projDlgErr').textContent = 'Напиши назву проєкту.'; return; }
+  if (!name) { $('projDlgErr').textContent = T('Напиши назву проєкту.'); return; }
   if (projects.some((p) => p.id !== editing?.id && p.name.toLowerCase() === name.toLowerCase())) {
-    $('projDlgErr').textContent = 'Проєкт з такою назвою вже є.'; return;
+    $('projDlgErr').textContent = T('Проєкт з такою назвою вже є.'); return;
   }
   const members = [...new Set([...$('projDrivers').querySelectorAll('input:checked')].map((c) => c.value))];
   const hr = [...new Set([...$('projHr').querySelectorAll('input:checked')].map((c) => c.value))];

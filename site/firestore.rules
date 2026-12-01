@@ -55,8 +55,14 @@ service cloud.firestore {
         && c.model is string && c.model.size() <= 40);
     }
 
+    // Мова апки й пуш-сповіщень
+    function validLang(l) {
+      return l == null || l in ['uk', 'ru', 'pl', 'en'];
+    }
+
     function validProfile(d) {
-      return d.keys().hasOnly(['name', 'email', 'role', 'kind', 'createdAt', 'photo', 'myCar', 'pushPrefs'])
+      return d.keys().hasOnly(['name', 'email', 'role', 'kind', 'createdAt', 'photo', 'myCar', 'pushPrefs', 'lang'])
+        && validLang(d.get('lang', null))
         && validName(d.name)
         && validPhoto(d.get('photo', null))
         && validMyCar(d.get('myCar', null))
@@ -92,8 +98,9 @@ service cloud.firestore {
 
       // Свій профіль: лише ім'я
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photo', 'myCar', 'pushPrefs'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photo', 'myCar', 'pushPrefs', 'lang'])
         && validName(request.resource.data.name)
+        && validLang(request.resource.data.get('lang', null))
         && validPushPrefs(request.resource.data.get('pushPrefs', null))
         && validPhoto(request.resource.data.get('photo', null))
         && validMyCar(request.resource.data.get('myCar', null));

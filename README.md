@@ -122,6 +122,19 @@ JSON-ключ сервісного акаунта з Firebase Console → Projec
 і ролі сервісного акаунта: Cloud Functions Admin, Cloud Run Admin, Service Account User,
 Artifact Registry Administrator, Eventarc Admin, Service Usage Admin, Project IAM Admin.
 
+## Мови
+
+Апка — українською, російською, польською й англійською
+(«Налаштування → Мова», або вибір на екрані входу). Мова зберігається на телефоні й у профілі
+(`users/{uid}.lang`) — пуш-сповіщення приходять тією ж мовою.
+
+- У коді тексти пишемо українською й обгортаємо: `T('Почато о {0}', час)`, множина — `plural(n, 'день|дні|днів')`.
+  Статичний текст у `site/index.html` перекладається сам; блоки з розміткою всередині речення — `data-th="id"`.
+- Переклади — одна таблиця `i18n/strings.mjs` (рядок: uk, ru, pl, en).
+- `npm run i18n:missing` — що ще не перекладено; `npm run build:i18n` — згенерувати
+  `site/i18n/*.js` і `functions/i18n.js`. `tests/i18n.test.mjs` не пропустить неперекладене чи незгенероване.
+- Дати й числа — `LOCALE` з `site/src/i18n.js`.
+
 ## Версії
 
 Поточна версія — у `site/src/version.js` (зараз **0.0.7 альфа**). Її видно на екрані входу,

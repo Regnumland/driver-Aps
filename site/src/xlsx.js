@@ -1,3 +1,4 @@
+import { T } from './i18n.js';
 // Мінімальний генератор файлів Excel (.xlsx) без сторонніх бібліотек.
 // .xlsx — це ZIP-архів з XML-файлами; тут архів без стиснення (метод «store»).
 //
@@ -52,7 +53,7 @@ function sheetXml({ columns, rows, total }) {
     const tr = rows.length + 2;
     const cells = columns.map((c, ci) => {
       const ref = `${colName(ci)}${tr}`;
-      if (ci === 0) return `<c r="${ref}" s="${S.totalText}" t="inlineStr"><is><t>${esc(total.label || 'Разом')}</t></is></c>`;
+      if (ci === 0) return `<c r="${ref}" s="${S.totalText}" t="inlineStr"><is><t>${esc(total.label || T('Разом'))}</t></is></c>`;
       if (total.sum?.includes(ci)) {
         const st = { duration: S.totalDuration, hours: S.totalHours, dec: S.totalHours, int: S.totalInt }[c.type] ?? S.totalInt;
         return `<c r="${ref}" s="${st}"><f>SUM(${colName(ci)}2:${colName(ci)}${lastRow})</f></c>`;
@@ -102,7 +103,7 @@ const STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
   + '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>' // 12 wrap
   + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
-const safeSheetName = (n, i) => (String(n).replace(/[[\]:*?/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || `Аркуш${i + 1}`);
+const safeSheetName = (n, i) => (String(n).replace(/[[\]:*?/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || T('Аркуш{0}', i + 1));
 
 export function buildXlsx(sheets) {
   const names = sheets.map((s, i) => safeSheetName(s.name, i));

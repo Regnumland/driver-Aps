@@ -1,5 +1,6 @@
 // Звіти для керівника — чиста логіка без DOM (tests/report.test.mjs). Excel — у export.js.
 import { breakMs, workMs, workInRange, startOfDay, startOfWeek, startOfMonth } from './time.js';
+import { T } from './i18n.js';
 
 // Підсумок по водіях за період [from, to).
 // Повертає [{ uid, name, email, role, total, count, active, onBreak, shifts }] —
@@ -36,7 +37,7 @@ export function summarizeByDriver(shifts, users, from, to, now = Date.now()) {
   }
   const list = [...byUid.values()];
   for (const r of list) {
-    r.name = r.name || 'Без імені';
+    r.name = r.name || T('Без імені');
     r.shifts.sort((a, b) => b.start - a.start);
   }
   const off = (r) => (r.role === 'disabled' ? 1 : 0);

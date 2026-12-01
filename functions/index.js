@@ -18,25 +18,31 @@ const db = getFirestore();
 const GONE = ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token', 'messaging/invalid-argument'];
 
 // Надіслати повідомлення всім пристроям цих людей; недійсні пристрої прибрати
+// Кожному — його мовою (users/{uid}.lang)
 async function send(msg) {
   if (!msg || !msg.uids?.length) return;
-  const devices = [];
+  const byLang = new Map(); // мова → пристрої
   for (const uid of [...new Set(msg.uids)]) {
     // Людина вимкнула цей вид сповіщень у «Налаштуваннях»
     const user = (await db.collection('users').doc(uid).get()).data();
     if (!wants(user, msg.type)) continue;
     const snap = await db.collection('users').doc(uid).collection('push').get();
-    for (const d of snap.docs) if (d.get('token')) devices.push({ ref: d.ref, token: d.get('token') });
+    const l = user?.lang || 'uk';
+    if (!byLang.has(l)) byLang.set(l, []);
+    for (const d of snap.docs) if (d.get('token')) byLang.get(l).push({ ref: d.ref, token: d.get('token') });
   }
-  logger.info('push: надсилаю', { type: msg.type, title: msg.title, devices: devices.length });
-  if (!devices.length) return;
-  const res = await getMessaging().sendEachForMulticast({
-    tokens: devices.map((d) => d.token),
-    data: { title: msg.title, body: msg.body || '', url: msg.url || './', tag: msg.tag || '' },
-    webpush: { headers: { Urgency: 'high', TTL: String(24 * 3600) } },
-  });
-  await Promise.all(res.responses.map((r, i) => (!r.success && GONE.includes(r.error?.code) ? devices[i].ref.delete() : null)));
-  logger.info('push', { title: msg.title, devices: devices.length, ok: res.successCount });
+  for (const [l, devices] of byLang) {
+    if (!devices.length) continue;
+    const { title, body } = msg.text ? msg.text(l) : msg;
+    logger.info('push: надсилаю', { type: msg.type, lang: l, title, devices: devices.length });
+    const res = await getMessaging().sendEachForMulticast({
+      tokens: devices.map((d) => d.token),
+      data: { title, body: body || '', url: msg.url || './', tag: msg.tag || '' },
+      webpush: { headers: { Urgency: 'high', TTL: String(24 * 3600) } },
+    });
+    await Promise.all(res.responses.map((r, i) => (!r.success && GONE.includes(r.error?.code) ? devices[i].ref.delete() : null)));
+    logger.info('push', { title, devices: devices.length, ok: res.successCount });
+  }
 }
 
 // Нове оголошення
@@ -68,7 +74,8 @@ export const onPushDevice = onDocumentWritten('users/{uid}/push/{id}', async (e)
   const before = e.data.before.exists ? e.data.before.data() : null;
   const after = e.data.after.exists ? e.data.after.data() : null;
   if (!after?.token || (before && before.test === after.test)) return;
-  const m = testPush();
+  const user = (await db.collection('users').doc(e.params.uid).get()).data();
+  const m = testPush(user?.lang);
   try {
     await getMessaging().send({ token: after.token, data: { title: m.title, body: m.body, url: m.url, tag: m.tag }, webpush: { headers: { Urgency: 'high' } } });
     logger.info('push: тест надіслано', { uid: e.params.uid });

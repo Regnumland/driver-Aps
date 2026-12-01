@@ -7,6 +7,7 @@
 // Хто увійшов без профілю, отримує роль 'pending' і чекає підтвердження керівника.
 // Першу роль 'manager' призначають вручну в Firebase Console.
 import { firebaseConfig } from './firebase-config.js';
+import { T, LANG } from './i18n.js';
 
 const params = new URLSearchParams(location.search);
 // Локальна розробка з емулятором: http://localhost:5173/?emulator
@@ -84,10 +85,11 @@ export function onUser(cb) {
 
 function createProfile(user) {
   return fb.setDoc(fb.doc(db, 'users', user.uid), {
-    name: (user.displayName || (user.email || '').split('@')[0] || 'Водій').slice(0, 60),
+    name: (user.displayName || (user.email || '').split('@')[0] || T('Водій')).slice(0, 60),
     email: user.email || '',
     role: 'pending',
     createdAt: Date.now(),
+    lang: LANG,
   });
 }
 
@@ -107,7 +109,7 @@ export async function updateMyName(uid, name) {
 export async function changePassword(current, next) {
   await ready;
   const u = auth.currentUser;
-  if (!u) throw new Error('Не виконано вхід');
+  if (!u) throw new Error(T('Не виконано вхід'));
   await fb.reauthenticateWithCredential(u, fb.EmailAuthProvider.credential(u.email, current));
   await fb.updatePassword(u, next);
 }
@@ -145,21 +147,21 @@ export async function setUserRole(uid, role) {
 
 export function authError(e) {
   const map = {
-    'auth/invalid-email': 'Невірний формат email.',
-    'auth/missing-password': 'Введи пароль.',
-    'auth/weak-password': 'Пароль має бути щонайменше 6 символів.',
-    'auth/email-already-in-use': 'Обліковий запис з таким email уже існує.',
-    'auth/invalid-credential': 'Невірний email або пароль.',
-    'auth/wrong-password': 'Невірний email або пароль.',
-    'auth/user-not-found': 'Невірний email або пароль.',
-    'auth/too-many-requests': 'Забагато спроб. Спробуй трохи пізніше.',
-    'auth/network-request-failed': 'Немає інтернету. Для входу потрібне з\'єднання.',
-    'auth/popup-closed-by-user': 'Вхід скасовано.',
-    'auth/configuration-not-found': 'Вхід ще не увімкнено: Firebase Console → Authentication → Get started.',
-    'auth/operation-not-allowed': 'Цей спосіб входу вимкнено: Firebase Console → Authentication → Sign-in method.',
-    'auth/unauthorized-domain': 'Цей домен не дозволено: Authentication → Settings → Authorized domains.',
+    'auth/invalid-email': T('Невірний формат email.'),
+    'auth/missing-password': T('Введи пароль.'),
+    'auth/weak-password': T('Пароль має бути щонайменше 6 символів.'),
+    'auth/email-already-in-use': T('Обліковий запис з таким email уже існує.'),
+    'auth/invalid-credential': T('Невірний email або пароль.'),
+    'auth/wrong-password': T('Невірний email або пароль.'),
+    'auth/user-not-found': T('Невірний email або пароль.'),
+    'auth/too-many-requests': T('Забагато спроб. Спробуй трохи пізніше.'),
+    'auth/network-request-failed': T('Немає інтернету. Для входу потрібне з\'єднання.'),
+    'auth/popup-closed-by-user': T('Вхід скасовано.'),
+    'auth/configuration-not-found': T('Вхід ще не увімкнено: Firebase Console → Authentication → Get started.'),
+    'auth/operation-not-allowed': T('Цей спосіб входу вимкнено: Firebase Console → Authentication → Sign-in method.'),
+    'auth/unauthorized-domain': T('Цей домен не дозволено: Authentication → Settings → Authorized domains.'),
   };
-  return map[e?.code] || 'Помилка: ' + (e?.message || e);
+  return map[e?.code] || T('Помилка: ') + (e?.message || e);
 }
 
 // ---------- Зміни ----------
@@ -422,6 +424,12 @@ export async function disablePush(uid) {
 export const pushOnHere = () => {
   try { return !!localStorage.getItem('driver-push-token') && Notification.permission === 'granted'; } catch { return false; }
 };
+
+// Мова користувача (пуш-сповіщення приходять нею)
+export async function setUserLang(uid, lang) {
+  await ready;
+  return fb.updateDoc(fb.doc(db, 'users', uid), { lang });
+}
 
 // Які сповіщення приходять: { notice, task, step, pending } (false — вимкнено)
 export async function setPushPrefs(uid, prefs) {

@@ -1,3 +1,4 @@
+import { T } from './i18n.js';
 // Фото людей: маленьке квадратне JPEG (160×160) прямо в профілі (users/{uid}.photo) —
 // без окремого сховища файлів. Де фото немає — перша літера імені.
 export const PHOTO_SIZE = 160;
@@ -6,7 +7,7 @@ export const MAX_PHOTO = 40000; // символів data:URL (~30 КБ); заз�
 // Вікно редагування: наблизити (повзунок або два пальці), посунути пальцем/мишкою, повернути.
 // Повертає data:image/jpeg;base64,… або null («Скасувати»).
 export async function photoFromFile(file) {
-  if (!file || !/^image\//.test(file.type)) throw new Error('Вибери фото (JPG, PNG…).');
+  if (!file || !/^image\//.test(file.type)) throw new Error(T('Вибери фото (JPG, PNG…).'));
   const img = await loadImage(file);
   return editPhoto(img);
 }
@@ -86,7 +87,7 @@ function loadImage(file) {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => { URL.revokeObjectURL(url); ok(img); };
-    img.onerror = () => { URL.revokeObjectURL(url); fail(new Error('Не вдалося відкрити фото.')); };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(new Error(T('Не вдалося відкрити фото.'))); };
     img.src = url;
   });
 }

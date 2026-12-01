@@ -1,3 +1,4 @@
+import { T } from './i18n.js';
 // Встановлення апки: Android і комп'ютер — одна кнопка «Скачати»; iPhone — лише інструкція
 // (Safari не дозволяє встановити кнопкою).
 const $ = (id) => document.getElementById(id);
@@ -34,8 +35,8 @@ async function install(fromLogin = false) {
   if (!deferred) {
     // Браузер не дає встановити (Firefox, Safari на Mac, або вже відмовились раніше)
     hint(isAndroid
-      ? 'Цей браузер не дає скачати апку кнопкою. Відкрий driver-aps.web.app у Chrome, натисни ⋮ угорі → «Встановити застосунок».'
-      : 'Цей браузер не дає скачати апку кнопкою. Відкрий driver-aps.web.app у Chrome або Edge і натисни «Скачати» ще раз (або значок встановлення в адресному рядку).');
+      ? T('Цей браузер не дає скачати апку кнопкою. Відкрий driver-aps.web.app у Chrome, натисни ⋮ угорі → «Встановити застосунок».')
+      : T('Цей браузер не дає скачати апку кнопкою. Відкрий driver-aps.web.app у Chrome або Edge і натисни «Скачати» ще раз (або значок встановлення в адресному рядку).'));
     return;
   }
   hint('');
@@ -51,8 +52,8 @@ export function refresh() {
   $('instTodo').hidden = installed;
   $('instIos').hidden = !isIOS;
   $('instOther').hidden = isIOS;
-  $('instBtnText').textContent = isAndroid ? 'Скачати на телефон' : 'Скачати на ПК';
-  $('loginInstall').lastChild.textContent = isIOS || isAndroid ? ' Встановити апку на телефон' : ' Скачати апку на ПК';
+  $('instBtnText').textContent = isAndroid ? T('Скачати на телефон') : T('Скачати на ПК');
+  $('loginInstall').lastChild.textContent = isIOS || isAndroid ? T(' Встановити апку на телефон') : T(' Скачати апку на ПК');
   for (const n of document.querySelectorAll('.ios-chrome-note')) n.hidden = !isIOSChrome;
 }
 

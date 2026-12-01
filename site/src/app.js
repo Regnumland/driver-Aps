@@ -10,7 +10,7 @@ import { initInbox, startInbox, stopInbox } from './inbox.js';
 import { startMyTasks, stopMyTasks } from './mytasks.js';
 import { startProjects, stopProjects } from './projects.js';
 import { startCars, stopCars } from './cars.js';
-import { prefs, applyPrefs, showSettings, onProfileName } from './settings.js';
+import { prefs, applyPrefs, showSettings, onProfileName, syncLang } from './settings.js';
 import { refresh as refreshInstall, isInstalled } from './install.js';
 import { VERSION, VERSION_LABEL } from './version.js';
 import { hydrateIcons, setIconText } from './icons.js';
@@ -19,6 +19,7 @@ import { startNotices, stopNotices, openNotice } from './notices.js';
 import { initUpdates } from './update.js';
 import { startPush, stopPush, updatePushProfile } from './push.js';
 import { setAvatar } from './photo.js';
+import { T, LOCALE } from './i18n.js';
 
 hydrateIcons();
 
@@ -121,23 +122,23 @@ function queuedStore() {
 function showCloudError(e) {
   console.error(e);
   $('modeNote').textContent = e?.code === 'permission-denied'
-    ? '⚠ Немає доступу до даних. Перевір правила Firestore.'
-    : '⚠ Помилка бази даних: ' + (e?.message || e);
+    ? T('⚠ Немає доступу до даних. Перевір правила Firestore.')
+    : T('⚠ Помилка бази даних: ') + (e?.message || e);
 }
 
 const active = () => shifts.find((s) => s.end == null);
 const onBreak = (s) => s && s.breaks.some((b) => b.end == null);
 const copy = (s) => ({ ...s, breaks: s.breaks.map((b) => ({ ...b })) });
 
-const timeFmt = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' });
-const dayFmt = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
+const timeFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
+const dayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
 
 // ---------- Дії водія ----------
 $('mainBtn').addEventListener('click', () => {
   const cur = active();
   const now = Date.now();
   if (cur) {
-    if (prefs.confirmEnd && !confirm('Закінчити роботу?')) return;
+    if (prefs.confirmEnd && !confirm(T('Закінчити роботу?'))) return;
     const s = copy(cur);
     s.breaks.forEach((b) => { if (b.end == null) b.end = now; });
     s.end = now;
@@ -182,13 +183,13 @@ $('editForm').addEventListener('submit', (e) => {
   const action = e.submitter?.value;
   if (!editing) return;
   if (action === 'delete') {
-    if (confirm('Видалити цю зміну?')) store.remove(editing.id);
+    if (confirm(T('Видалити цю зміну?'))) store.remove(editing.id);
   } else if (action === 'save') {
     const start = new Date($('eStart').value).getTime();
     const end = new Date($('eEnd').value).getTime();
     const brk = Math.max(0, Number($('eBreak').value) || 0) * 60000;
-    if (!(end > start)) { e.preventDefault(); $('eErr').textContent = 'Кінець має бути пізніше за початок.'; return; }
-    if (brk >= end - start) { e.preventDefault(); $('eErr').textContent = 'Перерви довші за саму зміну.'; return; }
+    if (!(end > start)) { e.preventDefault(); $('eErr').textContent = T('Кінець має бути пізніше за початок.'); return; }
+    if (brk >= end - start) { e.preventDefault(); $('eErr').textContent = T('Перерви довші за саму зміну.'); return; }
     // Перерви зберігаємо як один блок — точні межі після редагування не важливі
     store.put({
       ...editing,
@@ -206,21 +207,21 @@ function renderNow() {
   const now = Date.now();
   const main = $('mainBtn'), brk = $('breakBtn'), st = $('status');
   if (!s) {
-    st.textContent = 'Не на зміні'; st.className = 'status';
+    st.textContent = T('Не на зміні'); st.className = 'status';
     $('timer').textContent = '00:00:00';
     $('sub').innerHTML = '&nbsp;';
-    setIconText(main, 'play', 'Почати роботу'); main.className = 'btn big start';
+    setIconText(main, 'play', T('Почати роботу')); main.className = 'btn big start';
     brk.hidden = true;
   } else {
     const paused = onBreak(s);
-    st.textContent = paused ? 'Перерва' : 'У дорозі';
+    st.textContent = paused ? T('Перерва') : T('У дорозі');
     st.className = 'status ' + (paused ? 'pause' : 'on');
     $('timer').textContent = clock(workMs(s, now));
     const b = breakMs(s, now);
-    $('sub').textContent = `Почато о ${timeFmt.format(s.start)}` + (b >= 60000 ? ` · перерви ${hm(b)}` : '');
-    setIconText(main, 'stop', 'Закінчити роботу'); main.className = 'btn big stop';
+    $('sub').textContent = T('Почато о {0}', timeFmt.format(s.start)) + (b >= 60000 ? T(' · перерви {0}', hm(b)) : '');
+    setIconText(main, 'stop', T('Закінчити роботу')); main.className = 'btn big stop';
     brk.hidden = false;
-    if (paused) setIconText(brk, 'play', 'Продовжити'); else setIconText(brk, 'coffee', 'Перерва');
+    if (paused) setIconText(brk, 'play', T('Продовжити')); else setIconText(brk, 'coffee', T('Перерва'));
     brk.classList.toggle('active', paused);
   }
   $('sToday').textContent = hm(totalSince(shifts, startOfDay()));
@@ -253,7 +254,7 @@ function renderHistory() {
       const left = document.createElement('div');
       left.append(Object.assign(document.createElement('div'), { className: 't', textContent: `${timeFmt.format(s.start)} – ${timeFmt.format(s.end)}` }));
       const b = breakMs(s);
-      const meta = [b >= 60000 ? `перерви ${hm(b)}` : '', s.note].filter(Boolean).join(' · ');
+      const meta = [b >= 60000 ? T('перерви {0}', hm(b)) : '', s.note].filter(Boolean).join(' · ');
       if (meta) left.append(Object.assign(document.createElement('div'), { className: 'n', textContent: meta }));
       if (s.editedBy && s.editedBy !== profile?.uid) left.append(editedMark(s)); // виправив керівник
       li.append(left, Object.assign(document.createElement('div'), { className: 'd', textContent: hm(workMs(s)) }));
@@ -291,12 +292,12 @@ function renderMyTabs() {
   // Підписи на плитках
   if (taskSum) {
     const t = $('mtTasks');
-    t.textContent = taskSum.active ? `Моїх: ${taskSum.active}${taskSum.free ? ` · вільних: ${taskSum.free}` : ''}`
-      : taskSum.free ? `Потрібен водій: ${taskSum.free}` : taskSum.done ? `Виконано цього місяця: ${taskSum.done}` : 'Нових немає';
+    t.textContent = taskSum.active ? T('Моїх: {0}{1}', taskSum.active, taskSum.free ? T(' · вільних: {0}', taskSum.free) : '')
+      : taskSum.free ? T('Потрібен водій: {0}', taskSum.free) : taskSum.done ? T('Виконано цього місяця: {0}', taskSum.done) : T('Нових немає');
     t.classList.toggle('warn', !!(taskSum.active || taskSum.free));
   }
   const last = shifts.filter((s) => s.end != null).sort((a, b) => b.start - a.start)[0];
-  $('mtHist').textContent = last ? `Остання: ${dayFmt.format(last.start).replace(/^\S+,\s*/, '')} · ${hm(workMs(last))}` : 'Ще немає змін';
+  $('mtHist').textContent = last ? T('Остання: {0} · {1}', dayFmt.format(last.start).replace(/^\S+,\s*/, ''), hm(workMs(last))) : T('Ще немає змін');
 }
 
 function setShifts(list) {
@@ -314,6 +315,7 @@ function show(view) {
   $('authHero').hidden = view !== 'auth';
   $('loginInstall').hidden = view !== 'auth' || isInstalled();
   $('loginVer').hidden = view !== 'auth';
+  $('loginLangBox').hidden = view !== 'auth';
   document.body.classList.toggle('auth', view === 'auth');
   $('waitView').hidden = view !== 'wait';
   $('mainView').hidden = view !== 'main';
@@ -321,7 +323,7 @@ function show(view) {
 
 function setTab(tab) {
   for (const b of document.querySelectorAll('.side-nav button')) b.classList.toggle('on', b.dataset.tab === tab);
-  $('pageTitle').textContent = { cars: 'Машини', manager: 'Персонал', settings: 'Налаштування', mileage: 'Кілометраж', calendar: 'Календар', projects: 'Проєкти' }[tab] || 'Мій час';
+  $('pageTitle').textContent = { cars: T('Машини'), manager: T('Персонал'), settings: T('Налаштування'), mileage: T('Кілометраж'), calendar: T('Календар'), projects: T('Проєкти') }[tab] || T('Мій час');
   closeMenu();
   closeProfile();
   $('driverView').hidden = tab !== 'driver';
@@ -348,7 +350,7 @@ $('menuBtn').addEventListener('click', () => document.body.classList.add('menu-o
 $('scrim').addEventListener('click', closeMenu);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 
-const ROLE_NAMES = { manager: 'Керівник', driver: 'Водій', hr: 'Кадри' };
+const ROLE_NAMES = { manager: T('Керівник'), driver: T('Водій'), hr: T('Кадри') };
 
 // Меню за роллю. Кадри: лише Календар, Проєкти (свої, перегляд) і Налаштування.
 const homeTab = (role) => (role === 'hr' ? 'calendar' : 'driver');
@@ -363,8 +365,8 @@ function roleNav(role, kind) {
   $('navCars').hidden = role !== 'manager';
 }
 function fillUser(p) {
-  $('userName').textContent = p ? p.name : 'Цей пристрій';
-  $('sideRole').textContent = p ? (ROLE_NAMES[p.role] || '') : 'Без входу';
+  $('userName').textContent = p ? p.name : T('Цей пристрій');
+  $('sideRole').textContent = p ? (ROLE_NAMES[p.role] || '') : T('Без входу');
   $('sideEmail').textContent = p?.email || '';
   setAvatar($('sideAvatar'), p?.name, p?.photo);
   $('logoutBtn').hidden = !p;
@@ -372,11 +374,11 @@ function fillUser(p) {
 
 function updateModeNote() {
   if (!profile) {
-    $('modeNote').textContent = 'Дані зберігаються лише на цьому пристрої.';
+    $('modeNote').textContent = T('Дані зберігаються лише на цьому пристрої.');
   } else {
     $('modeNote').textContent = navigator.onLine
-      ? 'Дані синхронізуються з хмарою.'
-      : 'Без інтернету: зміни збережено, синхронізуються пізніше.';
+      ? T('Дані синхронізуються з хмарою.')
+      : T('Без інтернету: зміни збережено, синхронізуються пізніше.');
   }
 }
 addEventListener('online', updateModeNote);
@@ -412,17 +414,17 @@ $('authForm').addEventListener('submit', async (e) => {
 
 $('resetBtn').addEventListener('click', async () => {
   const email = $('aEmail').value.trim();
-  if (!email) { $('aErr').textContent = 'Введи email, і ми надішлемо посилання для зміни пароля.'; return; }
+  if (!email) { $('aErr').textContent = T('Введи email, і ми надішлемо посилання для зміни пароля.'); return; }
   try {
     await cloud.resetPassword(email);
-    $('aErr').textContent = 'Лист для зміни пароля надіслано на ' + email;
+    $('aErr').textContent = T('Лист для зміни пароля надіслано на {0}', email);
   } catch (err) {
     $('aErr').textContent = cloud.authError(err);
   }
 });
 
 $('logoutBtn').addEventListener('click', () => {
-  if (confirm('Вийти з облікового запису?')) cloud.logout();
+  if (confirm(T('Вийти з облікового запису?'))) cloud.logout();
 });
 $('waitLogout').addEventListener('click', () => cloud.logout());
 
@@ -430,13 +432,14 @@ $('waitLogout').addEventListener('click', () => cloud.logout());
 function offerMigration() {
   const local = loadLocal();
   if (!local.length) return;
-  if (!confirm(`На цьому пристрої є ${local.length} змін(и), записаних без входу. Перенести їх у твій обліковий запис?`)) return;
+  if (!confirm(T('На цьому пристрої є {0} змін(и), записаних без входу. Перенести їх у твій обліковий запис?', local.length))) return;
   for (const s of local) store.put({ ...s, id: newId() });
   try { localStorage.removeItem(KEY); } catch { /* немає доступу */ }
 }
 
 function onProfile(p) {
   saveSession(p);
+  syncLang(p);
   const wasOptimistic = !!profile?.optimistic;
   const sameUser = !!(p && profile && p.uid === profile.uid && p.role === profile.role && (p.kind || '') === (profile.kind || ''));
 
@@ -455,7 +458,7 @@ function onProfile(p) {
       store = cloudStore(profile, cachingSetShifts(profile.uid));
       for (const [op, arg] of pending) store[op](arg);
     }
-    $('modeNote').textContent = 'Немає зв\'язку з сервером: зміни збережено на телефоні, синхронізуються пізніше.';
+    $('modeNote').textContent = T('Немає зв\'язку з сервером: зміни збережено на телефоні, синхронізуються пізніше.');
     return;
   }
 
@@ -476,11 +479,11 @@ function onProfile(p) {
     store = null;
     shifts = [];
     const off = p.role === 'disabled';
-    $('waitTitle').textContent = off ? 'Доступ закрито' : 'Очікує підтвердження';
+    $('waitTitle').textContent = off ? T('Доступ закрито') : T('Очікує підтвердження');
     $('waitText').textContent = off
-      ? 'Керівник закрив доступ для цього облікового запису. Звернися до керівника.'
-      : `Обліковий запис ${p.email} ще не підтверджено. Попроси керівника відкрити тобі доступ, потім онови сторінку.`;
-    if (p.error) $('waitText').textContent += ' (Немає зв\'язку з базою — перевір інтернет.)';
+      ? T('Керівник закрив доступ для цього облікового запису. Звернися до керівника.')
+      : T('Обліковий запис {0} ще не підтверджено. Попроси керівника відкрити тобі доступ, потім онови сторінку.', p.email);
+    if (p.error) $('waitText').textContent += T(' (Немає зв\'язку з базою — перевір інтернет.)');
     show('wait');
     return;
   }
@@ -582,7 +585,7 @@ async function boot() {
     setTab(homeTab(cached.role));
     show('main');
     setShifts(loadCachedShifts(cached.uid));
-    $('modeNote').textContent = 'Синхронізація…';
+    $('modeNote').textContent = T('Синхронізація…');
   } else {
     show('loading');
   }
@@ -599,7 +602,7 @@ async function boot() {
     fillUser(null);
     setTab('driver');
     show('main');
-    $('modeNote').textContent = '⚠ Не вдалося підключитися до хмари — дані зберігаються на цьому пристрої.';
+    $('modeNote').textContent = T('⚠ Не вдалося підключитися до хмари — дані зберігаються на цьому пристрої.');
   }
 }
 

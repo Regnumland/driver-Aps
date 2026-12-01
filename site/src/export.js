@@ -3,10 +3,11 @@ import { breakMs, workMs, workInRange, startOfDay } from './time.js';
 import { driverStats, summarizeByDriver } from './report.js';
 import { buildXlsx, downloadXlsx } from './xlsx.js';
 import { odoRows, byMonth, drivenByDay, kmForDriver } from './mileage-calc.js';
+import { T, LOCALE } from './i18n.js';
 
-const wdFmt = new Intl.DateTimeFormat('uk-UA', { weekday: 'long' });
-const wdShort = new Intl.DateTimeFormat('uk-UA', { weekday: 'short' });
-const ddmm = new Intl.DateTimeFormat('uk-UA', { day: '2-digit', month: '2-digit' });
+const wdFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' });
+const wdShort = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
+const ddmm = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit' });
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const isoDay = (ms) => { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 
@@ -25,23 +26,23 @@ const slug = (t) => latin(t).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, ''
 function shiftsSheet(shifts, names, now, range) {
   const withDriver = !!names;
   const columns = [
-    ...(withDriver ? [{ header: 'Водій', width: 24, type: 'text' }] : []),
-    { header: 'Дата', width: 12, type: 'date' },
-    { header: 'День тижня', width: 13, type: 'text' },
-    { header: 'Початок', width: 10, type: 'time' },
-    { header: 'Кінець', width: 10, type: 'time' },
-    { header: 'Перерви', width: 10, type: 'duration' },
-    { header: 'Робочий час', width: 13, type: 'duration' },
-    { header: 'Годин (число)', width: 13, type: 'hours' },
-    { header: 'Нотатка / маршрут', width: 40, type: 'wrap' },
+    ...(withDriver ? [{ header: T('Водій'), width: 24, type: 'text' }] : []),
+    { header: T('Дата'), width: 12, type: 'date' },
+    { header: T('День тижня'), width: 13, type: 'text' },
+    { header: T('Початок'), width: 10, type: 'time' },
+    { header: T('Кінець'), width: 10, type: 'time' },
+    { header: T('Перерви'), width: 10, type: 'duration' },
+    { header: T('Робочий час'), width: 13, type: 'duration' },
+    { header: T('Годин (число)'), width: 13, type: 'hours' },
+    { header: T('Нотатка / маршрут'), width: 40, type: 'wrap' },
   ];
   const sorted = [...shifts].sort((a, b) => (withDriver ? (names.get(a.uid) || '').localeCompare(names.get(b.uid) || '', 'uk') : 0) || a.start - b.start);
   const rows = sorted.map((s) => {
     const full = workMs(s, now);
     const part = range ? workInRange(s, range[0], range[1], now) : full;
     const notes = [
-      s.end == null ? '(зміна триває)' : '',
-      part !== full ? `(у періоді ${hhmm(part)} з ${hhmm(full)})` : '',
+      s.end == null ? T('(зміна триває)') : '',
+      part !== full ? T('(у періоді {0} з {1})', hhmm(part), hhmm(full)) : '',
       s.note || '',
     ].filter(Boolean).join(' ');
     return [
@@ -51,7 +52,7 @@ function shiftsSheet(shifts, names, now, range) {
     ];
   });
   const o = withDriver ? 1 : 0;
-  return { name: 'Зміни', columns, rows, total: { label: 'Разом', sum: [o + 4, o + 5, o + 6] } };
+  return { name: T('Зміни'), columns, rows, total: { label: T('Разом'), sum: [o + 4, o + 5, o + 6] } };
 }
 
 // Робочий час по днях (нічна зміна ділиться між днями)
@@ -70,38 +71,38 @@ function daysSheet(shifts, now) {
   const rows = [...map.entries()].sort((a, b) => a[0] - b[0])
     .map(([d, r]) => [d, cap(wdFmt.format(d)), r.count, r.ms, r.ms]);
   return {
-    name: 'По днях',
+    name: T('По днях'),
     columns: [
-      { header: 'Дата', width: 12, type: 'date' },
-      { header: 'День тижня', width: 13, type: 'text' },
-      { header: 'Змін', width: 8, type: 'int' },
-      { header: 'Робочий час', width: 13, type: 'duration' },
-      { header: 'Годин (число)', width: 13, type: 'hours' },
+      { header: T('Дата'), width: 12, type: 'date' },
+      { header: T('День тижня'), width: 13, type: 'text' },
+      { header: T('Змін'), width: 8, type: 'int' },
+      { header: T('Робочий час'), width: 13, type: 'duration' },
+      { header: T('Годин (число)'), width: 13, type: 'hours' },
     ],
     rows,
-    total: { label: 'Разом', sum: [2, 3, 4] },
+    total: { label: T('Разом'), sum: [2, 3, 4] },
   };
 }
 
 function statsSheet(shifts, now) {
   const st = driverStats(shifts, now);
   return {
-    name: 'Підсумки',
+    name: T('Підсумки'),
     columns: [
-      { header: 'Показник', width: 24, type: 'text' },
-      { header: 'Робочий час', width: 14, type: 'duration' },
-      { header: 'Годин (число)', width: 14, type: 'hours' },
+      { header: T('Показник'), width: 24, type: 'text' },
+      { header: T('Робочий час'), width: 14, type: 'duration' },
+      { header: T('Годин (число)'), width: 14, type: 'hours' },
     ],
     rows: [
-      ['Сьогодні', st.today, st.today],
-      ['Цей тиждень', st.week, st.week],
-      ['Минулий тиждень', st.lastWeek, st.lastWeek],
-      ['Цей місяць', st.month, st.month],
-      ['Минулий місяць', st.lastMonth, st.lastMonth],
-      ['Увесь час', st.all, st.all],
-      ['Середня зміна', st.avgShift, st.avgShift],
-      ['Перерви за місяць', st.breaksMonth, st.breaksMonth],
-      [`Змін цього місяця: ${st.shiftsMonth}, усього: ${st.shiftsAll}`, null, null],
+      [T('Сьогодні'), st.today, st.today],
+      [T('Цей тиждень'), st.week, st.week],
+      [T('Минулий тиждень'), st.lastWeek, st.lastWeek],
+      [T('Цей місяць'), st.month, st.month],
+      [T('Минулий місяць'), st.lastMonth, st.lastMonth],
+      [T('Увесь час'), st.all, st.all],
+      [T('Середня зміна'), st.avgShift, st.avgShift],
+      [T('Перерви за місяць'), st.breaksMonth, st.breaksMonth],
+      [T('Змін цього місяця: {0}, усього: {1}', st.shiftsMonth, st.shiftsAll), null, null],
     ],
   };
 }
@@ -129,22 +130,22 @@ export function exportTeam(shifts, users, from, to, periodLabel, mileage = []) {
   const inRange = shifts.filter((s) => workInRange(s, from, to, now) > 0 || (s.end == null && s.start < to));
   const rowsAll = summarizeByDriver(inRange, users, from, to, now);
   const names = new Map(rowsAll.map((r) => [r.uid, r.name]));
-  const statusOf = (r) => r.role === 'disabled' ? 'Доступ закрито' : r.active ? (r.onBreak ? 'Перерва' : 'У дорозі') : 'Не на зміні';
+  const statusOf = (r) => r.role === 'disabled' ? T('Доступ закрито') : r.active ? (r.onBreak ? T('Перерва') : T('У дорозі')) : T('Не на зміні');
 
   const summary = {
-    name: 'Підсумок',
+    name: T('Підсумок'),
     columns: [
-      { header: 'Водій', width: 24, type: 'text' },
+      { header: T('Водій'), width: 24, type: 'text' },
       { header: 'Email', width: 26, type: 'text' },
-      { header: 'Статус зараз', width: 15, type: 'text' },
-      { header: 'Змін', width: 8, type: 'int' },
-      { header: 'Робочий час', width: 13, type: 'duration' },
-      { header: 'Годин (число)', width: 13, type: 'hours' },
-      { header: 'Перерви', width: 11, type: 'duration' },
+      { header: T('Статус зараз'), width: 15, type: 'text' },
+      { header: T('Змін'), width: 8, type: 'int' },
+      { header: T('Робочий час'), width: 13, type: 'duration' },
+      { header: T('Годин (число)'), width: 13, type: 'hours' },
+      { header: T('Перерви'), width: 11, type: 'duration' },
     ],
     rows: rowsAll.map((r) => [r.name, r.email, statusOf(r), r.count, r.total, r.total,
       r.shifts.reduce((a, s) => a + breakMs(s, now), 0)]),
-    total: { label: `Разом (${periodLabel})`, sum: [3, 4, 5, 6] },
+    total: { label: T('Разом ({0})', periodLabel), sum: [3, 4, 5, 6] },
   };
 
   const sheets = [summary];
@@ -153,11 +154,11 @@ export function exportTeam(shifts, users, from, to, periodLabel, mileage = []) {
   for (let d = from; d < to && days.length <= 62; d = +startOfDay(new Date(d + 36 * 3600e3))) days.push(d);
   if (days.length <= 62) {
     sheets.push({
-      name: 'Табель (години)',
+      name: T('Табель (години)'),
       columns: [
-        { header: 'Водій', width: 24, type: 'text' },
+        { header: T('Водій'), width: 24, type: 'text' },
         ...days.map((d) => ({ header: `${ddmm.format(d)} ${wdShort.format(d)}`, width: 8, type: 'hours' })),
-        { header: 'Разом', width: 10, type: 'hours' },
+        { header: T('Разом'), width: 10, type: 'hours' },
       ],
       rows: rowsAll.map((r) => {
         const per = days.map((d, i) => {
@@ -166,28 +167,28 @@ export function exportTeam(shifts, users, from, to, periodLabel, mileage = []) {
         });
         return [r.name, ...per, r.total];
       }),
-      total: { label: 'Разом', sum: days.map((_, i) => i + 1).concat(days.length + 1) },
+      total: { label: T('Разом'), sum: days.map((_, i) => i + 1).concat(days.length + 1) },
     });
   }
   // Кілометраж водіїв: пробіг по днях і показники зранку (водії × дні)
   if (mileage.length && days.length <= 62) {
     const driven = drivenByDay(mileage);
     const kmUids = [...new Set(mileage.map((e) => e.uid))];
-    const nameOf = (uid) => names.get(uid) || users.find((u) => u.id === uid)?.name || 'Без імені';
+    const nameOf = (uid) => names.get(uid) || users.find((u) => u.id === uid)?.name || T('Без імені');
     kmUids.sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'uk'));
     const dayCols = days.map((d) => ({ header: `${ddmm.format(d)} ${wdShort.format(d)}`, width: 9, type: 'int' }));
     sheets.push({
-      name: 'Пробіг по днях (км)',
-      columns: [{ header: 'Водій', width: 24, type: 'text' }, ...dayCols, { header: 'Разом, км', width: 11, type: 'int' }],
+      name: T('Пробіг по днях (км)'),
+      columns: [{ header: T('Водій'), width: 24, type: 'text' }, ...dayCols, { header: T('Разом, км'), width: 11, type: 'int' }],
       rows: kmUids.map((uid) => {
         const m = driven.get(uid) || new Map();
         return [nameOf(uid), ...days.map((d) => m.get(d) ?? null), kmForDriver(mileage, uid, from, to)];
       }),
-      total: { label: 'Разом', sum: days.map((_, i) => i + 1).concat(days.length + 1) },
+      total: { label: T('Разом'), sum: days.map((_, i) => i + 1).concat(days.length + 1) },
     });
     sheets.push({
-      name: 'Кілометраж зранку',
-      columns: [{ header: 'Водій', width: 24, type: 'text' }, ...dayCols.map((c) => ({ ...c, width: 10 }))],
+      name: T('Кілометраж зранку'),
+      columns: [{ header: T('Водій'), width: 24, type: 'text' }, ...dayCols.map((c) => ({ ...c, width: 10 }))],
       rows: kmUids.map((uid) => [nameOf(uid), ...days.map((d) => mileage.find((e) => e.uid === uid && e.type === 'odo' && e.at === d)?.km ?? null)]),
     });
   }
@@ -196,7 +197,7 @@ export function exportTeam(shifts, users, from, to, periodLabel, mileage = []) {
 }
 
 // ---------- Кілометраж і заправки ----------
-const monthFmt = new Intl.DateTimeFormat('uk-UA', { month: 'long', year: 'numeric' });
+const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' });
 
 // entries — усі записи (для «проїхано» потрібен попередній показник); у файл — лише [from, to)
 export function exportMileage(entries, from, to, name) {
@@ -207,45 +208,45 @@ export function exportMileage(entries, from, to, name) {
   const months = byMonth(entries).filter((m) => m.from >= +firstMonth && m.from < to && (m.km || m.count));
   const sheets = [
     {
-      name: 'Кілометраж',
+      name: T('Кілометраж'),
       columns: [
-        { header: 'Дата', width: 12, type: 'date' },
-        { header: 'День тижня', width: 13, type: 'text' },
-        { header: 'Кілометраж (зранку), км', width: 16, type: 'int' },
-        { header: 'Проїхано за день, км', width: 14, type: 'int' },
-        { header: 'Нотатка', width: 30, type: 'wrap' },
+        { header: T('Дата'), width: 12, type: 'date' },
+        { header: T('День тижня'), width: 13, type: 'text' },
+        { header: T('Кілометраж (зранку), км'), width: 16, type: 'int' },
+        { header: T('Проїхано за день, км'), width: 14, type: 'int' },
+        { header: T('Нотатка'), width: 30, type: 'wrap' },
       ],
       // Пробіг дня = ранок наступного запису − ранок цього; якщо дні пропущено — примітка
       rows: odo.map((e) => [e.at, cap(wdFmt.format(e.at)), e.km, e.driven,
-        [e.span > 1 ? `за ${e.span} дні(в) — пропущено записи` : '', e.note || ''].filter(Boolean).join(' · ')]),
-      total: { label: 'Разом', sum: [3] },
+        [e.span > 1 ? T('за {0} дні(в) — пропущено записи', e.span) : '', e.note || ''].filter(Boolean).join(' · ')]),
+      total: { label: T('Разом'), sum: [3] },
     },
     {
-      name: 'Заправки',
+      name: T('Заправки'),
       columns: [
-        { header: 'Дата', width: 12, type: 'date' },
-        { header: 'Час', width: 8, type: 'time' },
-        { header: 'Літри', width: 9, type: 'dec' },
-        { header: 'Сума', width: 10, type: 'dec' },
-        { header: 'Ціна за літр', width: 11, type: 'dec' },
-        { header: 'Кілометраж, км', width: 13, type: 'int' },
-        { header: 'АЗС / нотатка', width: 30, type: 'wrap' },
+        { header: T('Дата'), width: 12, type: 'date' },
+        { header: T('Час'), width: 8, type: 'time' },
+        { header: T('Літри'), width: 9, type: 'dec' },
+        { header: T('Сума'), width: 10, type: 'dec' },
+        { header: T('Ціна за літр'), width: 11, type: 'dec' },
+        { header: T('Кілометраж, км'), width: 13, type: 'int' },
+        { header: T('АЗС / нотатка'), width: 30, type: 'wrap' },
       ],
       rows: fuel.map((e) => [e.at, e.at, e.liters, e.amount, e.amount && e.liters ? e.amount / e.liters : null, e.km, e.note || '']),
-      total: { label: 'Разом', sum: [2, 3] },
+      total: { label: T('Разом'), sum: [2, 3] },
     },
     {
-      name: 'По місяцях',
+      name: T('По місяцях'),
       columns: [
-        { header: 'Місяць', width: 18, type: 'text' },
-        { header: 'Пробіг, км', width: 11, type: 'int' },
-        { header: 'Заправок', width: 10, type: 'int' },
-        { header: 'Літри', width: 9, type: 'dec' },
-        { header: 'Сума', width: 10, type: 'dec' },
-        { header: 'Середня витрата, л/100 км', width: 14, type: 'dec' },
+        { header: T('Місяць'), width: 18, type: 'text' },
+        { header: T('Пробіг, км'), width: 11, type: 'int' },
+        { header: T('Заправок'), width: 10, type: 'int' },
+        { header: T('Літри'), width: 9, type: 'dec' },
+        { header: T('Сума'), width: 10, type: 'dec' },
+        { header: T('Середня витрата, л/100 км'), width: 14, type: 'dec' },
       ],
       rows: months.map((m) => [cap(monthFmt.format(m.from)), m.km, m.count, m.liters, m.amount, m.per100]),
-      total: { label: 'Разом', sum: [1, 2, 3, 4] },
+      total: { label: T('Разом'), sum: [1, 2, 3, 4] },
     },
   ];
   downloadXlsx(buildXlsx(sheets), `Driver-Aps_kilometrazh_${name ? slug(name) + '_' : ''}${isoDay(from)}_${isoDay(to - 1)}.xlsx`);

@@ -5,6 +5,7 @@
 //          car / plate — на якій машині водій їде цього дня
 //   fuel — заправка; at = момент заправки
 import { startOfDay } from './time.js';
+import { T, plural, LOCALE } from './i18n.js';
 
 const sortAt = (a, b) => a.at - b.at;
 
@@ -137,11 +138,11 @@ export const dayKey = (ms) => {
 };
 
 // «+317 км за день» / «+580 км за 2 дні»
-const nf = new Intl.NumberFormat('uk-UA');
+const nf = new Intl.NumberFormat(LOCALE);
 export const drivenText = (r) => {
   if (r.driven == null) return '';
-  const v = `${r.driven >= 0 ? '+' : '−'}${nf.format(Math.abs(r.driven))} км`;
-  return r.span > 1 ? `${v} за ${r.span} ${r.span < 5 ? 'дні' : 'днів'}` : `${v} за день`;
+  const v = T('{0}{1} км', r.driven >= 0 ? '+' : '−', nf.format(Math.abs(r.driven)));
+  return r.span > 1 ? T('{0} за {1} {2}', v, r.span, plural(r.span, 'день|дні|днів')) : T('{0} за день', v);
 };
 
 // Чи вписано кілометраж за день (dayStart — північ). Питаємо один раз на календарний день:

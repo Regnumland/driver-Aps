@@ -5,19 +5,20 @@ import { iconText } from './icons.js';
 import { odoRows, summary, previousOdo, dayKey, drivenText, defaultCar, withCarKm, kmForDriver } from './mileage-calc.js';
 import { renderMyCar, carChips, carById, myCars } from './cars.js';
 import * as feed from './feed.js';
+import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
 
 const LOCAL_KEY = 'driver-mileage-v1'; // режим без входу (Firebase не налаштований)
-const num = new Intl.NumberFormat('uk-UA');
-const num2 = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 });
-const dayFmt = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
-const dateFmt = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long' });
-const timeFmt = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' });
-const monthFmt = new Intl.DateTimeFormat('uk-UA', { month: 'long', year: 'numeric' });
+const num = new Intl.NumberFormat(LOCALE);
+const num2 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
+const dayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+const dateFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long' });
+const timeFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
+const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' });
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-const km = (v) => `${num.format(v)} км`;
+const km = (v) => T('{0} км', num.format(v));
 const kmDiff = (v) => `${v >= 0 ? '+' : '−'}${km(Math.abs(v))}`;
 
 
@@ -55,8 +56,8 @@ function showError(e) {
   console.error(e);
   $('odoMsg').className = 'msg err';
   $('odoMsg').textContent = e?.code === 'permission-denied'
-    ? '⚠ Немає доступу до бази. Онови правила Firestore (site/firestore.rules).'
-    : '⚠ Помилка збереження: ' + (e?.message || e);
+    ? T('⚠ Немає доступу до бази. Онови правила Firestore (site/firestore.rules).')
+    : T('⚠ Помилка збереження: ') + (e?.message || e);
 }
 
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -77,16 +78,16 @@ export function stopMileage() { stop?.(); stop = null; }
 $('odoForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const v = Math.round(Number(String($('odoInput').value).replace(/\s/g, '').replace(',', '.')));
-  if (!Number.isFinite(v) || v <= 0) { msg('Впиши кілометраж числом, наприклад 184520.', false); return; }
+  if (!Number.isFinite(v) || v <= 0) { msg(T('Впиши кілометраж числом, наприклад 184520.'), false); return; }
   const today = +startOfDay();
   const car = carById(carSel);
-  if (myCars().length && !car) { msg('Вибери машину, на якій їдеш сьогодні.', false); return; }
+  if (myCars().length && !car) { msg(T('Вибери машину, на якій їдеш сьогодні.'), false); return; }
   const prev = previousOdo(allKm(), today, car ? car.id : undefined);
-  if (prev && v < prev.km && !confirm(`Це менше, ніж попередній запис${car ? ' на ' + car.plate : ''} (${km(prev.km)} за ${dateFmt.format(prev.at)}). Зберегти все одно?`)) return;
-  if (prev && v - prev.km > 3000 && !confirm(`Від попереднього запису +${km(v - prev.km)}. Точно правильно?`)) return;
+  if (prev && v < prev.km && !confirm(T('Це менше, ніж попередній запис{0} ({1} за {2}). Зберегти все одно?', car ? T(' на {0}', car.plate) : '', km(prev.km), dateFmt.format(prev.at)))) return;
+  if (prev && v - prev.km > 3000 && !confirm(T('Від попереднього запису +{0}. Точно правильно?', km(v - prev.km)))) return;
   const existing = entries.find((x) => x.id === odoId(today));
   put({ id: odoId(today), type: 'odo', at: today, km: v, liters: null, amount: null, note: existing?.note || '', ...(car ? { car: car.id, plate: car.plate } : {}) });
-  msg(`✓ Збережено: ${km(v)}${car ? ' · ' + car.plate : ''}`, true);
+  msg(T('✓ Збережено: {0}{1}', km(v), car ? ' · ' + car.plate : ''), true);
 });
 
 function msg(t, ok) { $('odoMsg').textContent = t; $('odoMsg').className = 'msg ' + (ok ? 'ok' : 'err'); }
@@ -101,11 +102,11 @@ function openEntry(e, type) {
   editing = e || null;
   const t = e?.type || type;
   $('kmDlg').dataset.type = t;
-  iconText($('kmDlgTitle'), t === 'fuel' ? 'fuel' : 'gauge', t === 'fuel' ? (e ? 'Заправка' : 'Нова заправка') : (e ? 'Кілометраж' : 'Кілометраж за інший день'));
+  iconText($('kmDlgTitle'), t === 'fuel' ? 'fuel' : 'gauge', t === 'fuel' ? (e ? T('Заправка') : T('Нова заправка')) : (e ? T('Кілометраж') : T('Кілометраж за інший день')));
   const fuel = t === 'fuel';
   $('kmDate').type = fuel ? 'datetime-local' : 'date';
   $('kmDate').value = toLocalInput(e?.at ?? (fuel ? Date.now() : +startOfDay()), fuel);
-  $('kmDateLabel').firstChild.textContent = fuel ? 'Дата і час ' : 'Дата ';
+  $('kmDateLabel').firstChild.textContent = fuel ? T('Дата і час ') : T('Дата ');
   $('kmOdoFields').hidden = fuel;
   $('kmMore').hidden = !fuel;
   $('kmKm').value = !fuel ? (e?.km ?? '') : '';
@@ -125,7 +126,7 @@ $('fuelAdd').addEventListener('click', () => openEntry(null, 'fuel'));
 $('odoOther').addEventListener('click', () => openEntry(null, 'odo'));
 $('kmCancel').addEventListener('click', () => $('kmDlg').close());
 $('kmDel').addEventListener('click', () => {
-  if (editing && confirm('Видалити цей запис?')) { remove(editing.id); $('kmDlg').close(); }
+  if (editing && confirm(T('Видалити цей запис?'))) { remove(editing.id); $('kmDlg').close(); }
 });
 
 $('kmForm').addEventListener('submit', (ev) => {
@@ -133,21 +134,21 @@ $('kmForm').addEventListener('submit', (ev) => {
   const t = $('kmDlg').dataset.type;
   const parse = (id) => { const s = String($(id).value).replace(/\s/g, '').replace(',', '.'); return s === '' ? null : Number(s); };
   const raw = $('kmDate').value;
-  if (!raw) { $('kmErr').textContent = 'Вкажи дату.'; return; }
+  if (!raw) { $('kmErr').textContent = T('Вкажи дату.'); return; }
   const at = t === 'fuel' ? +new Date(raw) : +startOfDay(new Date(raw + 'T00:00'));
   const kmV = parse(t === 'fuel' ? 'kmFuelKm' : 'kmKm');
-  if (kmV !== null && (!Number.isFinite(kmV) || kmV < 0)) { $('kmErr').textContent = 'Кілометраж — додатне число.'; return; }
+  if (kmV !== null && (!Number.isFinite(kmV) || kmV < 0)) { $('kmErr').textContent = T('Кілометраж — додатне число.'); return; }
   const note = $(t === 'fuel' ? 'kmFuelNote' : 'kmNote').value.trim().slice(0, 200);
   if (t === 'odo') {
-    if (kmV === null) { $('kmErr').textContent = 'Впиши кілометраж.'; return; }
+    if (kmV === null) { $('kmErr').textContent = T('Впиши кілометраж.'); return; }
     const id = odoId(at);
     if (editing && editing.id !== id) remove(editing.id); // змінили дату — переносимо запис
     put({ id, type: 'odo', at, km: Math.round(kmV), liters: null, amount: null, note });
   } else {
     const liters = parse('kmLiters'), amount = parse('kmAmount');
     // Достатньо дати; літри, сума, кілометраж — за бажанням
-    if (liters !== null && !(liters > 0 && liters < 2000)) { $('kmErr').textContent = 'Літри — додатне число.'; $('kmMore').open = true; return; }
-    if (amount !== null && !(amount >= 0)) { $('kmErr').textContent = 'Сума — число.'; $('kmMore').open = true; return; }
+    if (liters !== null && !(liters > 0 && liters < 2000)) { $('kmErr').textContent = T('Літри — додатне число.'); $('kmMore').open = true; return; }
+    if (amount !== null && !(amount >= 0)) { $('kmErr').textContent = T('Сума — число.'); $('kmMore').open = true; return; }
     put({ id: editing?.id || newId(), type: 'fuel', at, km: kmV === null ? null : Math.round(kmV), liters, amount, note });
   }
   $('kmDlg').close();
@@ -225,12 +226,12 @@ function renderToday() {
   const prev = previousOdo(allKm(), today, car ? car.id : undefined);
   const input = $('odoInput');
   if (document.activeElement !== input) input.value = cur ? cur.km : '';
-  $('odoSave').textContent = cur ? 'Оновити' : 'Зберегти';
+  $('odoSave').textContent = cur ? T('Оновити') : T('Зберегти');
   const parts = [];
-  if (prev) parts.push(`Попередній запис${car ? ' на ' + car.plate : ''}: ${km(prev.km)} (${dateFmt.format(prev.at)})`);
-  if (prev && cur && (!car || !cur.car || cur.car === car.id)) parts.push(`відтоді проїхано ${kmDiff(cur.km - prev.km)}`);
-  if (car && !prev && !cur) parts.push(`На ${car.plate} ти ще не вписував кілометраж — впиши, скільки зараз на одометрі.`);
-  if (!car && !prev && !cur) parts.push('Перший запис — впиши, скільки зараз на одометрі.');
+  if (prev) parts.push(T('Попередній запис{0}: {1} ({2})', car ? T(' на {0}', car.plate) : '', km(prev.km), dateFmt.format(prev.at)));
+  if (prev && cur && (!car || !cur.car || cur.car === car.id)) parts.push(T('відтоді проїхано {0}', kmDiff(cur.km - prev.km)));
+  if (car && !prev && !cur) parts.push(T('На {0} ти ще не вписував кілометраж — впиши, скільки зараз на одометрі.', car.plate));
+  if (!car && !prev && !cur) parts.push(T('Перший запис — впиши, скільки зараз на одометрі.'));
   $('odoHint').textContent = parts.join(' · ');
   $('odoDone').hidden = !cur;
 }
@@ -244,10 +245,10 @@ function renderStats() {
     s.per100 = s.km > 0 && s.liters > 0 ? (s.liters / s.km) * 100 : null;
   }
   const tiles = [
-    ['Пробіг', km(s.km)],
-    ['Заправок', s.count ? `${s.count}` + (s.liters ? ` · ${num2.format(s.liters)} л` : '') : '0'],
-    ['Витрачено', s.amount ? num2.format(s.amount) : '—'],
-    ['Середня витрата', s.per100 ? `${num2.format(s.per100)} л/100 км` : '—'],
+    [T('Пробіг'), km(s.km)],
+    [T('Заправок'), s.count ? `${s.count}` + (s.liters ? T(' · {0} л', num2.format(s.liters)) : '') : '0'],
+    [T('Витрачено'), s.amount ? num2.format(s.amount) : '—'],
+    [T('Середня витрата'), s.per100 ? T('{0} л/100 км', num2.format(s.per100)) : '—'],
   ];
   const box = $('kmStats');
   box.replaceChildren();
@@ -263,10 +264,10 @@ function renderHistory() {
   const inP = (e) => e.at >= from && e.at < to;
   const rowsById = new Map(odoRows(allKm()).map((r) => [r.id, r]));
   const list = entries.filter(inP).sort((a, b) => b.at - a.at || (a.type === 'odo' ? 1 : -1));
-  $('kmHistTitle').textContent = `Історія · ${monthFmt.format(month).replace(/ \d{4}.*$/, '')}`;
+  $('kmHistTitle').textContent = T('Історія · {0}', monthFmt.format(month).replace(/ \d{4}.*$/, ''));
   $('kmEmpty').textContent = isCurrent()
-    ? 'Цього місяця ще немає записів.'
-    : `За ${monthFmt.format(month)} записів немає.`;
+    ? T('Цього місяця ще немає записів.')
+    : T('За {0} записів немає.', monthFmt.format(month));
   const ul = $('kmHistory');
   ul.replaceChildren();
   $('kmEmpty').hidden = list.length > 0;
@@ -286,10 +287,10 @@ function renderHistory() {
       if (meta) left.append(el('div', 'n', meta));
       const r = rowsById.get(e.id);
       right.textContent = r?.driven != null ? drivenText(r) : '';
-      if (r?.driven == null) right.append(el('span', 'muted small-text', e.at === +startOfDay() ? 'сьогодні' : ''));
+      if (r?.driven == null) right.append(el('span', 'muted small-text', e.at === +startOfDay() ? T('сьогодні') : ''));
     } else {
-      left.append(iconText(el('div', 't'), 'fuel', [e.liters != null ? `${num2.format(e.liters)} л` : '', e.amount ? num2.format(e.amount) : ''].filter(Boolean).join(' · ') || 'Заправка'));
-      const meta = [timeFmt.format(e.at), e.km != null ? km(e.km) : '', e.amount && e.liters ? `${num2.format(e.amount / e.liters)} за л` : '', e.note].filter(Boolean).join(' · ');
+      left.append(iconText(el('div', 't'), 'fuel', [e.liters != null ? T('{0} л', num2.format(e.liters)) : '', e.amount ? num2.format(e.amount) : ''].filter(Boolean).join(' · ') || T('Заправка')));
+      const meta = [timeFmt.format(e.at), e.km != null ? km(e.km) : '', e.amount && e.liters ? T('{0} за л', num2.format(e.amount / e.liters)) : '', e.note].filter(Boolean).join(' · ');
       left.append(el('div', 'n', meta));
     }
     li.append(left, right);

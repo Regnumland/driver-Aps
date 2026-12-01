@@ -1049,3 +1049,35 @@ html.big-text .pt-txt small { font-size: 15px; }
 html.big-text #settingsView .acc-h { font-size: 19px; }
 #settingsView .acc.open .push-kinds .toggle[hidden] { display: none !important; }
 #settingsView .acc.open .push-kinds .toggle:not([hidden]) { display: flex !important; }
+
+/* ---------- Мова ---------- */
+#settingsView .acc-h .acc-val { flex: none; color: var(--muted); font-size: 14px; font-weight: 600; }
+#sLang.acc.open > #sLangList { display: grid !important; }
+.lang-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 4px; }
+.lang-btn { display: flex; align-items: center; gap: 8px; padding: 10px 8px; font-size: 15px; border-radius: 12px; border: 2px solid var(--line);
+  background: var(--bg); color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.lang-btn > span:last-child { min-width: 0; }
+.lang-btn small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; }
+.lang-btn .lang-code { flex: none; width: 26px; height: 26px; font-size: 11px !important; border-radius: 9px; display: grid; place-items: center;
+  background: var(--line); color: var(--muted); font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.lang-btn.on { border-color: var(--accent); background: rgba(59,130,246,.14); }
+.lang-btn.on .lang-code { background: var(--accent); color: #fff; }
+.login-lang { display: flex; align-items: center; gap: 8px; justify-content: center; margin: 0 auto 12px; color: var(--muted); }
+.login-lang svg.i { width: 20px; height: 20px; }
+.login-lang select { width: auto; min-width: 160px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text); font: inherit; }
+
+/* ---------- Темна тема (чорна, для ночі) ---------- */
+html.theme-dark {
+  --bg: #000000;
+  --card: #121214;
+  --text: #e4e4e7;
+  --muted: #8b8b95;
+  --accent: #2f6fdc;
+  --accent-on: #26b3a1;
+  --line: #2a2a30;
+  color-scheme: dark;
+}
+html.theme-dark .hero img { box-shadow: none; }
+html.theme-dark .btn.start { box-shadow: none; }
+html.theme-dark .sidebar { background: #0a0a0b; }

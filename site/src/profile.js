@@ -10,15 +10,16 @@ import { odoRows, summary, drivenText, kmForDriver } from './mileage-calc.js';
 import { editedShift, checkShift, LONG_SHIFT } from './shift-edit.js';
 import { photoFromFile, setAvatar } from './photo.js';
 import { driverCarEl, personalCar, plate, canUse } from './cars.js';
+import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
 
-const timeFmt = new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' });
-const dayFmt = new Intl.DateTimeFormat('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
-const shortDate = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short' });
-const longDate = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' });
-const wdShort = new Intl.DateTimeFormat('uk-UA', { weekday: 'short' });
+const timeFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
+const dayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+const shortDate = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
+const longDate = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
+const wdShort = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const hShort = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
 
@@ -71,7 +72,7 @@ export function openProfile(id, userGetter, roleSetter, back) {
   stopKm = cloud.watchMileage(id, (list) => { kmEntries = list; renderKm(); renderTabs(); renderCar(); }, (e) => console.error(e));
   stopWatch = cloud.watchMyShifts(id, (list) => { shifts = list; render(); }, (e) => {
     console.error(e);
-    $('pMeta').textContent = '⚠ Не вдалося завантажити зміни: ' + (e?.message || e);
+    $('pMeta').textContent = T('⚠ Не вдалося завантажити зміни: ') + (e?.message || e);
   });
   tick = setInterval(renderLive, 1000);
   unsubFeed = feed.subscribe((st) => { renderTasks(st); renderCar(); });
@@ -95,8 +96,8 @@ export function refreshProfile() { if (uid) renderHead(); }
 
 // Керівник додає / змінює фото водія: натиснув на кружечок
 $('pAvatar').addEventListener('click', () => {
-  if (user().photo && confirm('Прибрати фото водія? (Скасувати — вибрати нове)')) {
-    cloud.setUserPhoto(uid, null).catch((e) => alert('Не вдалося: ' + (e?.message || e)));
+  if (user().photo && confirm(T('Прибрати фото водія? (Скасувати — вибрати нове)'))) {
+    cloud.setUserPhoto(uid, null).catch((e) => alert(T('Не вдалося: ') + (e?.message || e)));
     return;
   }
   $('pPhotoFile').click();
@@ -111,7 +112,7 @@ $('pPhotoFile').addEventListener('change', async () => {
     setAvatar($('pAvatar'), user().name, photo);
     await cloud.setUserPhoto(uid, photo);
   } catch (e) {
-    alert(e?.code === 'permission-denied' ? 'Немає доступу. Онови апку.' : (e?.message || e));
+    alert(e?.code === 'permission-denied' ? T('Немає доступу. Онови апку.') : (e?.message || e));
     renderHead();
   }
 });
@@ -127,13 +128,13 @@ $('pCsv').addEventListener('click', async () => {
 $('pAccess').addEventListener('click', () => {
   const u = user();
   if (u.role === 'disabled') setRole(uid, 'driver');
-  else setRole(uid, 'disabled', `Закрити доступ для «${u.name}»? Водій не зможе записувати час. Історія збережеться.`);
+  else setRole(uid, 'disabled', T('Закрити доступ для «{0}»? Водій не зможе записувати час. Історія збережеться.', u.name));
 });
 
 function user() {
   const u = getUser(uid) || {};
   const fromShift = shifts.find((s) => s.driverName)?.driverName;
-  return { name: u.name || fromShift || 'Без імені', email: u.email || '', role: u.role || '', kind: u.kind || '', photo: u.photo || null };
+  return { name: u.name || fromShift || T('Без імені'), email: u.email || '', role: u.role || '', kind: u.kind || '', photo: u.photo || null };
 }
 
 const active = () => shifts.find((s) => s.end == null);
@@ -169,15 +170,15 @@ function renderTabs() {
   const st = driverStats(shifts, now);
   const long = s && now - s.start > LONG_SHIFT;
   const fixed = shifts.filter((x) => x.editedBy && x.editedAt >= +startOfMonth()).length;
-  $('ptShifts').textContent = long ? `⚠ Зміна йде ${Math.floor((now - s.start) / 3600e3)} год — закінчити?`
-    : fixed ? `Виправлено цього місяця: ${fixed}` : 'Забув почати чи закінчити';
+  $('ptShifts').textContent = long ? T('⚠ Зміна йде {0} год — закінчити?', Math.floor((now - s.start) / 3600e3))
+    : fixed ? T('Виправлено цього місяця: {0}', fixed) : T('Забув почати чи закінчити');
   $('ptShifts').classList.toggle('warn', !!long);
-  $('ptHours').textContent = `Сьогодні ${hm(st.today)} · місяць ${hm(st.month)}`;
+  $('ptHours').textContent = T('Сьогодні {0} · місяць {1}', hm(st.today), hm(st.month));
   const m = +startOfMonth();
   const km = kmForDriver(kmCalc(), uid, m, +addMonths(new Date(m), 1));
   const today = +startOfDay();
   const noKm = shifts.some((x) => x.start >= today) && !kmEntries.some((e) => e.type === 'odo' && e.at === today);
-  $('ptKm').textContent = noKm ? '⚠ За сьогодні не вписано' : `Цей місяць: ${new Intl.NumberFormat('uk-UA').format(km)} км`;
+  $('ptKm').textContent = noKm ? T('⚠ За сьогодні не вписано') : T('Цей місяць: {0} км', new Intl.NumberFormat(LOCALE).format(km));
   $('ptKm').classList.toggle('warn', noKm);
 }
 
@@ -200,7 +201,7 @@ function renderHead() {
   setAvatar($('pAvatar'), u.name, u.photo);
   const off = u.role === 'disabled';
   $('pAccess').hidden = !(u.role === 'driver' || off);
-  $('pAccess').textContent = off ? 'Відкрити доступ' : 'Закрити доступ';
+  $('pAccess').textContent = off ? T('Відкрити доступ') : T('Закрити доступ');
   $('pAccess').className = 'btn small ' + (off ? 'start' : 'danger');
   $('profileView').classList.toggle('off', off);
   renderCar();
@@ -224,17 +225,17 @@ function renderCarAccess(u) {
     const on = canUse(c, uid);
     const b = el('button', 'acc-chip' + (on ? ' on' : ''));
     b.type = 'button';
-    b.title = on ? 'Забрати доступ' : 'Дати доступ';
+    b.title = on ? T('Забрати доступ') : T('Дати доступ');
     b.append(plate(c.plate), el('span', 'acc-mark', on ? '✓' : '+'));
     b.disabled = c.driver === uid; // закріплену машину — у «Машинах»
     b.addEventListener('click', () => {
       const access = new Set(c.access || []);
       if (access.has(uid)) access.delete(uid); else access.add(uid);
-      cloud.patchCar(c.id, { access: [...access] }).catch((e) => alert(e?.code === 'permission-denied' ? 'Немає доступу. Онови апку.' : 'Не вдалося: ' + (e?.message || e)));
+      cloud.patchCar(c.id, { access: [...access] }).catch((e) => alert(e?.code === 'permission-denied' ? T('Немає доступу. Онови апку.') : T('Не вдалося: ') + (e?.message || e)));
     });
     return b;
   });
-  box.replaceChildren(el('div', 'muted small-text', 'Доступ до машин фірми (натисни номер):'), Object.assign(el('div', 'acc-chips'), {}));
+  box.replaceChildren(el('div', 'muted small-text', T('Доступ до машин фірми (натисни номер):')), Object.assign(el('div', 'acc-chips'), {}));
   box.lastChild.append(...chips);
 }
 
@@ -245,23 +246,23 @@ function renderLive() {
   const now = Date.now();
   const st = $('pStatus');
   if (u.role === 'disabled') {
-    st.textContent = 'Доступ закрито'; st.className = 'badge off';
+    st.textContent = T('Доступ закрито'); st.className = 'badge off';
   } else if (s) {
     const paused = s.breaks.some((b) => b.end == null);
-    if (paused) iconText(st, 'coffee', 'Перерва'); else st.textContent = '● У дорозі';
+    if (paused) iconText(st, 'coffee', T('Перерва')); else st.textContent = T('● У дорозі');
     st.className = 'badge ' + (paused ? 'pause' : 'on');
   } else {
-    st.textContent = 'Не на зміні'; st.className = 'badge';
+    st.textContent = T('Не на зміні'); st.className = 'badge';
   }
   if (s) {
     $('pTimer').textContent = clock(workMs(s, now));
     $('pFixActive').classList.toggle('warn', now - s.start > LONG_SHIFT);
     const b = breakMs(s, now);
-    $('pTimerSub').textContent = `зміна з ${timeFmt.format(s.start)}` + (b >= 60000 ? ` · перерви ${hm(b)}` : '') + (s.note ? ` · ${s.note}` : '');
+    $('pTimerSub').textContent = T('зміна з {0}', timeFmt.format(s.start)) + (b >= 60000 ? T(' · перерви {0}', hm(b)) : '') + (s.note ? ` · ${s.note}` : '');
   } else {
     const last = shifts.filter((x) => x.end != null).sort((a, b2) => b2.start - a.start)[0];
     $('pTimer').textContent = '—';
-    $('pTimerSub').textContent = last ? `остання зміна: ${shortDate.format(last.start)}, ${hm(workMs(last))}` : 'ще не було змін';
+    $('pTimerSub').textContent = last ? T('остання зміна: {0}, {1}', shortDate.format(last.start), hm(workMs(last))) : T('ще не було змін');
   }
   $('pFixActive').hidden = !s;
   // Підсумки «сьогодні / тиждень» змінюються щохвилини, поки водій на зміні
@@ -272,12 +273,12 @@ function renderStats() {
   const now = Date.now();
   const st = driverStats(shifts, now);
   const tiles = [
-    ['Сьогодні', st.today],
-    ['Цей тиждень', st.week],
-    ['Минулий тиждень', st.lastWeek],
-    ['Цей місяць', st.month],
-    ['Минулий місяць', st.lastMonth],
-    ['Увесь час', st.all],
+    [T('Сьогодні'), st.today],
+    [T('Цей тиждень'), st.week],
+    [T('Минулий тиждень'), st.lastWeek],
+    [T('Цей місяць'), st.month],
+    [T('Минулий місяць'), st.lastMonth],
+    [T('Увесь час'), st.all],
   ];
   const box = $('pStats');
   box.replaceChildren();
@@ -287,11 +288,11 @@ function renderStats() {
     box.append(t);
   }
   const parts = [
-    `змін цього місяця: ${st.shiftsMonth}`,
-    `усього змін: ${st.shiftsAll}`,
-    st.avgShift ? `середня зміна: ${hm(st.avgShift)}` : '',
-    st.breaksMonth >= 60000 ? `перерви за місяць: ${hm(st.breaksMonth)}` : '',
-    st.firstShift ? `перша зміна: ${longDate.format(st.firstShift)}` : '',
+    T('змін цього місяця: {0}', st.shiftsMonth),
+    T('усього змін: {0}', st.shiftsAll),
+    st.avgShift ? T('середня зміна: {0}', hm(st.avgShift)) : '',
+    st.breaksMonth >= 60000 ? T('перерви за місяць: {0}', hm(st.breaksMonth)) : '',
+    st.firstShift ? T('перша зміна: {0}', longDate.format(st.firstShift)) : '',
   ].filter(Boolean);
   $('pMeta').textContent = parts.join(' · ');
 }
@@ -302,22 +303,22 @@ function renderWeek() {
   start.setDate(start.getDate() + weekOffset * 7);
   const days = weekByDay(shifts, start, now);
   const end = new Date(start); end.setDate(end.getDate() + 6);
-  $('pWeekLabel').textContent = weekOffset === 0 ? 'Цей тиждень'
-    : weekOffset === -1 ? 'Минулий тиждень'
+  $('pWeekLabel').textContent = weekOffset === 0 ? T('Цей тиждень')
+    : weekOffset === -1 ? T('Минулий тиждень')
       : `${shortDate.format(start)} – ${shortDate.format(end)}`;
   $('pNext').disabled = weekOffset >= 0;
   const total = days.reduce((a, d) => a + d.ms, 0);
-  $('pWeekTotal').textContent = `Разом за тиждень: ${hm(total)} · ${shortDate.format(start)} – ${longDate.format(end)}`;
+  $('pWeekTotal').textContent = T('Разом за тиждень: {0} · {1} – {2}', hm(total), shortDate.format(start), longDate.format(end));
 
   // Шкала: повна доба — 24 години
   const maxH = 24;
   const chart = $('pChart');
   chart.replaceChildren();
-  chart.setAttribute('aria-label', 'Години по днях: ' + days.map((d) => `${wdShort.format(d.start)} ${hm(d.ms)}`).join(', '));
+  chart.setAttribute('aria-label', T('Години по днях: ') + days.map((d) => `${wdShort.format(d.start)} ${hm(d.ms)}`).join(', '));
   const grid = el('div', 'c-grid');
   for (const h of [24, 18, 12, 6, 0]) {
     const line = el('div', 'c-line');
-    line.append(el('span', 'c-y', `${h} год`));
+    line.append(el('span', 'c-y', T('{0} год', h)));
     grid.append(line);
   }
   const cols = el('div', 'c-cols');
@@ -358,11 +359,11 @@ function renderHistory() {
   const list = $('pHistory');
   list.replaceChildren();
   const sorted = [...shifts].sort((a, b) => b.start - a.start);
-  $('pCount').textContent = sorted.length ? `${sorted.length} змін(и)` : '';
+  $('pCount').textContent = sorted.length ? T('{0} змін(и)', sorted.length) : '';
   $('pEmptyHist').hidden = sorted.length > 0;
   const part = sorted.slice(0, shown);
   $('pMore').hidden = sorted.length <= shown;
-  $('pMore').textContent = `Показати всі (${sorted.length})`;
+  $('pMore').textContent = T('Показати всі ({0})', sorted.length);
   const groups = new Map();
   for (const s of part) {
     const k = +startOfDay(new Date(s.start));
@@ -376,9 +377,9 @@ function renderHistory() {
     for (const s of items) {
       const li = el('li', 'shift' + (s.end == null && now - s.start > LONG_SHIFT ? ' long' : ''));
       const left = el('div');
-      left.append(el('div', 't', `${timeFmt.format(s.start)} – ${s.end == null ? 'зараз' : timeFmt.format(s.end)}`));
+      left.append(el('div', 't', `${timeFmt.format(s.start)} – ${s.end == null ? T('зараз') : timeFmt.format(s.end)}`));
       const b = breakMs(s, now);
-      const meta = [b >= 60000 ? `перерви ${hm(b)}` : '', s.note].filter(Boolean).join(' · ');
+      const meta = [b >= 60000 ? T('перерви {0}', hm(b)) : '', s.note].filter(Boolean).join(' · ');
       if (meta) left.append(el('div', 'n', meta));
       if (s.editedBy) left.append(editedMark(s));
       li.append(left, el('div', 'd', hm(workMs(s, now))));
@@ -391,16 +392,16 @@ function renderHistory() {
 }
 
 // ---------- Кілометраж водія ----------
-const kmNum = new Intl.NumberFormat('uk-UA');
-const kmNum2 = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 });
-const monthFmt = new Intl.DateTimeFormat('uk-UA', { month: 'long', year: 'numeric' });
-const rowDay = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'short' });
+const kmNum = new Intl.NumberFormat(LOCALE);
+const kmNum2 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
+const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' });
+const rowDay = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
 const addMonths = (d, n) => { const x = new Date(d); x.setMonth(x.getMonth() + n); return x; };
 const kmRange = () => [+kmMonth, +addMonths(kmMonth, 1)];
 
 // Завдання водія: що зараз у роботі і що виконав (останні 20); підсумок за місяць
-const tDate = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'short' });
-const tDone = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const tDate = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
+const tDone = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 function renderTasks(st) {
   if (!uid) return;
   const mine = st.events.filter((e) => e.need && e.driver === uid);
@@ -408,13 +409,13 @@ function renderTasks(st) {
   const doneMonth = mine.filter((e) => e.status === 'done' && e.doneAt >= month).length;
   const doneAll = mine.filter((e) => e.status === 'done').length;
   const now = mine.find((e) => e.status === 'onway') || mine.find((e) => e.status === 'taken');
-  $('ptTasks').textContent = now ? `${now.status === 'onway' ? 'Зараз в дорозі' : 'Взяв'}: «${now.title}»`
-    : mine.length ? `Виконано цього місяця: ${doneMonth}` : 'Ще не брав завдань';
+  $('ptTasks').textContent = now ? `${now.status === 'onway' ? T('Зараз в дорозі') : T('Взяв')}: «${now.title}»`
+    : mine.length ? T('Виконано цього місяця: {0}', doneMonth) : T('Ще не брав завдань');
   $('pTasksEmpty').hidden = mine.length > 0;
   $('pTasksSum').textContent = '';
   $('pTasksList').replaceChildren();
   if (!mine.length) return;
-  $('pTasksSum').textContent = `виконано цього місяця: ${doneMonth} · усього: ${doneAll}`;
+  $('pTasksSum').textContent = T('виконано цього місяця: {0} · усього: {1}', doneMonth, doneAll);
   const order = { onway: 0, taken: 1, done: 2 };
   const list = mine.sort((a, b) => (order[a.status] - order[b.status]) || (b.date + (b.time || '')).localeCompare(a.date + (a.time || ''))).slice(0, 20);
   $('pTasksList').replaceChildren(...list.map((e) => {
@@ -426,10 +427,10 @@ function renderTasks(st) {
     if (e.time) top.append(el('span', 'ev-time', e.time));
     top.append(el('b', 'ev-what', e.title));
     li.append(top);
-    li.append(el('div', 'ev-meta', [e.people ? peopleText(e.people) : '', p?.name, e.byName ? 'від ' + e.byName : ''].filter(Boolean).join(' · ')));
+    li.append(el('div', 'ev-meta', [e.people ? peopleText(e.people) : '', p?.name, e.byName ? T('від {0}', e.byName) : ''].filter(Boolean).join(' · ')));
     const bar = el('div', 'task-bar');
     const s = e.status || 'open';
-    bar.append(iconText(el('span', 'task-st ' + STATUS[s].cls), STATUS[s].icon, s === 'done' ? `Виконано ${tDone.format(e.doneAt)}` : statusText(e).split(':')[0]));
+    bar.append(iconText(el('span', 'task-st ' + STATUS[s].cls), STATUS[s].icon, s === 'done' ? T('Виконано {0}', tDone.format(e.doneAt)) : statusText(e).split(':')[0]));
     li.append(bar);
     return li;
   }));
@@ -470,10 +471,10 @@ function renderKm() {
   const box = $('pkStats');
   box.replaceChildren();
   for (const [label, v] of [
-    ['Пробіг', `${kmNum.format(s.km)} км`],
-    ['Заправок', s.count ? `${s.count}` + (s.liters ? ` · ${kmNum2.format(s.liters)} л` : '') : '0'],
-    ['Витрачено', s.amount ? kmNum2.format(s.amount) : '—'],
-    ['Середня витрата', s.per100 ? `${kmNum2.format(s.per100)} л/100 км` : '—'],
+    [T('Пробіг'), T('{0} км', kmNum.format(s.km))],
+    [T('Заправок'), s.count ? `${s.count}` + (s.liters ? T(' · {0} л', kmNum2.format(s.liters)) : '') : '0'],
+    [T('Витрачено'), s.amount ? kmNum2.format(s.amount) : '—'],
+    [T('Середня витрата'), s.per100 ? T('{0} л/100 км', kmNum2.format(s.per100)) : '—'],
   ]) {
     const t = el('div', 'stat');
     t.append(el('span', '', label), el('b', '', v));
@@ -494,7 +495,7 @@ function renderKm() {
     const r = rows.get(d);
     const tr = el('tr', (r ? '' : 'miss') + ([0, 6].includes(new Date(d).getDay()) ? ' weekend' : ''));
     let drv = '';
-    if (r) drv = r.driven != null ? `${r.driven >= 0 ? '+' : '−'}${kmNum.format(Math.abs(r.driven))}${r.span > 1 ? ` (${r.span} дн.)` : ''}` : (d === today ? 'сьогодні' : '—');
+    if (r) drv = r.driven != null ? `${r.driven >= 0 ? '+' : '−'}${kmNum.format(Math.abs(r.driven))}${r.span > 1 ? T(' ({0} дн.)', r.span) : ''}` : (d === today ? T('сьогодні') : '—');
     const kmCell = el('td', '', r ? kmNum.format(r.km) : '—');
     if (r?.plate) kmCell.append(el('small', 'pk-plate', r.plate)); // на якій машині
     tr.append(el('td', '', cap(rowDay.format(d))), kmCell, el('td', 'drv', drv));
@@ -503,7 +504,7 @@ function renderKm() {
   }
   const foot = document.createElement('tfoot');
   const ft = el('tr');
-  ft.append(el('td', '', 'Разом'), el('td', ''), el('td', 'drv', kmNum.format(s.km)));
+  ft.append(el('td', '', T('Разом')), el('td', ''), el('td', 'drv', kmNum.format(s.km)));
   foot.append(ft);
   body.parentElement.querySelector('tfoot')?.remove();
   body.parentElement.append(foot);
@@ -515,8 +516,8 @@ function renderKm() {
   for (const e of fuel) {
     const li = el('li', 'shift static km-row fuel');
     const left = el('div');
-    left.append(iconText(el('div', 't'), 'fuel', [e.liters != null ? `${kmNum2.format(e.liters)} л` : '', e.amount ? kmNum2.format(e.amount) : ''].filter(Boolean).join(' · ') || 'Заправка'));
-    left.append(el('div', 'n', [shortDate.format(e.at), timeFmt.format(e.at), e.km != null ? `${kmNum.format(e.km)} км` : '', e.amount && e.liters ? `${kmNum2.format(e.amount / e.liters)} за л` : '', e.note].filter(Boolean).join(' · ')));
+    left.append(iconText(el('div', 't'), 'fuel', [e.liters != null ? T('{0} л', kmNum2.format(e.liters)) : '', e.amount ? kmNum2.format(e.amount) : ''].filter(Boolean).join(' · ') || T('Заправка')));
+    left.append(el('div', 'n', [shortDate.format(e.at), timeFmt.format(e.at), e.km != null ? T('{0} км', kmNum.format(e.km)) : '', e.amount && e.liters ? T('{0} за л', kmNum2.format(e.amount / e.liters)) : '', e.note].filter(Boolean).join(' · ')));
     li.append(left);
     ul.append(li);
   }
@@ -528,14 +529,14 @@ const toLocal = (ms) => { const d = new Date(ms); d.setMinutes(d.getMinutes() - 
 const fromLocal = (v) => (v ? new Date(v).getTime() : NaN);
 
 export function editedMark(s) {
-  return iconText(el('div', 'n edited ih'), 'pencil', `Виправлено керівником (${s.editedByName || '—'}) · ${shortDate.format(s.editedAt)}, ${timeFmt.format(s.editedAt)}`);
+  return iconText(el('div', 'n edited ih'), 'pencil', T('Виправлено керівником ({0}) · {1}, {2}', s.editedByName || '—', shortDate.format(s.editedAt), timeFmt.format(s.editedAt)));
 }
 
 function openShift(s) {
   editingShift = s || null;
   const now = Date.now();
   const open = !!s && s.end == null;
-  iconText($('msTitle'), s ? 'pencil' : 'plus', s ? 'Виправити зміну' : 'Додати зміну');
+  iconText($('msTitle'), s ? 'pencil' : 'plus', s ? T('Виправити зміну') : T('Додати зміну'));
   $('msWho').textContent = user().name;
   $('msActive').hidden = !open;
   $('msOpenLabel').hidden = !open;
@@ -550,7 +551,7 @@ function openShift(s) {
   $('msStart').max = $('msEnd').max = toLocal(now);
   $('msBreak').value = s ? Math.round(breakMs(s, now) / 60000) : 0;
   $('msNote').value = s?.note || '';
-  $('msEdited').textContent = s?.editedBy ? `Уже виправляв(ла) ${s.editedByName || 'керівник'}: ${longDate.format(s.editedAt)}, ${timeFmt.format(s.editedAt)}` : '';
+  $('msEdited').textContent = s?.editedBy ? T('Уже виправляв(ла) {0}: {1}, {2}', s.editedByName || T('керівник'), longDate.format(s.editedAt), timeFmt.format(s.editedAt)) : '';
   $('msDel').hidden = !s;
   $('msErr').textContent = '';
   $('msDlg').showModal();
@@ -562,7 +563,7 @@ $('msCancel').addEventListener('click', () => $('msDlg').close());
 $('msOpen').addEventListener('change', () => { $('msEndLabel').hidden = $('msOpen').checked; });
 $('msDel').addEventListener('click', () => {
   if (!editingShift) return;
-  if (!confirm(`Видалити цю зміну водія ${user().name}? Це не можна скасувати.`)) return;
+  if (!confirm(T('Видалити цю зміну водія {0}? Це не можна скасувати.', user().name))) return;
   cloud.removeShift(editingShift.id).catch(showErr);
   $('msDlg').close();
 });
@@ -570,8 +571,8 @@ $('msDel').addEventListener('click', () => {
 function showErr(e) {
   console.error(e);
   alert(e?.code === 'permission-denied'
-    ? 'Немає доступу. Онови правила Firestore у Firebase Console.'
-    : 'Не вдалося зберегти: ' + (e?.message || e));
+    ? T('Немає доступу. Онови правила Firestore у Firebase Console.')
+    : T('Не вдалося зберегти: ') + (e?.message || e));
 }
 
 $('msForm').addEventListener('submit', (e) => {
@@ -583,11 +584,11 @@ $('msForm').addEventListener('submit', (e) => {
     breakMin: Math.max(0, Number($('msBreak').value) || 0),
     note: $('msNote').value,
   };
-  if (f.end !== null && !Number.isFinite(f.end)) { $('msErr').textContent = 'Вкажи кінець.'; return; }
+  if (f.end !== null && !Number.isFinite(f.end)) { $('msErr').textContent = T('Вкажи кінець.'); return; }
   const others = shifts.filter((x) => x.id !== editingShift?.id);
   const { err, warn } = checkShift(f, others, now);
   if (err.length) { $('msErr').textContent = err[0]; return; }
-  if (warn.length && !confirm(warn.join(' ') + ' Зберегти все одно?')) return;
+  if (warn.length && !confirm(warn.join(' ') + T(' Зберегти все одно?'))) return;
   const me = feed.state.user || {};
   const base = editingShift || { id: crypto.randomUUID ? crypto.randomUUID() : 'm' + now.toString(36), uid, driverName: user().name.slice(0, 60) };
   cloud.putShift(editedShift(base, f, { uid: me.uid, name: me.name }, now)).catch(showErr);

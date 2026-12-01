@@ -6,12 +6,13 @@ import { carKm, driverCar } from './car-calc.js';
 import { avatarEl } from './photo.js';
 import { iconText } from './icons.js';
 import { COLORS } from './calendar-calc.js';
+import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
-const num = new Intl.NumberFormat('uk-UA');
-const shortFmt = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short' });
+const num = new Intl.NumberFormat(LOCALE);
+const shortFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
 const DAY = 86400000;
 
 let st = feed.state, unsub = null, stopKm = null, kmEntries = [], editing = null;
@@ -23,8 +24,8 @@ const kmOf = (c) => carKm(kmEntries, c);
 function showError(e) {
   console.error(e);
   $('carErr').textContent = e?.code === 'permission-denied'
-    ? '⚠ Немає доступу. Онови апку (правила бази оновлюються разом з нею).'
-    : '⚠ Помилка: ' + (e?.message || e);
+    ? T('⚠ Немає доступу. Онови апку (правила бази оновлюються разом з нею).')
+    : T('⚠ Помилка: ') + (e?.message || e);
 }
 
 // ---------- Керівник: вкладка «Машини» ----------
@@ -62,9 +63,9 @@ function renderFilter() {
     b.addEventListener('click', () => { filter = id; render(); });
     return b;
   };
-  const chips = [chip('', 'Усі', null, st.cars.length)];
+  const chips = [chip('', T('Усі'), null, st.cars.length)];
   for (const p of st.projects) if (used.has(p.id)) chips.push(chip(p.id, p.name, COLORS[p.color] || COLORS[0], st.cars.filter((c) => c.project === p.id).length));
-  if (used.has('-') && used.size > 1) chips.push(chip('-', 'Без проєкту', null, st.cars.filter((c) => !c.project).length));
+  if (used.has('-') && used.size > 1) chips.push(chip('-', T('Без проєкту'), null, st.cars.filter((c) => !c.project).length));
   box.replaceChildren(...chips);
   box.hidden = st.cars.length < 2 || used.size < 2;
   if (box.hidden) filter = '';
@@ -97,11 +98,11 @@ function render() {
     if (c.driver) {
       const u = st.users.find((x) => x.id === c.driver);
       who.append(avatarEl(u?.name || c.driverName, u?.photo, 'sm'), el('span', '', u?.name || c.driverName || '…'));
-    } else who.append(el('span', 'muted', 'Водія не закріплено'));
+    } else who.append(el('span', 'muted', T('Водія не закріплено')));
     if (k) {
       const by = st.users.find((x) => x.id === k.uid)?.name;
-      const km = el('span', 'car-km', `${num.format(k.km)} км`);
-      km.title = `Вписано ${shortFmt.format(k.at)}${by ? ' · ' + by : ''}`;
+      const km = el('span', 'car-km', T('{0} км', num.format(k.km)));
+      km.title = T('Вписано {0}{1}', shortFmt.format(k.at), by ? ' · ' + by : '');
       who.append(km);
     }
     li.append(who);
@@ -114,15 +115,15 @@ function render() {
 
 function openCar(c) {
   editing = c || null;
-  iconText($('carTitle'), 'car', c ? `Машина ${c.plate}` : 'Нова машина');
+  iconText($('carTitle'), 'car', c ? T('Машина {0}', c.plate) : T('Нова машина'));
   $('carPlate').value = c?.plate || '';
   $('carModel').value = c?.model || '';
   const sel = $('carDriver');
-  sel.replaceChildren(Object.assign(el('option', '', '— без водія —'), { value: '' }),
-    ...drivers().map((u) => Object.assign(el('option', '', (u.name || u.email) + (u.kind === 'emp' ? ' · працівник' : '')), { value: u.id })));
+  sel.replaceChildren(Object.assign(el('option', '', T('— без водія —')), { value: '' }),
+    ...drivers().map((u) => Object.assign(el('option', '', (u.name || u.email) + (u.kind === 'emp' ? T(' · працівник') : '')), { value: u.id })));
   sel.value = c?.driver || '';
   const ps = $('carProject');
-  ps.replaceChildren(Object.assign(el('option', '', '— без проєкту —'), { value: '' }),
+  ps.replaceChildren(Object.assign(el('option', '', T('— без проєкту —')), { value: '' }),
     ...st.projects.map((p) => Object.assign(el('option', '', p.name), { value: p.id })));
   // Нова машина з відкритим фільтром проєкту — одразу в цей проєкт
   ps.value = c ? (c.project || '') : (filter && filter !== '-' ? filter : '');
@@ -145,7 +146,7 @@ function openCar(c) {
 function renderKmNow() {
   const k = editing ? carKm(kmEntries, { ...editing, driver: $('carDriver').value || null }) : null;
   const by = k && st.users.find((x) => x.id === k.uid)?.name;
-  $('carKmNow').textContent = k ? `Зараз на одометрі: ${num.format(k.km)} км (${shortFmt.format(k.at)}${by ? ', вписав ' + by : ''})` : '';
+  $('carKmNow').textContent = k ? T('Зараз на одометрі: {0} км ({1}{2})', num.format(k.km), shortFmt.format(k.at), by ? T(', вписав {0}', by) : '') : '';
 }
 $('carDriver').addEventListener('change', () => {
   renderKmNow();
@@ -156,7 +157,7 @@ $('carDriver').addEventListener('change', () => {
 $('carAdd').addEventListener('click', () => openCar(null));
 $('carCancel').addEventListener('click', () => $('carDlg').close());
 $('carDel').addEventListener('click', () => {
-  if (!editing || !confirm(`Видалити машину ${editing.plate}?`)) return;
+  if (!editing || !confirm(T('Видалити машину {0}?', editing.plate))) return;
   cloud.removeCar(editing.id).catch(showError);
   $('carDlg').close();
 });
@@ -165,12 +166,12 @@ $('carForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const err = (t) => { $('carErrDlg').textContent = t; };
   const plateV = $('carPlate').value.toUpperCase().replace(/\s+/g, '');
-  if (!plateV) return err('Впиши номер машини.');
-  if (st.cars.some((c) => c.id !== editing?.id && c.plate === plateV)) return err('Машина з таким номером уже є.');
+  if (!plateV) return err(T('Впиши номер машини.'));
+  if (st.cars.some((c) => c.id !== editing?.id && c.plate === plateV)) return err(T('Машина з таким номером уже є.'));
   const driver = $('carDriver').value || null;
   // Одна машина — один водій: якщо водій уже на іншій машині, попереджаємо
   const other = driver && st.cars.find((c) => c.id !== editing?.id && c.driver === driver);
-  if (other && !confirm(`Цей водій уже закріплений за ${other.plate}. Закріпити і за цією?`)) return;
+  if (other && !confirm(T('Цей водій уже закріплений за {0}. Закріпити і за цією?', other.plate))) return;
   const u = st.users.find((x) => x.id === driver);
   cloud.putCar({
     id: editing?.id || newId(),
@@ -211,7 +212,7 @@ export function carChips(box, selected, uid, onPick) {
     const b = el('button', 'car-chip' + (c.id === selected ? ' on' : ''));
     b.type = 'button';
     b.append(plate(c.plate));
-    if (c.model || c.personal) b.append(el('small', '', [c.model, c.personal ? 'своя' : ''].filter(Boolean).join(' · ')));
+    if (c.model || c.personal) b.append(el('small', '', [c.model, c.personal ? T('своя') : ''].filter(Boolean).join(' · ')));
     b.setAttribute('aria-pressed', String(c.id === selected));
     b.addEventListener('click', () => onPick(c.id));
     return b;
@@ -224,10 +225,10 @@ export function driverCarEl(uid, entries, self = false, own = null) {
   const r = driverCar(own ? [...feed.state.cars, own] : feed.state.cars, entries, uid);
   if (!r) return null;
   const box = el('div', 'p-car');
-  box.append(iconText(el('span', 'muted small-text ih'), 'car', 'Машина:'), plate(r.car.plate));
+  box.append(iconText(el('span', 'muted small-text ih'), 'car', T('Машина:')), plate(r.car.plate));
   if (r.car.model) box.append(el('span', 'p-car-model', r.car.model));
-  const how = { today: self ? 'сьогодні' : 'сьогодні їде', last: `востаннє ${shortFmt.format(r.at)}`, assigned: 'закріплена' }[r.how];
-  box.append(el('span', 'p-car-how ' + r.how, r.car.personal && r.how === 'assigned' ? 'своя' : how));
+  const how = { today: self ? T('сьогодні') : T('сьогодні їде'), last: T('востаннє {0}', shortFmt.format(r.at)), assigned: T('закріплена') }[r.how];
+  box.append(el('span', 'p-car-how ' + r.how, r.car.personal && r.how === 'assigned' ? T('своя') : how));
   return box;
 }
 
@@ -244,9 +245,9 @@ export function renderMyCar(uid, entries, carId) {
   const k = carKm([...entries.map((e) => ({ ...e, uid })), ...feed.state.carKm.filter((e) => e.uid !== uid)], c);
   box.className = 'card my-car';
   const head = el('div', 'car-head');
-  head.append(plate(c.plate), el('b', 'car-model', c.model || 'Моя машина'));
+  head.append(plate(c.plate), el('b', 'car-model', c.model || T('Моя машина')));
   box.replaceChildren(head);
-  if (k) box.append(el('p', 'muted small-text my-car-km', `Останній показник: ${num.format(k.km)} км (${shortFmt.format(k.at)}${k.uid && k.uid !== uid ? ', вписав інший водій' : ''})`));
+  if (k) box.append(el('p', 'muted small-text my-car-km', T('Останній показник: {0} км ({1}{2})', num.format(k.km), shortFmt.format(k.at), k.uid && k.uid !== uid ? T(', вписав інший водій') : '')));
 }
 
 // Оновлювати картку водія, коли змінилась машина
@@ -262,11 +263,11 @@ function renderOwnCar(uid, editing = false) {
     const today = carById(todayCar);
     if (today && !today.personal) {
       const h = el('div', 'car-head');
-      h.append(plate(today.plate), el('b', 'car-model', today.model || ''), el('span', 'p-car-how today', 'машина фірми · сьогодні'));
+      h.append(plate(today.plate), el('b', 'car-model', today.model || ''), el('span', 'p-car-how today', T('машина фірми · сьогодні')));
       box.replaceChildren(h);
       const own = el('p', 'muted small-text my-car-km');
-      own.append(`Своя машина: ${personal.plate}${personal.model ? ' · ' + personal.model : ''} `);
-      const ch = el('button', 'btn link inline-link', 'змінити');
+      own.append(T('Своя машина: {0}{1} ', personal.plate, personal.model ? ' · ' + personal.model : ''));
+      const ch = el('button', 'btn link inline-link', T('змінити'));
       ch.type = 'button';
       ch.addEventListener('click', () => renderOwnCar(uid, true));
       own.append(ch);
@@ -274,8 +275,8 @@ function renderOwnCar(uid, editing = false) {
       return;
     }
     const head = el('div', 'car-head');
-    head.append(plate(personal.plate), el('b', 'car-model', personal.model || 'Моя машина'));
-    const ch = el('button', 'btn small', 'Змінити');
+    head.append(plate(personal.plate), el('b', 'car-model', personal.model || T('Моя машина')));
+    const ch = el('button', 'btn small', T('Змінити'));
     ch.type = 'button';
     ch.addEventListener('click', () => renderOwnCar(uid, true));
     head.append(ch);
@@ -284,20 +285,20 @@ function renderOwnCar(uid, editing = false) {
   }
   const f = el('form', 'own-car-form');
   f.noValidate = true;
-  f.append(iconText(el('h2', 'ih'), 'car', 'Моя машина'),
-    el('p', 'muted small-text', 'Впиши свою машину — кілометраж записуватиметься на неї.'));
-  const pl = Object.assign(el('input'), { placeholder: 'Номер, напр. WX12345', maxLength: 12, value: personal?.plate || '', autocomplete: 'off' });
+  f.append(iconText(el('h2', 'ih'), 'car', T('Моя машина')),
+    el('p', 'muted small-text', T('Впиши свою машину — кілометраж записуватиметься на неї.')));
+  const pl = Object.assign(el('input'), { placeholder: T('Номер, напр. WX12345'), maxLength: 12, value: personal?.plate || '', autocomplete: 'off' });
   pl.setAttribute('autocapitalize', 'characters');
-  const md = Object.assign(el('input'), { placeholder: 'Марка, модель (Dacia Jogger)', maxLength: 40, value: personal?.model || '', autocomplete: 'off' });
+  const md = Object.assign(el('input'), { placeholder: T('Марка, модель (Dacia Jogger)'), maxLength: 40, value: personal?.model || '', autocomplete: 'off' });
   const err = el('p', 'err');
-  const btn = el('button', 'btn start', 'Зберегти машину');
+  const btn = el('button', 'btn start', T('Зберегти машину'));
   f.append(pl, md, err, btn);
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     const car = { plate: pl.value.toUpperCase().replace(/\s+/g, ''), model: md.value.trim().slice(0, 40) };
-    if (!car.plate) { err.textContent = 'Впиши номер машини.'; return; }
+    if (!car.plate) { err.textContent = T('Впиши номер машини.'); return; }
     setEmpCar(uid, car);
-    cloud.setMyCar(uid, car).catch((x) => { console.error(x); err.textContent = 'Не вдалося зберегти: ' + (x?.message || x); });
+    cloud.setMyCar(uid, car).catch((x) => { console.error(x); err.textContent = T('Не вдалося зберегти: ') + (x?.message || x); });
     document.dispatchEvent(new CustomEvent('cars-changed'));
     document.dispatchEvent(new CustomEvent('own-car-changed'));
   });

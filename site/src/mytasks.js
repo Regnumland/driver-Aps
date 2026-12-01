@@ -6,12 +6,13 @@ import { dayKey } from './mileage-calc.js';
 import { keyToDate, peopleText, COLORS } from './calendar-calc.js';
 import { myTasks } from './tasks.js';
 import { taskBar } from './calendar.js';
+import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-const dateFmt = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'short' });
-const doneFmt = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const dateFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
+const doneFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 let unsub = null, st = null;
 
@@ -30,7 +31,7 @@ function card(e, projects, withBar) {
   if (e.time) top.append(el('span', 'ev-time', e.time));
   top.append(el('b', 'ev-what', e.title));
   li.append(top);
-  const meta = [e.people ? peopleText(e.people) : '', p?.name, e.byName ? 'від ' + e.byName : ''].filter(Boolean).join(' · ');
+  const meta = [e.people ? peopleText(e.people) : '', p?.name, e.byName ? T('від {0}', e.byName) : ''].filter(Boolean).join(' · ');
   if (meta) li.append(el('div', 'ev-meta', meta));
   if (e.note) li.append(el('div', 'ev-note', e.note));
   if (withBar) li.append(taskBar(e, st.user, render));
@@ -50,11 +51,11 @@ function render() {
   box.hidden = false;
   $('taskNone').hidden = !!(m.active.length || m.free.length || m.done.length);
   tell({ active: m.active.length, free: m.free.length, done: m.done.length });
-  $('taskCount').textContent = m.active.length ? `моїх: ${m.active.length}` : '';
+  $('taskCount').textContent = m.active.length ? T('моїх: {0}', m.active.length) : '';
   $('taskActive').replaceChildren(...m.active.map((e) => card(e, st.projects, true)));
   $('taskFreeTitle').hidden = !m.free.length;
   $('taskFree').replaceChildren(...m.free.map((e) => card(e, st.projects, true)));
   $('taskDoneBox').hidden = !m.done.length;
-  $('taskDoneTitle').textContent = `Виконано цього місяця: ${m.done.length}`;
+  $('taskDoneTitle').textContent = T('Виконано цього місяця: {0}', m.done.length);
   $('taskDone').replaceChildren(...m.done.map((e) => card(e, st.projects, false)));
 }
