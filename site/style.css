@@ -194,8 +194,8 @@ body.app-on .sidebar { display: flex; }
 /* Телефон / вузький екран: висувне меню */
 @media (max-width: 899px) {
   body.app-on .menu-btn { display: grid; place-items: center; }
-  .sidebar { transform: translateX(-100%); transition: transform .22s ease; box-shadow: 8px 0 32px rgba(0,0,0,.4); }
-  body.menu-open .sidebar { transform: none; }
+  .sidebar { transform: translateX(-100%); transition: transform .22s ease, box-shadow .22s ease; }
+  body.menu-open .sidebar { transform: none; box-shadow: 8px 0 32px rgba(0,0,0,.4); }
   body.menu-open .scrim { display: block; position: fixed; inset: 0; z-index: 15; background: rgba(2,8,28,.6); }
 }
 
@@ -685,6 +685,7 @@ svg.i .f { fill: currentColor; stroke: none; }
   box-shadow: 0 4px 12px -4px var(--t2), inset 0 1px 0 rgba(255,255,255,.25);
 }
 .side-nav .ico svg.i { width: 19px; height: 19px; vertical-align: 0; }
+.side-nav [data-tab=today]    { --t1: #34d399; --t2: #059669; }
 .side-nav [data-tab=driver]   { --t1: #60a5fa; --t2: #2563eb; }
 .side-nav [data-tab=mileage]  { --t1: #2dd4bf; --t2: #0d9488; }
 .side-nav [data-tab=calendar] { --t1: #f472b6; --t2: #db2777; }

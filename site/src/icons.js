@@ -36,6 +36,7 @@ const P = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   umbrella: '<path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 3v1M12 12v6.5a2.5 2.5 0 0 1-5 0"/>',
   repeat: '<path d="M16.5 3l3 3-3 3"/><path d="M4.5 11.5V10a4 4 0 0 1 4-4h11"/><path d="M7.5 21l-3-3 3-3"/><path d="M19.5 12.5V14a4 4 0 0 1-4 4h-11"/><circle cx="12" cy="12" r="1.6" class="f"/>',
+  pulse: '<path d="M2.5 12.5h4l2.5-6.5 5 13 2.7-6.5h4.8"/>',
   road: '<path d="M8 3 4 21M16 3l4 18M12 4v3M12 11v3M12 18v2"/>',
 };
 

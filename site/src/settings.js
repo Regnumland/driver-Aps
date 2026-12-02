@@ -13,7 +13,7 @@ const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
 const PREFS_KEY = 'driver-prefs';
 const DEFAULTS = { confirmEnd: true, bigText: false, theme: 'blue' };
 // Теми: темно-синя (звичайна), чорна, світла. Колір смужки браузера/телефона для кожної
-const THEMES = { blue: '#071330', dark: '#000000', light: '#eef2f8' };
+const THEMES = { blue: '#050b1f', dark: '#000000', light: '#eef2f8' };
 
 export const prefs = (() => {
   let saved = {};

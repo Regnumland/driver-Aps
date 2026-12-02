@@ -1,6 +1,7 @@
 import { breakMs, workMs, totalSince, clock, hm, startOfDay, startOfWeek, startOfMonth } from './time.js';
 import * as cloud from './cloud.js';
 import { startManager, stopManager, setStaff } from './manager.js';
+import { initToday, startToday, stopToday } from './today.js';
 import { closeProfile, editedMark, driverMark } from './profile.js';
 import { startMileage, stopMileage } from './mileage.js';
 import { startCalendar, stopCalendar, showDate } from './calendar.js';
@@ -356,9 +357,10 @@ function show(view) {
 
 function setTab(tab) {
   for (const b of document.querySelectorAll('.side-nav button')) b.classList.toggle('on', b.dataset.tab === tab);
-  $('pageTitle').textContent = { cars: T('Машини'), manager: T('Персонал'), settings: T('Налаштування'), mileage: T('Кілометраж'), calendar: T('Календар'), projects: T('Проєкти') }[tab] || T('Мій час');
+  $('pageTitle').textContent = { today: T('Сьогодні'), cars: T('Машини'), manager: T('Персонал'), settings: T('Налаштування'), mileage: T('Кілометраж'), calendar: T('Календар'), projects: T('Проєкти') }[tab] || T('Мій час');
   closeMenu();
   closeProfile();
+  $('todayView').hidden = tab !== 'today';
   $('driverView').hidden = tab !== 'driver';
   $('managerView').hidden = tab !== 'manager';
   $('settingsView').hidden = tab !== 'settings';
@@ -367,6 +369,8 @@ function setTab(tab) {
   $('projectsView').hidden = tab !== 'projects';
   $('carsView').hidden = tab !== 'cars';
   const boss = profile?.role === 'manager' || profile?.role === 'lead'; // адміністратор або керівник проєкту
+  if (tab === 'today' && boss) cloud.whenReady().then(() => { if (!$('todayView').hidden) startToday(profile); });
+  else stopToday();
   if (tab === 'cars' && boss) startCars(profile); else stopCars();
   if (tab === 'calendar') startCalendar(profile); else stopCalendar();
   if (tab === 'projects' && (boss || profile?.role === 'hr')) startProjects(profile); else stopProjects();
@@ -387,8 +391,8 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 const ROLE_NAMES = { manager: T('Адміністратор'), lead: T('Керівник проєкту'), driver: T('Водій'), hr: T('Кадри') };
 
 // Меню за роллю. Кадри: лише Календар, Проєкти (свої, перегляд) і Налаштування.
-// Керівник проєкту й адміністратор відкривають апку на «Мій час» (як водії).
-const homeTab = (role) => (role === 'hr' ? 'calendar' : 'driver');
+// Адміністратор і керівник проєкту відкривають апку на «Сьогодні» (хто на зміні, що потребує уваги).
+const homeTab = (role) => (role === 'hr' ? 'calendar' : role === 'manager' || role === 'lead' ? 'today' : 'driver');
 // Працівник (kind 'emp'): лише «Мій час», «Кілометраж» і «Налаштування» (календар і проєкти — для водіїв)
 function roleNav(role, kind) {
   const nav = (tab) => document.querySelector(`.side-nav [data-tab=${tab}]`);
@@ -396,6 +400,7 @@ function roleNav(role, kind) {
   nav('driver').hidden = role === 'hr';
   nav('mileage').hidden = role === 'hr';
   const boss = role === 'manager' || role === 'lead';
+  $('navToday').hidden = !boss;
   $('navManager').hidden = !boss;
   $('navProjects').hidden = !boss && role !== 'hr';
   $('navCars').hidden = !boss;
@@ -501,7 +506,7 @@ function onProfile(p) {
 
   const pending = sameUser ? (store?.queued || []) : [];
   store?.stop();
-  if (!sameUser) { stopManager(); stopCalendar(); stopProjects(); stopCars(); stopInbox(); stopMyTasks(); stopNotices(); stopOdo(); stopMonthly(); stopPush(); stopFeed(); }
+  if (!sameUser) { stopToday(); stopManager(); stopCalendar(); stopProjects(); stopCars(); stopInbox(); stopMyTasks(); stopNotices(); stopOdo(); stopMonthly(); stopPush(); stopFeed(); }
   profile = p;
   if (!p) {
     store = null;
@@ -572,6 +577,7 @@ function goTo(go) {
   if (go.tab === 'calendar') showDate(go.date || dayKeyNow(), go.project);
 }
 initInbox(goTo);
+initToday({ openTab: (tab, date, project) => { setTab(tab); if (tab === 'calendar' && date) showDate(date, project); } });
 
 // Натиснули на пуш-сповіщення: адреса …/#go={"tab":…} — перейти туди, коли апка готова
 function goFromUrl(url) {

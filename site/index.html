@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#071330">
+  <meta name="theme-color" content="#050b1f">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.1.29">
+  <meta name="app-version" content="0.1.30">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -26,6 +26,7 @@
     } catch (e) { /* немає доступу */ }
   </script>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="premium.css">
   <!-- Завантажувати паралельно з основним кодом, а не по черзі -->
   <link rel="modulepreload" href="src/app.js">
   <link rel="modulepreload" href="src/cloud.js">
@@ -40,6 +41,7 @@
   <aside id="sidebar" class="sidebar" aria-label="Меню">
     <div class="side-brand"><img src="icon.svg" alt="" width="44" height="44"><span>Driver-Aps</span></div>
     <nav class="side-nav">
+      <button type="button" data-tab="today" id="navToday" hidden><span class="ico"><i data-i="pulse"></i></span>Сьогодні</button>
       <button type="button" data-tab="driver" class="on"><span class="ico"><i data-i="clock"></i></span>Мій час</button>
       <button type="button" data-tab="mileage"><span class="ico"><i data-i="gauge"></i></span>Кілометраж</button>
       <button type="button" data-tab="calendar"><span class="ico"><i data-i="calendar"></i></span>Календар</button>
@@ -253,6 +255,9 @@
         <button id="histMore" class="btn link" type="button" hidden>Показати старіші зміни</button>
       </section>
     </div>
+
+    <!-- Сьогодні (адміністратор, керівник проєкту): хто на зміні, що потребує уваги, стрічка дня -->
+    <div id="todayView" hidden></div>
 
     <div id="managerView" data-staff="drivers" hidden>
       <!-- Персонал: перемикач «Водії / Кадри» -->
