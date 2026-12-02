@@ -20,7 +20,9 @@ export function lang(id) {
   const at = (time) => (time ? T('о {0}', time) : '');
   const when = (e) => [dayText(e.date), at(e.time)].filter(Boolean).join(' ');
   const days = (e) => (e.dateTo && e.dateTo > e.date ? `${dayText(e.date)} – ${dayText(e.dateTo)}` : dayText(e.date));
-  const L = { T, at, when, days };
+  const timeFmt = new Intl.DateTimeFormat(LOCALES[l], { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' });
+  const clock = (ms) => timeFmt.format(new Date(ms));
+  const L = { T, at, when, days, clock };
   cache.set(l, L);
   return L;
 }
@@ -202,6 +204,24 @@ export function kmReminders(shifts, hasOdo, now) {
       title: T('⛽ Впиши кілометраж за сьогодні'),
       body: T('Зміна вже йде годину, а кілометраж на початок дня не вписано.'),
     })));
+}
+
+// Зміна йде вже 10 (і ще раз — 12) годин: «Ти ще на зміні?» — мабуть, забув натиснути «Закінчити».
+// Перевірка щопівгодини: беремо зміни, що почались [N год 30 хв; N год) тому — кожна потрапить рівно раз.
+export const LONG_HOURS = [10, 12];
+export function longShiftReminders(shifts, now) {
+  const out = [];
+  for (const h of LONG_HOURS) {
+    const from = now - (h * 60 + 30) * 60000, to = now - h * 60 * 60000;
+    for (const s of shifts) {
+      if (s.end != null || !(s.start >= from && s.start < to)) continue;
+      out.push(msg({ uids: [s.uid], url: goUrl({ tab: 'driver' }), tag: 'long-' + s.uid, type: 'long', icon: 'long' }, ({ T, clock }) => ({
+        title: T('⏱️ Ти ще на зміні?'),
+        body: T('Зміна йде вже {0} год (з {1}). Якщо вже закінчив(ла) — відкрий апку й натисни «Закінчити».', h, clock(s.start)),
+      })));
+    }
+  }
+  return out;
 }
 
 // Тестове сповіщення на щойно увімкнений пристрій (або за кнопкою «Надіслати тест»)

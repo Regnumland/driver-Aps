@@ -1,11 +1,11 @@
 // Назва кешу = версія апки (див. src/version.js)
-const CACHE = 'driver-aps-0.1.32';
+const CACHE = 'driver-aps-0.1.33';
 const FILES = ['./', 'index.html', 'style.css', 'premium.css', 'src/app.js', 'src/time.js', 'src/report.js', 'src/cloud.js', 'src/manager.js', 'src/settings.js', 'src/install.js', 'src/version.js', 'src/profile.js', 'src/export.js', 'src/xlsx.js', 'src/mileage.js', 'src/mileage-calc.js', 'src/calendar.js', 'src/calendar-calc.js', 'src/projects.js', 'src/feed.js', 'src/inbox.js', 'src/inbox-calc.js', 'src/icons.js', 'src/tasks.js', 'src/mytasks.js', 'src/odo.js', 'src/shift-edit.js', 'src/update.js', 'src/photo.js', 'src/cars.js', 'src/car-calc.js', 'src/push.js', 'src/notices.js', 'src/notice-calc.js', 'src/firebase-config.js', 'src/i18n.js', 'src/monthly.js', 'src/firstpass.js', 'src/today.js', 'src/today-calc.js',
   'i18n/ru.js', 'i18n/pl.js', 'i18n/en.js',
   'vendor/firebase.js', 'manifest.webmanifest', 'icon.svg',
   'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png',
   // іконки пуш-сповіщень (scripts/push-icons.mjs)
-  'push/notice.png', 'push/b-notice.png', 'push/important.png', 'push/b-important.png', 'push/task.png', 'push/b-task.png', 'push/off.png', 'push/b-off.png', 'push/taken.png', 'push/b-taken.png', 'push/onway.png', 'push/b-onway.png', 'push/done.png', 'push/b-done.png', 'push/declined.png', 'push/b-declined.png', 'push/pending.png', 'push/b-pending.png', 'push/remind.png', 'push/b-remind.png', 'push/monthly.png', 'push/b-monthly.png', 'push/km.png', 'push/b-km.png', 'push/test.png', 'push/b-test.png'];
+  'push/notice.png', 'push/b-notice.png', 'push/important.png', 'push/b-important.png', 'push/task.png', 'push/b-task.png', 'push/off.png', 'push/b-off.png', 'push/taken.png', 'push/b-taken.png', 'push/onway.png', 'push/b-onway.png', 'push/done.png', 'push/b-done.png', 'push/declined.png', 'push/b-declined.png', 'push/pending.png', 'push/b-pending.png', 'push/remind.png', 'push/b-remind.png', 'push/monthly.png', 'push/b-monthly.png', 'push/km.png', 'push/b-km.png', 'push/long.png', 'push/b-long.png', 'push/test.png', 'push/b-test.png'];
 
 // Нова версія завантажується файл за файлом — апка показує, скільки вже завантажено.
 // Перше встановлення вмикається одразу; оновлення чекає, поки людина натисне «Оновити».

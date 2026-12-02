@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, dayOffPush, tomorrowReminders, monthlyReminders, kmReminders, testPush, pushData } from '../functions/messages.js';
+import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, dayOffPush, tomorrowReminders, monthlyReminders, kmReminders, testPush, pushData, longShiftReminders } from '../functions/messages.js';
 
 const go = (url) => JSON.parse(decodeURIComponent(url.replace('./#go=', '')));
 
@@ -157,6 +157,7 @@ test('на телефон: смайлик окремо, вид іконки є, 
     ...tomorrowReminders([{ ...base, status: 'open' }], [p], users, '2026-12-01'),
     ...monthlyReminders([{ id: 'm', project: 'p1', date: '2026-11-01', title: 'Звіт', repeat: 'month' }], [p], users, '2026-12-01'),
     ...kmReminders([{ uid: 'a', start: 1000, end: null }], () => false, 1000 + 70 * 60000),
+    ...longShiftReminders([{ uid: 'a', start: 1000, end: null }], 1000 + 10 * 3600e3 + 60000),
     testPush(),
   ];
   const sw = readFileSync(new URL('../site/sw.js', import.meta.url), 'utf8');
@@ -181,4 +182,30 @@ test('на телефон: смайлик окремо, вид іконки є, 
   }
   // Старий формат (без смайлика) не ламається
   assert.deepEqual(pushData({ title: 'Привіт', body: 'b', url: './x', tag: 't' }), { title: 'Привіт', emoji: '', icon: '', body: 'b', url: './x', tag: 't' });
+});
+
+test('«Ти ще на зміні?»: о 10-й і 12-й годині, кожне — рівно раз; закінчені зміни — ні', () => {
+  const H = 3600e3, M = 60000, start = Date.UTC(2026, 11, 2, 5, 40); // 06:40 у Варшаві
+  const s = { uid: 'a', start, end: null };
+  const at = (min) => longShiftReminders([s], start + min * M).length;
+  // перевірка щопівгодини з будь-яким зсувом — рівно одне нагадування на 10 год і одне на 12 год
+  for (const off of [0, 7, 29]) {
+    let n = 0;
+    for (let t = off; t < 16 * 60; t += 30) n += at(t);
+    assert.equal(n, 2, 'зсув ' + off);
+  }
+  assert.equal(at(9 * 60 + 59), 0);
+  assert.equal(at(10 * 60), 0); // рівно 10:00 — ще ні; найближча перевірка в (10:00; 10:30]
+  assert.equal(at(10 * 60 + 1), 1);
+  assert.equal(at(10 * 60 + 30), 1);
+  assert.equal(at(10 * 60 + 31), 0);
+  assert.equal(at(12 * 60 + 10), 1);
+  assert.equal(longShiftReminders([{ ...s, end: start + 11 * H }], start + 12 * H).length, 0);
+  const m = longShiftReminders([s], start + 10 * H + 5 * M)[0];
+  assert.deepEqual(m.uids, ['a']);
+  assert.equal(m.type, 'long');
+  assert.equal(m.title, '⏱️ Ти ще на зміні?');
+  assert.match(m.body, /вже 10 год \(з 06:40\)/);
+  assert.match(m.text('en').body, /10 h \(since 06:40\)/);
+  assert.equal(pushData(m, 'pl').title, 'Jesteś jeszcze na zmianie?');
 });

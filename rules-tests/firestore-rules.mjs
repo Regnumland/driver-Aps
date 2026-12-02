@@ -525,7 +525,7 @@ test('пуш: пристрої — лише свої', async () => {
 });
 
 test('налаштування сповіщень — лише свої, лише так/ні', async () => {
-  await assertSucceeds(updateDoc(doc(as('alice'), 'users/alice'), { pushPrefs: { notice: false, task: true, remind: false, km: true } }));
+  await assertSucceeds(updateDoc(doc(as('alice'), 'users/alice'), { pushPrefs: { notice: false, task: true, remind: false, km: true, long: false } }));
   await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { pushPrefs: { notice: 'off' } }));
   await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { pushPrefs: { spam: true } }));
   await assertFails(updateDoc(doc(as('bob'), 'users/alice'), { pushPrefs: { notice: true } }));

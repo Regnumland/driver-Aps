@@ -794,6 +794,10 @@ export const STRINGS = [
   ["зараз {0}", "сейчас {0}", "teraz {0}", "now {0}"],
   ["Сьогодні ще нічого не сталося.", "Сегодня ещё ничего не произошло.", "Dziś jeszcze nic się nie wydarzyło.", "Nothing has happened today yet."],
   ["ЗАРАЗ", "СЕЙЧАС", "TERAZ", "NOW"],
+  ["⏱️ Ти ще на зміні?", "⏱️ Ты ещё на смене?", "⏱️ Jesteś jeszcze na zmianie?", "⏱️ Still on shift?"],
+  ["Зміна йде вже {0} год (з {1}). Якщо вже закінчив(ла) — відкрий апку й натисни «Закінчити».", "Смена идёт уже {0} ч (с {1}). Если уже закончил(а) — открой приложение и нажми «Закончить».", "Zmiana trwa już {0} godz. (od {1}). Jeśli już skończyłeś(-aś) — otwórz aplikację i kliknij „Zakończ”.", "Your shift has been running for {0} h (since {1}). If you've finished, open the app and tap \"End\"."],
+  ["⏱️ «Ти ще на зміні?»", "⏱️ «Ты ещё на смене?»", "⏱️ „Jesteś jeszcze na zmianie?”", "⏱️ \"Still on shift?\""],
+  ["Якщо зміна йде 10 годин — мабуть, забув закінчити", "Если смена идёт 10 часов — наверное, забыл закончить", "Jeśli zmiana trwa 10 godzin — pewnie zapomniałeś zakończyć", "If a shift runs for 10 hours — you probably forgot to end it"],
   ["У цьому проєкті ще немає водіїв.", "В этом проекте ещё нет водителей.", "W tym projekcie nie ma jeszcze kierowców.", "This project has no drivers yet."],
 
   // ---------- iPhone: як встановити (HTML) ----------

@@ -8,7 +8,7 @@ import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-import { leadsFor, touchedBy, dayOffPush, noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, warsawKey, testPush, pushData } from './messages.js';
+import { leadsFor, touchedBy, dayOffPush, noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, longShiftReminders, warsawKey, testPush, pushData } from './messages.js';
 
 // База — у Варшаві (europe-central2); функції там само
 setGlobalOptions({ region: 'europe-central2', maxInstances: 3 });
@@ -139,10 +139,12 @@ export const remindMonthly = onSchedule({ schedule: '0 6 * * *', timeZone: TZ },
   for (const m of monthlyReminders(events, projects, users, today)) await send(m);
 });
 
-// Щопівгодини — «впиши кілометраж», якщо зміна йде годину, а показника за сьогодні немає
+// Щопівгодини — «впиши кілометраж», якщо зміна йде годину, а показника за сьогодні немає;
+// і «Ти ще на зміні?», якщо зміна йде 10 (12) годин
 export const remindKm = onSchedule({ schedule: 'every 30 minutes', timeZone: TZ }, async () => {
   const now = Date.now();
   const shifts = (await db.collection('shifts').where('end', '==', null).get()).docs.map((d) => d.data());
+  for (const m of longShiftReminders(shifts, now)) await send(m);
   const fresh = shifts.filter((s) => s.start >= now - 90 * 60000 && s.start < now - 60 * 60000);
   if (!fresh.length) return;
   const odo = new Set();

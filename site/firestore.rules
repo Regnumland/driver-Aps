@@ -60,7 +60,7 @@ service cloud.firestore {
 
     // Які сповіщення людина хоче отримувати: { notice, task, step, pending, remind, km: true/false }
     function validPushPrefs(p) {
-      return p == null || (p is map && p.keys().hasOnly(['notice', 'task', 'step', 'pending', 'remind', 'km', 'off'])
+      return p == null || (p is map && p.keys().hasOnly(['notice', 'task', 'step', 'pending', 'remind', 'km', 'off', 'long'])
         && p.values().hasOnly([true, false]));
     }
 

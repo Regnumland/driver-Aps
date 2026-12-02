@@ -21,6 +21,7 @@ export const PUSH_ICONS = {
   remind: ['alarm', '#fbbf24', '#d97706'],
   monthly: ['repeat', '#a78bfa', '#7c3aed'],
   km: ['gauge', '#2dd4bf', '#0d9488'],
+  long: ['clock', '#fb923c', '#ea580c'],
   test: ['check', '#4ade80', '#16a34a'],
 };
 
