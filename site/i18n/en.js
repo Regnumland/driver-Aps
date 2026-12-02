@@ -738,6 +738,7 @@ export default {
 "зараз {0}":"now {0}",
 "Сьогодні ще нічого не сталося.":"Nothing has happened today yet.",
 "ЗАРАЗ":"NOW",
+"У цьому проєкті ще немає водіїв.":"This project has no drivers yet.",
 "#iosChrome":"You're in Chrome. The easiest way is to open this page in <b>Safari</b>. Chrome works too: the \"Share\" button <span class=\"ico-share\"><i data-i=\"share\"></i></span> on the right of the address bar → \"Add to Home Screen\".",
 "#ios1":"Open <b>driver-aps.web.app</b> in <b>Safari</b>.",
 "#ios2":"Tap <b>\"Share\"</b> <span class=\"ico-share\"><i data-i=\"share\"></i></span> — the square with an up arrow at the bottom of the screen.<br><small>In the new Safari, first tap <b>\"•••\"</b> at the bottom right, then \"Share\".</small>",

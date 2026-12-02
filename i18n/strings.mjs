@@ -794,6 +794,7 @@ export const STRINGS = [
   ["зараз {0}", "сейчас {0}", "teraz {0}", "now {0}"],
   ["Сьогодні ще нічого не сталося.", "Сегодня ещё ничего не произошло.", "Dziś jeszcze nic się nie wydarzyło.", "Nothing has happened today yet."],
   ["ЗАРАЗ", "СЕЙЧАС", "TERAZ", "NOW"],
+  ["У цьому проєкті ще немає водіїв.", "В этом проекте ещё нет водителей.", "W tym projekcie nie ma jeszcze kierowców.", "This project has no drivers yet."],
 
   // ---------- iPhone: як встановити (HTML) ----------
   ["#iosChrome", "Ты в Chrome. Проще всего — открой эту страницу в <b>Safari</b>. В Chrome тоже можно: кнопка «Поделиться» <span class=\"ico-share\"><i data-i=\"share\"></i></span> справа в адресной строке → «На экран „Домой“».", "Jesteś w Chrome. Najprościej — otwórz tę stronę w <b>Safari</b>. W Chrome też się da: przycisk „Udostępnij” <span class=\"ico-share\"><i data-i=\"share\"></i></span> po prawej w pasku adresu → „Do ekranu początk.”.", "You're in Chrome. The easiest way is to open this page in <b>Safari</b>. Chrome works too: the \"Share\" button <span class=\"ico-share\"><i data-i=\"share\"></i></span> on the right of the address bar → \"Add to Home Screen\"."],

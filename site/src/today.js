@@ -3,6 +3,7 @@
 import * as cloud from './cloud.js';
 import * as feed from './feed.js';
 import { buildToday } from './today-calc.js';
+import { COLORS } from './calendar-calc.js';
 import { startOfDay, hm, breakMs } from './time.js';
 import { editedShift } from './shift-edit.js';
 import { openProfile } from './profile.js';
@@ -22,6 +23,14 @@ const hhmm = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m 
 
 let me = null, running = false, unsub = null, stopS = null, stopK = null, timer = null, dayFor = 0;
 let shifts = [], mileage = [];
+// Вибраний проєкт ('' — усі); пам'ятається на цьому пристрої
+const PKEY = 'driver-today-project';
+let projId = (() => { try { return localStorage.getItem(PKEY) || ''; } catch { return ''; } })();
+function pickProject(id) {
+  projId = id;
+  try { localStorage.setItem(PKEY, id); } catch { /* немає доступу */ }
+  render();
+}
 let openTab = () => {};
 
 export function initToday(opts) { openTab = opts.openTab; }
@@ -185,7 +194,12 @@ function teamRow(t) {
 export function render() {
   if (!running || $('todayView').hidden) return;
   const st = feed.state;
-  const d = buildToday({ users: st.users, shifts, mileage, events: st.events, now: Date.now() });
+  const projects = st.projects;
+  // Вибраного проєкту немає в списку (ще вантажиться, видалили, змінився доступ) — показуємо всі, вибір не стираємо
+  const project = projects.find((p) => p.id === projId) || null;
+  const sel = project ? project.id : '';
+  const base = { users: st.users, shifts, mileage, events: st.events, now: Date.now() };
+  const d = buildToday({ ...base, project });
   const view = $('todayView');
   const now = new Date();
   // Привітання
@@ -218,7 +232,7 @@ export function render() {
   th.append(el('span', '', T('Команда')), el('span', '', String(d.team.length)));
   const team = el('section', 'card td-team');
   if (d.team.length) team.append(...d.team.map(teamRow));
-  else team.append(el('p', 'muted', T('Ще немає жодного водія. Натисни «Додати водія».')));
+  else team.append(el('p', 'muted', project ? T('У цьому проєкті ще немає водіїв.') : T('Ще немає жодного водія. Натисни «Додати водія».')));
   left.append(th, team);
   // Стрічка дня
   const lh = el('h2', 'td-h');
@@ -234,7 +248,38 @@ export function render() {
   rightCol.append(lh, tl);
   const grid = el('div', 'td-grid');
   grid.append(left, rightCol);
-  view.replaceChildren(head, grid);
+  const chips = projects.length > 1 ? projectChips(projects, base, sel) : null;
+  const was = view.querySelector('.td-projects')?.scrollLeft;
+  view.replaceChildren(...[head, chips, grid].filter(Boolean));
+  if (chips) {
+    // Гортання кнопок лишається, де було; вперше — щоб було видно вибраний проєкт (лише вбік, сторінка не стрибає)
+    if (was != null) chips.scrollLeft = was;
+    else {
+      const on = chips.querySelector('.chip.on');
+      if (on && on.offsetLeft + on.offsetWidth > chips.clientWidth) chips.scrollLeft = on.offsetLeft - 16;
+    }
+  }
+}
+
+// Ряд кнопок «Усі · Проєкт…» з кількістю людей на зміні
+function projectChips(projects, base, sel) {
+  const box = el('div', 'td-projects');
+  box.setAttribute('role', 'radiogroup');
+  box.setAttribute('aria-label', T('Проєкт'));
+  const chip = (id, name, color, on) => {
+    const b = el('button', 'chip' + (sel === id ? ' on' : ''));
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(sel === id));
+    if (color) { const dot = el('span', 'dot'); dot.style.background = color; b.append(dot); }
+    b.append(name);
+    b.append(el('span', 'td-cnt' + (on ? ' on' : ''), String(on)));
+    b.addEventListener('click', () => pickProject(id));
+    return b;
+  };
+  box.append(chip('', T('Усі'), null, buildToday(base).stats.onShift));
+  for (const p of projects) box.append(chip(p.id, p.name, COLORS[p.color] || COLORS[0], buildToday({ ...base, project: p }).stats.onShift));
+  return box;
 }
 
 function nowMark() {

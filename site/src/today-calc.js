@@ -12,16 +12,20 @@ import { LONG_SHIFT } from './shift-edit.js';
 const minutes = (hhmm) => { const [h, m] = (hhmm || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
 
 // users: люди, яких бачить цей користувач (адміністратор — усі, керівник проєкту — свої)
-export function buildToday({ users = [], shifts = [], mileage = [], events = [], now = Date.now() }) {
+// project: вибраний проєкт (null — усі): лише його водії й працівники та його події
+export const inProject = (p, uid) => !!p && ((p.members || []).includes(uid) || (p.emps || []).includes(uid));
+export function buildToday({ users = [], shifts = [], mileage = [], events: allEvents = [], now = Date.now(), project = null }) {
   const today0 = +startOfDay(new Date(now));
   const todayKey = dayKey(now);
   // Команда: водії й працівники з доступом (без кадрів, керівників і адміністраторів)
-  const people = users.filter((u) => u.role === 'driver');
+  const people = users.filter((u) => u.role === 'driver' && (!project || inProject(project, u.id)));
+  const events = project ? allEvents.filter((e) => e.project === project.id) : allEvents;
   const mine = (uid) => shifts.filter((s) => s.uid === uid);
 
   // Вихідні сьогодні (за автором події)
   const offToday = new Map();
-  for (const e of events) if (isOff(e) && occursOn(e, todayKey)) offToday.set(e.by, e);
+  // (вихідний — подія людини в будь-якому її проєкті)
+  for (const e of allEvents) if (isOff(e) && occursOn(e, todayKey)) offToday.set(e.by, e);
 
   const team = people.map((u) => {
     const list = mine(u.id);
@@ -51,7 +55,7 @@ export function buildToday({ users = [], shifts = [], mileage = [], events = [],
     hours: team.reduce((a, t) => a + t.hours, 0),
     tasksDone: tasks.filter((e) => e.status === 'done').length,
     tasksOpen: tasks.filter((e) => (e.status || 'open') === 'open').length,
-    off: [...offToday.values()].map((e) => e.byName).filter(Boolean),
+    off: team.filter((t) => t.state === 'off').map((t) => t.name),
   };
 
   // Потребує уваги

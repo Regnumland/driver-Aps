@@ -738,6 +738,7 @@ export default {
 "зараз {0}":"teraz {0}",
 "Сьогодні ще нічого не сталося.":"Dziś jeszcze nic się nie wydarzyło.",
 "ЗАРАЗ":"TERAZ",
+"У цьому проєкті ще немає водіїв.":"W tym projekcie nie ma jeszcze kierowców.",
 "#iosChrome":"Jesteś w Chrome. Najprościej — otwórz tę stronę w <b>Safari</b>. W Chrome też się da: przycisk „Udostępnij” <span class=\"ico-share\"><i data-i=\"share\"></i></span> po prawej w pasku adresu → „Do ekranu początk.”.",
 "#ios1":"Otwórz <b>driver-aps.web.app</b> w <b>Safari</b>.",
 "#ios2":"Kliknij <b>„Udostępnij”</b> <span class=\"ico-share\"><i data-i=\"share\"></i></span> — kwadrat ze strzałką w górę na dole ekranu.<br><small>W nowym Safari najpierw kliknij <b>„•••”</b> w prawym dolnym rogu, potem „Udostępnij”.</small>",

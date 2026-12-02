@@ -70,3 +70,19 @@ test('стрічка дня за часом, з позначкою минуло�
   assert.equal(d.timeline.find((i) => i.type === 'break').open, true);
   assert.equal(d.timeline.find((i) => i.type === 'end').ms, 3 * H);
 });
+
+test('вибраний проєкт: лише його люди й події; вихідний — з будь-якого проєкту', () => {
+  const ev2 = events.map((e) => (e.id === 'e3' ? { ...e, project: 'other' } : e));
+  const p = d2(ev2, { id: 'p', members: ['a', 'd', 'e'], emps: ['c'] });
+  assert.deepEqual(p.team.map((t) => t.uid).sort(), ['a', 'c', 'd', 'e']);
+  assert.equal(p.stats.total, 4);
+  assert.equal(p.stats.onShift, 2); // a, d
+  assert.deepEqual(p.stats.off, ['Микола']);
+  assert.equal(p.stats.tasksOpen, 1); // e1 у проєкті p
+  assert.ok(!p.timeline.some((i) => i.event?.id === 'e4'), 'нагадування без проєкту не показуємо');
+  assert.ok(!p.attention.some((a) => a.uid === 'b'), 'Богдан не в проєкті');
+  const q = d2(ev2, { id: 'q', members: ['b'] });
+  assert.equal(q.stats.tasksOpen, 0);
+  assert.deepEqual(q.attention.map((a) => a.type), ['km']);
+});
+function d2(ev, project) { return buildToday({ users, shifts, mileage, events: ev, now, project }); }
