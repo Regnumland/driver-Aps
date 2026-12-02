@@ -8,7 +8,7 @@ import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-import { leadsFor, touchedBy, dayOffPush, noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, warsawKey, testPush } from './messages.js';
+import { leadsFor, touchedBy, dayOffPush, noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, warsawKey, testPush, pushData } from './messages.js';
 
 // База — у Варшаві (europe-central2); функції там само
 setGlobalOptions({ region: 'europe-central2', maxInstances: 3 });
@@ -33,11 +33,12 @@ async function send(msg) {
   }
   for (const [l, devices] of byLang) {
     if (!devices.length) continue;
-    const { title, body } = msg.text ? msg.text(l) : msg;
+    const data = pushData(msg, l);
+    const { title } = data;
     logger.info('push: надсилаю', { type: msg.type, lang: l, title, devices: devices.length });
     const res = await getMessaging().sendEachForMulticast({
       tokens: devices.map((d) => d.token),
-      data: { title, body: body || '', url: msg.url || './', tag: msg.tag || '' },
+      data,
       webpush: { headers: { Urgency: 'high', TTL: String(24 * 3600) } },
     });
     await Promise.all(res.responses.map((r, i) => (!r.success && GONE.includes(r.error?.code) ? devices[i].ref.delete() : null)));
@@ -101,7 +102,7 @@ export const onPushDevice = onDocumentWritten('users/{uid}/push/{id}', async (e)
   const user = (await db.collection('users').doc(e.params.uid).get()).data();
   const m = testPush(user?.lang);
   try {
-    await getMessaging().send({ token: after.token, data: { title: m.title, body: m.body, url: m.url, tag: m.tag }, webpush: { headers: { Urgency: 'high' } } });
+    await getMessaging().send({ token: after.token, data: pushData(m), webpush: { headers: { Urgency: 'high' } } });
     logger.info('push: тест надіслано', { uid: e.params.uid });
   } catch (err) {
     logger.warn('push: тест не надіслано', { uid: e.params.uid, code: err?.code });

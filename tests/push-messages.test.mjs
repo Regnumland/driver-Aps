@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants } from '../functions/messages.js';
+import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, dayOffPush, tomorrowReminders, monthlyReminders, kmReminders, testPush, pushData } from '../functions/messages.js';
 
 const go = (url) => JSON.parse(decodeURIComponent(url.replace('./#go=', '')));
 
@@ -138,4 +138,47 @@ test('вихідний: водіям проєкту, кадрам, керівн�
   assert.match(m.body, /5 груд.* – .*7 груд.*Сімейні справи · Струмет/);
   assert.equal(m.text('en').title, '🏖 Андрій — day off');
   assert.equal(dayOffPush({ ...ev, off: false }, p, users), null);
+});
+
+test('на телефон: смайлик окремо, вид іконки є, файл іконки є — для всіх видів і мов', async () => {
+  const { existsSync, readFileSync } = await import('node:fs');
+  const { PUSH_ICONS } = await import('../scripts/push-icons.mjs');
+  const users = [{ id: 'a', role: 'driver' }, { id: 'b', role: 'driver' }];
+  const p = { id: 'p1', name: 'Млешна', members: ['a', 'b'], hr: ['h'], leads: ['l'] };
+  const base = { id: 'ev1', need: true, by: 'olha', title: 'Медкомісія', date: '2026-12-01', time: '07:00', project: 'p1' };
+  const all = [
+    noticePush({ id: 'n', text: 'x', by: 'b', recipients: ['a'] }),
+    noticePush({ id: 'n', text: 'x', by: 'b', important: true, recipients: ['a'] }),
+    taskCreatedPush({ ...base, status: 'open' }, p, users),
+    dayOffPush({ id: 'o', project: 'p1', date: '2026-12-05', title: 'x', off: true, by: 'a', byName: 'Андрій' }, p, users),
+    ...['taken', 'onway', 'done'].map((st) => taskStepPush({ ...base, status: 'open' }, { ...base, status: st, driver: 'a', driverName: 'Андрій' })),
+    taskStepPush({ ...base, status: 'taken', driver: 'a', driverName: 'Андрій' }, { ...base, status: 'open', driver: null }),
+    pendingUserPush({ id: 'u', role: 'pending', name: 'Н' }, ['boss']),
+    ...tomorrowReminders([{ ...base, status: 'open' }], [p], users, '2026-12-01'),
+    ...monthlyReminders([{ id: 'm', project: 'p1', date: '2026-11-01', title: 'Звіт', repeat: 'month' }], [p], users, '2026-12-01'),
+    ...kmReminders([{ uid: 'a', start: 1000, end: null }], () => false, 1000 + 70 * 60000),
+    testPush(),
+  ];
+  const sw = readFileSync(new URL('../site/sw.js', import.meta.url), 'utf8');
+  const kinds = new Set();
+  for (const m of all) {
+    assert.ok(m, 'повідомлення є');
+    assert.ok(PUSH_ICONS[m.icon], `вид іконки «${m.icon}»`);
+    kinds.add(m.icon);
+    for (const l of ['uk', 'ru', 'pl', 'en']) {
+      const d = pushData(m, l);
+      assert.ok(d.emoji, `смайлик відділено: ${l} ${d.title}`);
+      assert.doesNotMatch(d.title, /^\p{Extended_Pictographic}/u, d.title);
+      assert.ok(d.title.length > 3);
+    }
+  }
+  assert.equal(kinds.size, Object.keys(PUSH_ICONS).length, 'усі іконки використовуються');
+  for (const k of Object.keys(PUSH_ICONS)) {
+    for (const f of [`push/${k}.png`, `push/b-${k}.png`]) {
+      assert.ok(existsSync(new URL('../site/' + f, import.meta.url)), f);
+      assert.ok(sw.includes(`'${f}'`), 'у FILES: ' + f);
+    }
+  }
+  // Старий формат (без смайлика) не ламається
+  assert.deepEqual(pushData({ title: 'Привіт', body: 'b', url: './x', tag: 't' }), { title: 'Привіт', emoji: '', icon: '', body: 'b', url: './x', tag: 't' });
 });

@@ -34,6 +34,7 @@ export function noticePush(n) {
     url: goUrl({ notice: n.id }),
     tag: 'notice-' + n.id,
     type: 'notice',
+    icon: n.important ? 'important' : 'notice',
   }, ({ T }) => ({
     title: `${n.important ? T('❗ Важливе оголошення') : T('📢 Нове оголошення')} · ${n.byName || T('керівник')}`,
     body: cut(n.text || '', 180),
@@ -51,6 +52,7 @@ export function taskCreatedPush(ev, project, users) {
     url: goUrl({ tab: 'calendar', date: ev.date, project: ev.project }),
     tag: 'task-' + ev.id,
     type: 'task',
+    icon: 'task',
   }, ({ T, when }) => ({
     title: T('🚐 Потрібен водій: {0}', cut(ev.title, 60)),
     body: [when(ev), ev.people ? T('{0} люд.', ev.people) : '', project.name, ev.byName ? T('від {0}', ev.byName) : ''].filter(Boolean).join(' · '),
@@ -66,7 +68,7 @@ export function dayOffPush(ev, project, users, managers = []) {
     ...(project.hr || []), ...(project.leads || []), ...managers,
   ])].filter((u) => u && u !== ev.by);
   if (!uids.length) return null;
-  return msg({ uids, url: goUrl({ tab: 'calendar', date: ev.date, project: ev.project }), tag: 'off-' + ev.id, type: 'off' }, ({ T, days }) => ({
+  return msg({ uids, url: goUrl({ tab: 'calendar', date: ev.date, project: ev.project }), tag: 'off-' + ev.id, type: 'off', icon: 'off' }, ({ T, days }) => ({
     title: T('🏖 {0} — вихідний', ev.byName || T('Водій')),
     body: [days(ev), ev.title, project.name].filter(Boolean).join(' · '),
   }));
@@ -79,6 +81,7 @@ const STEP = {
   done: (T, n) => T('✔️ {0} виконав(ла) завдання', n),
   open: (T, n) => T('↩️ {0} відмовився(лась) від завдання', n),
 };
+const STEP_ICON = { taken: 'taken', onway: 'onway', done: 'done', open: 'declined' };
 export function taskStepPush(before, after, managers = []) {
   const was = before.status || 'open', now = after.status || 'open';
   if (!after.need || was === now || !STEP[now]) return null;
@@ -91,6 +94,7 @@ export function taskStepPush(before, after, managers = []) {
     url: goUrl({ tab: 'calendar', date: after.date, project: after.project }),
     tag: 'task-' + after.id,
     type: 'step',
+    icon: STEP_ICON[now],
   }, ({ T, when }) => ({
     title: STEP[now](T, driverName || T('Водій')),
     body: `${cut(after.title, 80)} · ${when(after)}`,
@@ -105,6 +109,7 @@ export function pendingUserPush(user, managers) {
     url: goUrl({ tab: 'manager' }),
     tag: 'pending-' + user.id,
     type: 'pending',
+    icon: 'pending',
   }, ({ T }) => ({
     title: T('👤 Новий користувач чекає підтвердження'),
     body: [user.name, user.email].filter(Boolean).join(' · '),
@@ -146,14 +151,14 @@ export function tomorrowReminders(events, projects, users, tomorrow) {
     const info = (T) => [e.people ? T('{0} люд.', e.people) : '', p?.name, e.note ? cut(e.note, 60) : ''].filter(Boolean).join(' · ');
     const url = goUrl({ tab: 'calendar', date: e.date, project: e.project });
     if ((status === 'taken' || status === 'onway') && e.driver) {
-      out.push(msg({ uids: [e.driver], url, tag: 'remind-' + e.id, type: 'remind' }, ({ T, at }) => ({
+      out.push(msg({ uids: [e.driver], url, tag: 'remind-' + e.id, type: 'remind', icon: 'remind' }, ({ T, at }) => ({
         title: e.time ? T('⏰ Завтра {0} — {1}', at(e.time), cut(e.title, 50)) : T('⏰ Завтра — {0}', cut(e.title, 50)),
         body: info(T),
       })));
     } else if (status === 'open' && p) {
       const uids = (p.members || []).filter((u) => drivers.has(u));
       if (uids.length) {
-        out.push(msg({ uids, url, tag: 'remind-' + e.id, type: 'remind' }, ({ T, at }) => ({
+        out.push(msg({ uids, url, tag: 'remind-' + e.id, type: 'remind', icon: 'remind' }, ({ T, at }) => ({
           title: T('⏰ Завтра потрібен водій: {0}', cut(e.title, 50)),
           body: [at(e.time), info(T)].filter(Boolean).join(' · '),
         })));
@@ -179,7 +184,7 @@ export function monthlyReminders(events, projects, users, today) {
     if (!p || !monthlyOn(e, today)) continue;
     const uids = (p.members || []).filter((u) => drivers.has(u));
     if (!uids.length) continue;
-    out.push(msg({ uids, url: goUrl({ tab: 'driver' }), tag: `month-${e.id}-${today}`, type: 'remind' }, ({ T, at }) => ({
+    out.push(msg({ uids, url: goUrl({ tab: 'driver' }), tag: `month-${e.id}-${today}`, type: 'remind', icon: 'monthly' }, ({ T, at }) => ({
       title: T('🔁 Сьогодні: {0}', cut(e.title, 60)),
       body: [at(e.time), e.note ? cut(e.note, 120) : '', p.name].filter(Boolean).join(' · '),
     })));
@@ -193,7 +198,7 @@ export function kmReminders(shifts, hasOdo, now) {
   const from = now - 90 * 60000, to = now - 60 * 60000;
   return shifts
     .filter((s) => s.end == null && s.start >= from && s.start < to && !hasOdo(s.uid, warsawKey(s.start)))
-    .map((s) => msg({ uids: [s.uid], url: goUrl({ tab: 'mileage' }), tag: 'km-' + s.uid, type: 'km' }, ({ T }) => ({
+    .map((s) => msg({ uids: [s.uid], url: goUrl({ tab: 'mileage' }), tag: 'km-' + s.uid, type: 'km', icon: 'km' }, ({ T }) => ({
       title: T('⛽ Впиши кілометраж за сьогодні'),
       body: T('Зміна вже йде годину, а кілометраж на початок дня не вписано.'),
     })));
@@ -202,5 +207,16 @@ export function kmReminders(shifts, hasOdo, now) {
 // Тестове сповіщення на щойно увімкнений пристрій (або за кнопкою «Надіслати тест»)
 export function testPush(id = 'uk') {
   const { T } = lang(id);
-  return { title: T('✅ Сповіщення працюють'), body: T('Так виглядатимуть оголошення, завдання й нагадування Driver-Aps.'), url: './', tag: 'test', type: 'test' };
+  return { title: T('✅ Сповіщення працюють'), body: T('Так виглядатимуть оголошення, завдання й нагадування Driver-Aps.'), url: './', tag: 'test', type: 'test', icon: 'test' };
+}
+
+// ---------- Що летить на телефон ----------
+// Заголовки в перекладах починаються зі смайлика (📢, 🚐, 🏖…). На телефон шлемо його окремо:
+// Android і ПК показують замість нього нашу іконку (site/push/<icon>.png), а iPhone (там своєї
+// іконки в сповіщенні не буває — лише значок апки) ставить смайлик назад на початок заголовка.
+const EMOJI = /^(\p{Extended_Pictographic}\uFE0F?)\s*/u;
+export function pushData(m, langId = 'uk') {
+  const { title = '', body = '' } = m.text ? m.text(langId) : m;
+  const e = EMOJI.exec(title);
+  return { title: e ? title.slice(e[0].length) : title, emoji: e ? e[1] : '', icon: m.icon || '', body: body || '', url: m.url || './', tag: m.tag || '' };
 }
