@@ -309,3 +309,9 @@ html.theme-light .cal-special { background: #f8fafc; border-color: var(--line); 
 .td-special small { color: var(--muted); font-size: 13.5px; }
 .hd-preview { margin: -2px 0 10px 32px; font-size: 13.5px; font-weight: 600; color: var(--c-green); }
 .hd-preview[hidden] { display: none; }
+
+/* Конверт сповіщень: свята й зарплата */
+.ii-party { --t1: #f87171; --t2: #dc2626; }
+.ii-ban { --t1: #fbbf24; --t2: #d97706; }
+.ii-clock { --t1: #60a5fa; --t2: #2563eb; }
+.ii-cash { --t1: #4ade80; --t2: #16a34a; }

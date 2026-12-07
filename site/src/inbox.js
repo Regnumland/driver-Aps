@@ -1,4 +1,4 @@
-// Конвертик сповіщень угорі праворуч: нові й змінені події, нагадування «сьогодні / завтра»,
+// Конвертик сповіщень угорі праворуч: нові й змінені події, свята й зарплата, нагадування «сьогодні / завтра»,
 // «тебе додали до проєкту», (керівнику) нові користувачі. Що прочитано — пам'ятає цей пристрій.
 import * as feed from './feed.js';
 import { buildItems, isUnread, trackJoins } from './inbox-calc.js';
@@ -45,7 +45,7 @@ export function startInbox(profile) {
       const next = trackJoins(seen, st.projects.map((p) => p.id));
       if (JSON.stringify(next) !== JSON.stringify(seen)) { seen = next; save(); }
     }
-    items = buildItems({ uid, role: st.user.role, projects: st.projects, events: st.events, users: st.users, notices: st.notices, joined: seen.joined, since: seen.since });
+    items = buildItems({ uid, role: st.user.role, projects: st.projects, events: st.events, users: st.users, notices: st.notices, holidays: st.holidays, joined: seen.joined, since: seen.since });
     render();
   });
 }

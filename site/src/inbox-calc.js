@@ -4,13 +4,14 @@
 // Елемент: { id, at, icon, text, sub, go: { tab, date?, project? } }
 import { dayKey } from './mileage-calc.js';
 import { keyToDate, peopleText, occursOn } from './calendar-calc.js';
+import { appliesTo, holidaysByDate, isPay } from './holiday-calc.js';
 import { T, LOCALE } from './i18n.js';
 
 const DAY = 86400000;
 const dateFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'long' });
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export function buildItems({ uid, role, projects = [], events = [], users = [], notices = [], joined = {}, since = 0, now = Date.now() }) {
+export function buildItems({ uid, role, projects = [], events = [], users = [], notices = [], holidays = [], joined = {}, since = 0, now = Date.now() }) {
   const items = [];
   const proj = new Map(projects.map((p) => [p.id, p]));
   const today = dayKey(now);
@@ -59,6 +60,43 @@ export function buildItems({ uid, role, projects = [], events = [], users = [], 
         text: `${when}: ${e.title}${e.time ? T(' о {0}', e.time) : ''}`,
         sub: [e.people ? peopleText(e.people) : '', proj.get(e.project)?.name].filter(Boolean).join(' · '), go: { ...go, date: soon },
       });
+    }
+  }
+
+  // Особливі дні (свято / не працюємо / короткий день / зарплата) — як у пуш-сповіщеннях:
+  // уся фірма — усім; проєкт — його людям і адміністратору; вибрані люди — їм; автору — завжди
+  const mine = (h) => h.notify && (h.by === uid || h.scope === 'all'
+    || (h.scope === 'project' && (appliesTo(h, uid, projects) || role === 'manager'))
+    || (h.scope === 'people' && (h.people || []).includes(uid)));
+  const hs = holidays.filter(mine);
+  const scopeOf = (h) => (h.scope === 'all' ? T('уся фірма') : proj.get(h.project)?.name || '');
+  const dayText = (k) => cap(dateFmt.format(keyToDate(k)));
+  const range = (h) => (h.dateTo && h.dateTo > h.date ? `${dayText(h.date)} – ${dateFmt.format(keyToDate(h.dateTo))}` : dayText(h.date));
+  const ICON = { holiday: 'party', closed: 'ban', short: 'clock', pay: 'cash', advance: 'cash' };
+  const go = (k) => ({ tab: 'calendar', date: k });
+  // Найближчий день виплати (з перенесенням) — у межах ~2 місяців
+  const nextPay = (h) => { const m = holidaysByDate([h], today, dayKey(now + 62 * DAY), holidays); return [...m.keys()].sort()[0] || null; };
+  for (const h of hs) {
+    if (!(h.createdAt >= since)) continue;
+    if (isPay(h)) {
+      const k = nextPay(h);
+      if (!k) continue;
+      items.push({ id: `hol-${h.id}`, at: h.createdAt, icon: 'cash', text: (h.kind === 'pay' ? T('Зарплата: {0}', dayText(k)) : T('Аванс: {0}', dayText(k))),
+        sub: [h.repeat === 'month' ? T('щомісяця, {0} числа', Number(h.date.slice(8))) : '', h.note, scopeOf(h)].filter(Boolean).join(' · '), go: go(k) });
+      continue;
+    }
+    items.push({ id: `hol-${h.id}`, at: h.createdAt, icon: ICON[h.kind],
+      text: h.kind === 'holiday' ? T('Свято: {0}', h.title) : h.kind === 'closed' ? T('Не працюємо: {0}', h.title) : T('Короткий день — до {0}', h.until),
+      sub: [range(h), h.kind === 'short' ? h.title : '', scopeOf(h)].filter(Boolean).join(' · '), go: go(h.date) });
+  }
+  // Сьогодні / завтра
+  for (const [k, isToday] of [[today, true], [tomorrow, false]]) {
+    for (const h of holidaysByDate(hs, k, k, holidays).get(k) || []) {
+      const t = isToday
+        ? { holiday: T('Сьогодні свято — {0}', h.title), closed: T('Сьогодні не працюємо — {0}', h.title), short: T('Сьогодні короткий день — до {0}', h.until), pay: T('Сьогодні зарплата'), advance: T('Сьогодні аванс') }
+        : { holiday: T('Завтра свято — {0}', h.title), closed: T('Завтра не працюємо — {0}', h.title), short: T('Завтра короткий день — до {0}', h.until), pay: T('Завтра зарплата'), advance: T('Завтра аванс') };
+      items.push({ id: `hsoon-${h.id}-${k}`, at: Math.max(startToday, isToday ? 0 : startToday - 5 * 3600e3, h.createdAt || 0), icon: ICON[h.kind], text: t[h.kind],
+        sub: [isPay(h) ? h.note : h.kind === 'short' ? h.title : '', scopeOf(h)].filter(Boolean).join(' · '), go: go(k) });
     }
   }
 

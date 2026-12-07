@@ -61,3 +61,29 @@ test('оголошення в конвертику: непрочитане, до
   assert.equal(isUnread(items[0], seen), true);
   assert.equal(isUnread(items[1], seen), false);
 });
+
+test('свята й зарплата в конверті: нові, сьогодні / завтра; кому — як у пушах', () => {
+  const now = new Date(2026, 11, 11, 10).getTime(); // пт, 11 грудня
+  const projects = [{ id: 'p1', name: 'Струмет', members: ['me'] }, { id: 'p2', name: 'Млешна', members: ['x'] }];
+  const holidays = [
+    { id: 'xmas', kind: 'holiday', title: 'Різдво', date: '2026-12-25', dateTo: '2026-12-26', scope: 'all', notify: true, by: 'boss', createdAt: now - 3600e3 },
+    { id: 'pay', kind: 'pay', title: '', date: '2026-12-12', repeat: 'month', scope: 'all', notify: true, note: 'на картку', by: 'boss', createdAt: now - 7200e3 },
+    { id: 'p2c', kind: 'closed', title: 'Інше', date: '2026-12-11', scope: 'project', project: 'p2', notify: true, by: 'boss', createdAt: now - 7200e3 },
+    { id: 'quiet', kind: 'holiday', title: 'Тихо', date: '2026-12-20', scope: 'all', notify: false, by: 'boss', createdAt: now - 7200e3 },
+  ];
+  const items = buildItems({ uid: 'me', role: 'driver', projects, holidays, now, since: 0 });
+  const t = Object.fromEntries(items.map((i) => [i.id, i.text]));
+  assert.equal(t['hol-xmas'], 'Свято: Різдво');
+  assert.match(t['hol-pay'], /^Зарплата: Сб, 12 грудня$/);
+  assert.equal(t['hsoon-pay-2026-12-12'], 'Завтра зарплата');
+  assert.ok(!('hol-p2c' in t) && !('hsoon-p2c-2026-12-11' in t), 'чужий проєкт — ні');
+  assert.ok(!('hol-quiet' in t), 'без сповіщення — ні');
+  assert.equal(items.find((i) => i.id === 'hol-pay').icon, 'cash');
+  assert.deepEqual(items.find((i) => i.id === 'hol-xmas').go, { tab: 'calendar', date: '2026-12-25' });
+  // адміністратор бачить і проєктний, сьогодні
+  const boss = buildItems({ uid: 'boss', role: 'manager', projects, holidays, now, since: 0 }).map((i) => i.text);
+  assert.ok(boss.includes('Сьогодні не працюємо — Інше'));
+  // старіші за «since» — без «нових», але «сьогодні / завтра» лишаються
+  const later = buildItems({ uid: 'me', role: 'driver', projects, holidays, now, since: now }).map((i) => i.id);
+  assert.ok(!later.includes('hol-pay') && later.includes('hsoon-pay-2026-12-12'));
+});
