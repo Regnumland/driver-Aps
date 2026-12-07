@@ -219,13 +219,13 @@ test('неробочі дні: кому, тексти, напередодні; �
   const xmas = { id: 'x1', kind: 'holiday', title: 'Різдво', date: '2026-12-25', dateTo: '2026-12-26', scope: 'all', notify: true, by: 'boss', byName: 'Денис' };
   assert.deepEqual(holidayUids(xmas, [p], users).sort(), ['L', 'a', 'b', 'boss', 'e', 'h']);
   const m = holidayPush(xmas, [p], users);
-  assert.ok(!m.uids.includes('boss'), 'не автору');
+  assert.ok(m.uids.includes('boss'), 'і автору');
   assert.match(m.title, /^🎉 Свято: .*25.*26.* — Різдво$/);
   assert.match(m.body, /уся фірма · додав\(ла\) Денис/);
   assert.equal(m.icon, 'holiday');
   assert.equal(pushData(m, 'en').title.startsWith('Holiday'), true);
   const closed = { ...xmas, id: 'c', kind: 'closed', title: 'Немає замовлень', scope: 'project', project: 'p1', by: 'L', byName: 'Лена' };
-  assert.deepEqual(holidayPush(closed, [p], users).uids.sort(), ['a', 'boss', 'e', 'h']); // люди проєкту + адміністратор, не автор, не вимкнені
+  assert.deepEqual(holidayPush(closed, [p], users).uids.sort(), ['L', 'a', 'boss', 'e', 'h']); // люди проєкту + адміністратор + автор, не вимкнені
   const people = { ...closed, id: 'pp', scope: 'people', people: ['a', 'x'] };
   assert.deepEqual(holidayUids(people, [p], users), ['a']);
   assert.equal(holidayPush({ ...xmas, notify: false }, [p], users), null);
@@ -245,7 +245,7 @@ test('неробочі дні: кому, тексти, напередодні; �
   const now = holidayPush(sat, [p], users, [], '2026-12-07');
   assert.match(now.title, /^💰 Зарплата: сб, 12 грудня$/);
   assert.equal(now.body, 'щомісяця, 12 числа · на картку · уся фірма · додав(ла) Денис');
-  assert.ok(!now.uids.includes('boss'));
+  assert.ok(now.uids.includes('boss'), 'автор теж отримує');
   assert.equal(now.icon, 'pay');
   assert.match(holidayPush({ ...sat, move: true }, [p], users, [], '2026-12-07').title, /пт, 11 грудня/);
   assert.match(holidayPush({ ...sat, kind: 'advance' }, [p], users, [], '2026-12-13').title, /^💰 Аванс: .*12 січня$/);

@@ -279,10 +279,11 @@ export function nextPayDay(h, fromKey, holidays = []) {
   return null;
 }
 
-// Щойно додали неробочий день чи зарплату (з позначкою «надіслати сповіщення») — тим, кого стосується, крім автора
+// Щойно додали неробочий день чи зарплату (з позначкою «надіслати сповіщення») — тим, кого стосується,
+// і автору (підтвердження, що розіслано)
 export function holidayPush(h, projects, users, holidays = [], today = warsawKey(Date.now())) {
   if (!h.notify) return null;
-  const uids = holidayUids(h, projects, users).filter((u) => u !== h.by);
+  const uids = [...new Set([...holidayUids(h, projects, users), h.by].filter(Boolean))];
   if (!uids.length) return null;
   if (isPayKind(h)) {
     const next = nextPayDay(h, today, [...holidays, h]);
