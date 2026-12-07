@@ -172,7 +172,8 @@ const BACKUP = ['users', 'shifts', 'mileage', 'projects', 'events', 'notices', '
 export const weeklyBackup = onSchedule({ schedule: '0 3 * * 0', timeZone: TZ, memory: '512MiB', timeoutSeconds: 300 }, async () => {
   const data = {};
   for (const c of BACKUP) data[c] = await all(c);
-  const bucket = getStorage().bucket();
+  // Сховище — явно (створене 07.12.2026, europe-central2); STORAGE_BUCKET — якщо колись зміниться
+  const bucket = getStorage().bucket(process.env.STORAGE_BUCKET || 'driver-aps.firebasestorage.app');
   const name = `backups/${warsawKey(Date.now())}.json`;
   await bucket.file(name).save(JSON.stringify({ at: Date.now(), data }), { contentType: 'application/json', resumable: false });
   const [files] = await bucket.getFiles({ prefix: 'backups/' });
