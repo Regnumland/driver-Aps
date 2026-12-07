@@ -244,3 +244,66 @@ html.theme-light .td-tl-card { background: #fff; border-color: rgba(15, 23, 42, 
 .td-cnt.on { background: rgba(34, 197, 94, .18); color: var(--c-green); }
 .td-projects .chip.on .td-cnt { background: rgba(255, 255, 255, .22); color: #fff; }
 @media (min-width: 900px) { .td-projects { flex-wrap: wrap; overflow: visible; margin: -4px 0 16px; padding: 0; } }
+
+/* ---------- Календар: значки замість кружечків (однакового розміру), особливі дні ---------- */
+.cal-d .dots { height: 14px; gap: 2px; flex-wrap: nowrap; justify-content: center; max-width: 100%; padding: 0 2px; }
+.cal-d .dots svg.i { width: 13px; height: 13px; stroke-width: 2.3; flex: none; }
+.cal-d.sel .dots svg.i { color: #fff !important; }
+.cal-d .dots em { font-size: 10px; letter-spacing: -.02em; }
+/* Свято — червоний день; не працюємо — смужки; короткий день — пунктир; зарплата — зелена рамка */
+.cal-d.hol { background: linear-gradient(160deg, rgba(239, 68, 68, .34), rgba(239, 68, 68, .14)); border-color: rgba(248, 113, 113, .65); }
+.cal-d.hol .n { color: #fecaca; }
+.cal-d.nowork { background: repeating-linear-gradient(135deg, rgba(245, 158, 11, .26) 0 5px, rgba(245, 158, 11, .08) 5px 10px); border-color: rgba(251, 191, 36, .6); }
+.cal-d.nowork .n { color: #fde68a; }
+.cal-d.short { border: 1.5px dashed rgba(96, 165, 250, .85); }
+.cal-d.pay { border-color: rgba(74, 222, 128, .7); background: linear-gradient(160deg, rgba(34, 197, 94, .22), rgba(34, 197, 94, .06)); }
+html.theme-light .cal-d.hol { background: #fee2e2; border-color: #fca5a5; }
+html.theme-light .cal-d.hol .n { color: #b91c1c; }
+html.theme-light .cal-d.nowork { background: repeating-linear-gradient(135deg, #fde68a 0 5px, #fffbeb 5px 10px); border-color: #f59e0b; }
+html.theme-light .cal-d.nowork .n { color: #92400e; }
+html.theme-light .cal-d.pay { background: #dcfce7; border-color: #4ade80; }
+.cal-d.sel.hol, .cal-d.sel.nowork, .cal-d.sel.pay, .cal-d.sel.short,
+html.theme-light .cal-d.sel.hol, html.theme-light .cal-d.sel.nowork, html.theme-light .cal-d.sel.pay { background: var(--accent); border-color: var(--accent); }
+.cal-d.sel .n { color: #fff !important; }
+/* Що означають значки */
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 12px 2px 0; font-size: 12.5px; color: var(--muted); }
+.cal-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.cal-legend svg.i { width: 14px; height: 14px; flex: none; }
+/* Особливі дні місяця */
+.cal-special { margin: 12px 0 0; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, .04); border: 1px solid var(--glass-line); display: grid; gap: 2px; }
+html.theme-light .cal-special { background: #f8fafc; border-color: var(--line); }
+.cal-special[hidden] { display: none; }
+.hd-row-h { font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.hd-row { display: flex; gap: 10px; align-items: center; padding: 6px 0; background: none; border: 0; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.hd-row-d { min-width: 50px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.hd-row svg.i { width: 16px; height: 16px; flex: none; }
+.hd-row-text { flex: 1; min-width: 0; }
+/* Запис особливого дня в списку дня */
+.cal-ev.hd-ev { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 18%, transparent), transparent 75%); }
+.cal-ev.hd-ev .hd-what { display: flex; gap: 8px; align-items: center; font-size: 16px; }
+.hd-i { display: inline-flex; flex: none; }
+.hd-i svg.i { width: 18px; height: 18px; }
+.cal-ev.hd-ev.link { cursor: pointer; }
+/* Вікно «Неробочий день» / «Зарплата» */
+#hdDlg h3 .hd-ico svg.i { width: 22px; height: 22px; }
+.hd-kinds { display: flex; margin-bottom: 12px; }
+.hd-kinds button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px; font-size: 13px; line-height: 1.15; white-space: nowrap; }
+.hd-kinds button[hidden] { display: none; }
+.hd-kinds button svg.i { width: 20px; height: 20px; }
+#hdScope { display: flex; margin-bottom: 12px; }
+#hdScope button { flex: 1; white-space: normal; line-height: 1.15; padding-left: 4px; padding-right: 4px; }
+#hdScope button[hidden] { display: none; }
+.hd-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.hd-people[hidden] { display: none; }
+.hd-people .chip.on { background: var(--grad-accent); color: #fff; border-color: transparent; }
+@media (max-width: 600px) {
+  .cal-day .cal-btns { flex-wrap: wrap; }
+}
+
+/* «Сьогодні»: плашка особливого дня */
+.td-special { display: flex; gap: 14px; align-items: center; margin: 0 0 14px; padding: 14px 16px; border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); background: linear-gradient(150deg, color-mix(in srgb, var(--c) 26%, transparent), color-mix(in srgb, var(--c) 6%, transparent)); }
+.td-special-ico { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--c) 22%, transparent); }
+.td-special-ico svg.i { width: 26px; height: 26px; }
+.td-special b { display: block; font-size: 17px; }
+.td-special small { color: var(--muted); font-size: 13.5px; }

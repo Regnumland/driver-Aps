@@ -4,6 +4,8 @@ import * as cloud from './cloud.js';
 import * as feed from './feed.js';
 import { buildToday } from './today-calc.js';
 import { COLORS } from './calendar-calc.js';
+import { visibleHolidays, KINDS } from './holiday-calc.js';
+import { headText, scopeText, kindIcon } from './holidays.js';
 import { startOfDay, hm, breakMs } from './time.js';
 import { editedShift } from './shift-edit.js';
 import { openProfile } from './profile.js';
@@ -166,7 +168,7 @@ function tlItem(it) {
   return row;
 }
 
-const PILL = { on: ['ok', T('у дорозі')], break: ['warn', '☕ ' + T('перерва')], done: ['off', T('закінчив(ла)')], off: ['off', '🏖 ' + T('вихідний')], idle: ['off', T('ще не почав(ла)')] };
+const PILL = { on: ['ok', T('у дорозі')], break: ['warn', '☕ ' + T('перерва')], done: ['off', T('закінчив(ла)')], off: ['off', '🏖 ' + T('вихідний')], idle: ['off', T('ще не почав(ла)')], holiday: ['red', T('свято')] };
 function teamRow(t) {
   const row = el('div', 'td-person');
   row.tabIndex = 0;
@@ -178,12 +180,14 @@ function teamRow(t) {
     sub = (t.state === 'break' ? T('перерва') : T('з {0}', from)) + (t.plate ? ' · ' + t.plate : '');
   }
   else if (t.state === 'off') sub = t.off?.title || T('вихідний');
+  else if (t.state === 'holiday') sub = t.hol.title;
   else if (t.state === 'done') sub = T('сьогодні {0}', hm(t.hours));
   else sub = t.lastDone ? T('востаннє {0}', dayFmt.format(t.lastDone.start)) : T('ще не почав(ла)');
   info.append(el('b', '', t.name + (t.kind === 'emp' ? ' · ' + T('працівник') : '')), el('small', 'muted', sub));
   const right = el('div', 'td-person-right');
   let [cls, txt] = PILL[t.state];
-  if (t.long) { cls = 'red'; txt = T('забув закінчити?'); } else if (t.noKm && t.active) { cls = 'warn'; txt = T('км ⚠'); }
+  if (t.long) { cls = 'red'; txt = T('забув закінчити?'); } else if (t.noKm && t.active) { cls = 'warn'; txt = T('км ⚠'); } else if (t.onHoliday) { cls = 'vio'; txt = T('працює у свято'); }
+  if (t.state === 'holiday' && t.hol.kind === 'closed') { cls = 'warn'; txt = T('не працюємо'); }
   right.append(el('span', 'pill ' + cls, txt), el('div', 'td-hours', t.hours >= 60000 ? hhmm(t.hours) : '—'));
   row.append(av(t.name, t.photo, state), info, right);
   row.addEventListener('click', () => openPerson(t.uid));
@@ -198,7 +202,8 @@ export function render() {
   // Вибраного проєкту немає в списку (ще вантажиться, видалили, змінився доступ) — показуємо всі, вибір не стираємо
   const project = projects.find((p) => p.id === projId) || null;
   const sel = project ? project.id : '';
-  const base = { users: st.users, shifts, mileage, events: st.events, now: Date.now() };
+  const holidays = visibleHolidays(st.holidays, { uid: me.uid, role: me.role, projects });
+  const base = { users: st.users, shifts, mileage, events: st.events, now: Date.now(), holidays, projects };
   const d = buildToday({ ...base, project });
   const view = $('todayView');
   const now = new Date();
@@ -250,7 +255,7 @@ export function render() {
   grid.append(left, rightCol);
   const chips = projects.length > 1 ? projectChips(projects, base, sel) : null;
   const was = view.querySelector('.td-projects')?.scrollLeft;
-  view.replaceChildren(...[head, chips, grid].filter(Boolean));
+  view.replaceChildren(...[head, ...d.stats.special.map(specialBanner), chips, grid].filter(Boolean));
   if (chips) {
     // Гортання кнопок лишається, де було; вперше — щоб було видно вибраний проєкт (лише вбік, сторінка не стрибає)
     if (was != null) chips.scrollLeft = was;
@@ -259,6 +264,22 @@ export function render() {
       if (on && on.offsetLeft + on.offsetWidth > chips.clientWidth) chips.scrollLeft = on.offsetLeft - 16;
     }
   }
+}
+
+// Плашка вгорі: «Сьогодні свято — Різдво» / «Сьогодні не працюємо» / «Сьогодні короткий день — до 14:00» / «Сьогодні зарплата»
+function specialBanner(h) {
+  const box = el('div', 'td-special k-' + h.kind);
+  box.style.setProperty('--c', KINDS[h.kind].color);
+  const tile = el('span', 'td-special-ico');
+  tile.append(kindIcon(h.kind));
+  const text = el('div');
+  const title = h.kind === 'holiday' ? T('Сьогодні свято — {0}', h.title)
+    : h.kind === 'closed' ? T('Сьогодні не працюємо — {0}', h.title)
+      : h.kind === 'short' ? T('Сьогодні короткий день — до {0}', h.until)
+        : h.kind === 'pay' ? T('Сьогодні зарплата') : T('Сьогодні аванс');
+  text.append(el('b', '', title), el('small', '', [h.kind === 'short' ? h.title : '', scopeText(h), h.note || ''].filter(Boolean).join(' · ') || headText(h)));
+  box.append(tile, text);
+  return box;
 }
 
 // Ряд кнопок «Усі · Проєкт…» з кількістю людей на зміні

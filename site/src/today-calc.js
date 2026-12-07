@@ -8,13 +8,15 @@ import { workInRange, startOfDay } from './time.js';
 import { hasOdoOn, dayKey } from './mileage-calc.js';
 import { occursOn, isOff, isMonthly } from './calendar-calc.js';
 import { LONG_SHIFT } from './shift-edit.js';
+import { holidaysByDate, appliesTo, isNoWork } from './holiday-calc.js';
 
 const minutes = (hhmm) => { const [h, m] = (hhmm || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
 
 // users: люди, яких бачить цей користувач (адміністратор — усі, керівник проєкту — свої)
 // project: вибраний проєкт (null — усі): лише його водії й працівники та його події
 export const inProject = (p, uid) => !!p && ((p.members || []).includes(uid) || (p.emps || []).includes(uid));
-export function buildToday({ users = [], shifts = [], mileage = [], events: allEvents = [], now = Date.now(), project = null }) {
+// holidays — особливі дні, які бачить цей користувач; projects — його проєкти (кого стосується день)
+export function buildToday({ users = [], shifts = [], mileage = [], events: allEvents = [], now = Date.now(), project = null, holidays = [], projects = [] }) {
   const today0 = +startOfDay(new Date(now));
   const todayKey = dayKey(now);
   // Команда: водії й працівники з доступом (без кадрів, керівників і адміністраторів)
@@ -24,6 +26,9 @@ export function buildToday({ users = [], shifts = [], mileage = [], events: allE
 
   // Вихідні сьогодні (за автором події)
   const offToday = new Map();
+  // Особливі дні сьогодні (зарплату з вихідного переносить holiday-calc, тому всі дні — для перенесення)
+  const special = holidaysByDate(holidays, todayKey, todayKey).get(todayKey) || [];
+  const noWorkFor = (uid) => special.find((h) => isNoWork(h) && appliesTo(h, uid, projects)) || null;
   // (вихідний — подія людини в будь-якому її проєкті)
   for (const e of allEvents) if (isOff(e) && occursOn(e, todayKey)) offToday.set(e.by, e);
 
@@ -39,11 +44,13 @@ export function buildToday({ users = [], shifts = [], mileage = [], events: allE
     let state = 'idle';
     if (active) state = onBreak ? 'break' : 'on';
     else if (list.some((s) => s.start >= today0)) state = 'done';
+    else if (noWorkFor(u.id)) state = 'holiday';
     else if (offToday.has(u.id)) state = 'off';
     const long = !!active && now - active.start > LONG_SHIFT;
     const noKm = workedToday && !hasOdoOn(kmToday, today0);
+    const hol = noWorkFor(u.id);
     return { uid: u.id, name: u.name || '', photo: u.photo || null, kind: u.kind || '', state, active, hours, long, noKm,
-      plate: odo?.plate || '', lastDone, off: offToday.get(u.id) || null };
+      plate: odo?.plate || '', lastDone, off: offToday.get(u.id) || null, hol, onHoliday: !!hol && (state === 'on' || state === 'break' || state === 'done') };
   });
 
   // Завдання й події сьогодні
@@ -56,6 +63,8 @@ export function buildToday({ users = [], shifts = [], mileage = [], events: allE
     tasksDone: tasks.filter((e) => e.status === 'done').length,
     tasksOpen: tasks.filter((e) => (e.status || 'open') === 'open').length,
     off: team.filter((t) => t.state === 'off').map((t) => t.name),
+    // Плашки вгорі: свято / не працюємо / короткий день / зарплата — для всієї фірми чи вибраного проєкту
+    special: special.filter((h) => !project || h.scope === 'all' || h.project === project.id),
   };
 
   // Потребує уваги
@@ -89,7 +98,7 @@ export function buildToday({ users = [], shifts = [], mileage = [], events: allE
   for (const it of timeline) it.past = (it.at ?? today0) <= now;
 
   // Порядок у команді: проблеми, на зміні, перерва, закінчили, вихідний, не почали
-  const rank = (t) => (t.long ? 0 : t.state === 'on' ? (t.noKm ? 1 : 2) : t.state === 'break' ? 3 : t.state === 'done' ? 4 : t.state === 'off' ? 5 : 6);
+  const rank = (t) => (t.long ? 0 : t.state === 'on' ? (t.noKm ? 1 : 2) : t.state === 'break' ? 3 : t.state === 'done' ? 4 : t.state === 'off' ? 5 : t.state === 'holiday' ? 6 : 7);
   team.sort((a, b) => rank(a) - rank(b) || (a.name || '').localeCompare(b.name || '', 'uk'));
   return { stats, attention, timeline, team, todayKey, now };
 }

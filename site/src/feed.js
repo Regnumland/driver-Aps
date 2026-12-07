@@ -2,7 +2,7 @@
 // Один набір підписок на всю апку — їх використовують календар, проєкти і сповіщення.
 import * as cloud from './cloud.js';
 
-export const state = { user: null, projects: [], events: [], users: [], notices: [], cars: [], carKm: [], error: null, loaded: false };
+export const state = { user: null, projects: [], events: [], users: [], notices: [], cars: [], carKm: [], holidays: [], error: null, loaded: false };
 const subs = new Set();
 let stops = [], stopEvents = null, eventsFor = '', stopCarKm = null, carKmFor = '';
 
@@ -54,6 +54,8 @@ export function startFeed(profile) {
     }, (e) => console.error(e)));
   }
   stops.push(cloud.watchNotices(profile.uid, profile.role, (list) => { state.notices = list; emit(); }, (e) => console.error(e)));
+  // Особливі дні (неробочі, зарплата) — усім; помилку (напр., ще не оновлені правила) — лише в консоль
+  stops.push(cloud.watchHolidays((list) => { state.holidays = list; emit(); }, (e) => console.warn('holidays', e)));
   emit();
 }
 
@@ -62,7 +64,7 @@ export function stopFeed() {
   stopEvents?.();
   stopCarKm?.();
   stops = []; stopEvents = null; eventsFor = ''; stopCarKm = null; carKmFor = '';
-  Object.assign(state, { user: null, projects: [], events: [], users: [], notices: [], cars: [], carKm: [], error: null, loaded: false });
+  Object.assign(state, { user: null, projects: [], events: [], users: [], notices: [], cars: [], carKm: [], holidays: [], error: null, loaded: false });
   emit();
 }
 

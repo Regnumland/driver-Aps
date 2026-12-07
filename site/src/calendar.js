@@ -2,12 +2,14 @@
 // Водій бачить і додає події лише своїх проєктів; керівник — усіх.
 import * as cloud from './cloud.js';
 import * as feed from './feed.js';
-import { iconText } from './icons.js';
+import { iconText, svgFit } from './icons.js';
 import { STATUS, statusOf, statusText, actions } from './tasks.js';
 import { startOfMonth } from './time.js';
 import { dayKey } from './mileage-calc.js';
 import { iconText as repText } from './icons.js';
 import { COLORS, monthGrid, eventsByDate, upcoming, keyToDate, peopleText, MAX_PEOPLE, isMonthly, isOff, MAX_OFF_DAYS } from './calendar-calc.js';
+import { KINDS, visibleHolidays, holidaysByDate, expandHolidays, blocksProject } from './holiday-calc.js';
+import { initHolidays, openHoliday, holidayItem, headText, scopeText, canAddHoliday, canAddPay } from './holidays.js';
 import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -35,6 +37,17 @@ let done = [], doneFor = '', stopDone = null;
 const projById = (id) => projects.find((p) => p.id === id);
 const colorOf = (id) => COLORS[projById(id)?.color ?? 0] || COLORS[0];
 const visible = () => events.filter((e) => projById(e.project) && (!filter || e.project === filter));
+// Особливі дні (неробочі, зарплата), які видно цьому користувачу з вибраним проєктом
+const allHol = () => feed.state.holidays;
+const visHol = () => (user ? visibleHolidays(allHol(), { uid: user.uid, role: user.role, projects, filter }) : []);
+// Значок події в клітинці: вид події, колір — проєкту (вихідний — сірий)
+function evIcon(e) {
+  if (isOff(e)) return ['umbrella', 'var(--muted)'];
+  if (isMonthly(e)) return ['repeat', colorOf(e.project)];
+  const s = statusOf(e);
+  return [s ? STATUS[s].icon : 'calendar', colorOf(e.project)];
+}
+const icon = (name, color) => { const t = document.createElement('template'); t.innerHTML = svgFit(name); const n = t.content.firstChild; n.style.color = color; return n; };
 
 function showError(e) {
   console.error(e);
@@ -87,8 +100,12 @@ function render() {
       : T('Тебе ще не додано до жодного проєкту. Попроси керівника.');
   }
   $('calAdd').disabled = noProj;
+  $('calHol').hidden = !canAddHoliday();
+  $('calPay').hidden = !canAddPay();
   renderProjects();
   renderGrid();
+  renderLegend();
+  renderSpecial();
   renderDay();
   renderUpcoming();
 }
@@ -129,23 +146,23 @@ function renderGrid() {
   const today = dayKey(Date.now());
   const days = monthGrid(month);
   const map = eventsByDate(visible(), days[0].key, days.at(-1).key);
+  const hmap = holidaysByDate(visHol(), days[0].key, days.at(-1).key, allHol());
   const grid = $('calGrid');
   grid.replaceChildren();
   for (const d of days) {
     const list = map.get(d.key) || [];
-    const b = el('button', 'cal-d' + (d.inMonth ? '' : ' out') + (d.weekend ? ' we' : '') + (d.key === today ? ' today' : '') + (d.key === selected ? ' sel' : '') + (list.length ? ' has' : ''));
+    const hs = hmap.get(d.key) || [];
+    const b = el('button', 'cal-d' + (d.inMonth ? '' : ' out') + (d.weekend ? ' we' : '') + (d.key === today ? ' today' : '') + (d.key === selected ? ' sel' : '') + (list.length ? ' has' : '') + (hs.length ? ' ' + KINDS[hs[0].kind].cls : ''));
     b.type = 'button';
     b.append(el('span', 'n', String(d.day)));
+    // Значки однакового розміру: спершу особливий день, далі події; у клітинці — два, решта — «+N»
+    const marks = [...hs.map((h) => [KINDS[h.kind].icon, KINDS[h.kind].color]), ...list.map(evIcon)];
     const dots = el('span', 'dots');
-    for (const e of list.slice(0, 3)) {
-      if (isOff(e)) { dots.append(el('i', 'off')); continue; } // вихідний — сіра крапка
-      const s = el('i', isMonthly(e) ? 'rep' : '');
-      if (isMonthly(e)) s.style.borderColor = colorOf(e.project); else s.style.background = colorOf(e.project); // щомісячна — обідок
-      dots.append(s);
-    }
-    if (list.length > 3) dots.append(el('em', '', '+' + (list.length - 3)));
+    for (const [n, c] of marks.slice(0, 2)) dots.append(icon(n, c));
+    if (marks.length > 2) dots.append(el('em', '', '+' + (marks.length - 2)));
     b.append(dots);
-    b.setAttribute('aria-label', `${cap(dayFmt.format(keyToDate(d.key)))}${list.length ? T(', подій: {0}', list.length) : ''}`);
+    const hText = hs.map((h) => headText(h)).join(', ');
+    b.setAttribute('aria-label', `${cap(dayFmt.format(keyToDate(d.key)))}${hText ? ', ' + hText : ''}${list.length ? T(', подій: {0}', list.length) : ''}`);
     b.addEventListener('click', () => {
       selected = d.key;
       if (!d.inMonth) month = startOfMonth(keyToDate(d.key));
@@ -266,9 +283,45 @@ function doneBox(e) {
 function renderDay() {
   $('calDayTitle').textContent = cap(dayFmt.format(keyToDate(selected)));
   const list = eventsByDate(visible(), selected, selected).get(selected) || [];
+  const hs = holidaysByDate(visHol(), selected, selected, allHol()).get(selected) || [];
   watchDone(list);
-  $('calDayList').replaceChildren(...list.map((e) => item(e, false)));
-  $('calDayEmpty').hidden = list.length > 0;
+  $('calDayList').replaceChildren(...hs.map(holidayItem), ...list.map((e) => item(e, false)));
+  $('calDayEmpty').hidden = list.length + hs.length > 0;
+}
+
+// Що означають значки (один раз)
+function renderLegend() {
+  const box = $('calLegend');
+  if (box.childElementCount) return;
+  const L = [['calendar', T('Подія')], ['alarm', T('Потрібен водій')], ['userCheck', T('Взяв')], ['car', T('В дорозі')], ['checkCircle', T('Виконано')],
+    ['repeat', T('Щомісяця')], ['umbrella', T('Вихідний')], ['party', T('Свято')], ['ban', T('Не працюємо')], ['clock', T('Короткий день')], ['cash', T('Зарплата')]];
+  const color = { party: KINDS.holiday.color, ban: KINDS.closed.color, clock: KINDS.short.color, cash: KINDS.pay.color };
+  for (const [n, t] of L) { const s = el('span'); s.append(icon(n, color[n] || 'var(--muted)'), t); box.append(s); }
+}
+
+// «Особливі дні грудня»: свята, неробочі, короткі дні, зарплата — по рядку на кожен (дні підряд — одним рядком)
+function renderSpecial() {
+  const from = dayKey(+month), to = dayKey(+new Date(month.getFullYear(), month.getMonth() + 1, 0));
+  const groups = [];
+  for (const h of expandHolidays(visHol(), from, to, allHol()).sort((a, b) => a.date.localeCompare(b.date))) {
+    const g = groups.find((x) => x.h.id === h.id && !x.pay);
+    if (g) g.to = h.date; else groups.push({ h, from: h.date, to: h.date, pay: h.kind === 'pay' || h.kind === 'advance' });
+  }
+  groups.sort((a, b) => a.from.localeCompare(b.from));
+  const box = $('calSpecial');
+  box.hidden = !groups.length;
+  if (!groups.length) { box.replaceChildren(); return; }
+  const rows = groups.map(({ h, from: f, to: t }) => {
+    const r = el('button', 'hd-row');
+    r.type = 'button';
+    const n = (k) => String(Number(k.slice(8)));
+    const label = el('span', 'hd-row-text', [headText(h), scopeText(h)].filter(Boolean).join(' · '));
+    const ic = icon(KINDS[h.kind].icon, KINDS[h.kind].color);
+    r.append(el('span', 'hd-row-d', f === t ? n(f) : `${n(f)}–${n(t)}`), ic, label);
+    r.addEventListener('click', () => { selected = f; render(); });
+    return r;
+  });
+  box.replaceChildren(el('b', 'hd-row-h', T('Особливі дні: {0}', monthFmt.format(month).replace(/\s*\d{4}.*$/, ''))), ...rows);
 }
 
 function renderUpcoming() {
@@ -342,6 +395,9 @@ function syncRepeat() {
 $('evRepeat').addEventListener('change', syncRepeat);
 
 $('calAdd').addEventListener('click', () => openEvent(null));
+$('calHol').addEventListener('click', () => openHoliday(null, 'off', selected));
+$('calPay').addEventListener('click', () => openHoliday(null, 'pay', selected));
+initHolidays({ after: (key) => { if (key) { selected = key; month = startOfMonth(keyToDate(key)); } render(); } });
 
 // ---------- Вихідний: «мене не буде» ----------
 // Записується в усі проєкти людини (одна подія на проєкт, з однаковим createdAt — це «один вихідний»).
@@ -428,6 +484,9 @@ $('evForm').addEventListener('submit', (ev) => {
   if (people > MAX_PEOPLE && people !== editing?.people) {
     return err(T('У машині лише {0} місць для пасажирів (9-те — водій). Якщо людей більше — додай ще одну поїздку.', MAX_PEOPLE));
   }
+  // Завдання на неробочий день — перепитати
+  const nw = $('evNeed').checked && !$('evRepeat').checked && (!editing || editing.date !== date) ? blocksProject(allHol(), project, date) : null;
+  if (nw && !confirm(T('{0} — неробочий день («{1}»). Все одно додати завдання?', cap(dayFmt.format(keyToDate(date))), nw.title))) return;
   const now = Date.now();
   const e = {
     id: editing?.id || newId(),

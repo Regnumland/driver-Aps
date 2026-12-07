@@ -777,3 +777,43 @@ test('чужий вихідний: змінюють адміністратор �
   await assertSucceeds(deleteDoc(doc(as('boss'), 'events/o3')));
   await assertSucceeds(updateDoc(doc(as('alice'), 'events/o1'), { title: 'Сама', updatedAt: 4 }), 'водійка — свій');
 });
+
+// ---------- Особливі дні: неробочі й зарплата ----------
+test('неробочі дні: адміністратор — будь-які, керівник проєкту — лише свого проєкту; зарплата — лише адміністратор', async () => {
+  await seedLead();
+  const hol = (by, extra = {}) => ({ kind: 'holiday', title: 'Різдво', date: '2026-12-25', dateTo: '2026-12-26', scope: 'all', notify: true,
+    by, byName: 'Х', createdAt: 1, updatedAt: 1, ...extra });
+  const pay = (by, extra = {}) => ({ kind: 'pay', title: '', date: '2026-12-10', repeat: 'month', move: true, note: 'на картку', scope: 'all', notify: true,
+    by, byName: 'Х', createdAt: 1, updatedAt: 1, ...extra });
+  const b = as('boss'), l = as('lena'), a = as('alice');
+  await assertSucceeds(setDoc(doc(b, 'holidays/x'), hol('boss')));
+  await assertSucceeds(setDoc(doc(b, 'holidays/pay'), pay('boss')));
+  await assertFails(setDoc(doc(b, 'holidays/pay2'), pay('boss', { dateTo: '2026-12-11' })), 'зарплата — один день');
+  // читають усі з календарем
+  await assertSucceeds(getDoc(doc(a, 'holidays/x')));
+  await assertSucceeds(getDocs(collection(l, 'holidays')));
+  await assertFails(getDoc(doc(as('newbie'), 'holidays/x')));
+  // керівник проєкту: свій проєкт — так; уся фірма, чужий проєкт, зарплата — ні
+  const proj = (extra = {}) => ({ kind: 'closed', title: 'Немає замовлень', date: '2026-12-28', dateTo: '2026-12-31', scope: 'project', project: 'strumet',
+    notify: true, by: 'lena', byName: 'Лена', createdAt: 1, updatedAt: 1, ...extra });
+  await assertSucceeds(setDoc(doc(l, 'holidays/c'), proj()));
+  await assertSucceeds(setDoc(doc(l, 'holidays/pp'), proj({ scope: 'people', people: ['alice'], kind: 'short', until: '14:00', dateTo: '2026-12-28' })));
+  await assertFails(setDoc(doc(l, 'holidays/c2'), proj({ project: 'mlesna' })));
+  await assertFails(setDoc(doc(l, 'holidays/c3'), proj({ scope: 'all' })));
+  await assertFails(setDoc(doc(l, 'holidays/c4'), pay('lena', { scope: 'project', project: 'strumet' })));
+  await assertSucceeds(updateDoc(doc(l, 'holidays/c'), { title: 'Інвентаризація', editedBy: 'lena', editedByName: 'Лена', updatedAt: 2 }));
+  await assertFails(updateDoc(doc(l, 'holidays/x'), { title: 'хак', editedBy: 'lena', updatedAt: 2 }));
+  await assertFails(deleteDoc(doc(l, 'holidays/x')));
+  await assertSucceeds(deleteDoc(doc(l, 'holidays/c')));
+  // водій — лише читає
+  await assertFails(setDoc(doc(a, 'holidays/d'), hol('alice')));
+  await assertFails(deleteDoc(doc(a, 'holidays/x')));
+  // некоректні дані
+  await assertFails(setDoc(doc(b, 'holidays/bad1'), hol('boss', { kind: 'party' })));
+  await assertFails(setDoc(doc(b, 'holidays/bad2'), hol('boss', { kind: 'short' })), 'короткий день — з until');
+  await assertFails(setDoc(doc(b, 'holidays/bad3'), hol('boss', { dateTo: '2026-12-01' })));
+  await assertFails(setDoc(doc(b, 'holidays/bad4'), hol('boss', { repeat: 'month' })), 'повтор — лише зарплата');
+  await assertFails(setDoc(doc(b, 'holidays/bad5'), hol('boss', { scope: 'people', project: 'strumet', people: [] })));
+  await assertFails(setDoc(doc(b, 'holidays/bad6'), hol('alice')), 'автор — той, хто пише');
+  await assertFails(setDoc(doc(b, 'holidays/bad7'), hol('boss', { title: '' })));
+});

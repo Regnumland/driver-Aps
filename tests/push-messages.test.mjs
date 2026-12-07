@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, dayOffPush, tomorrowReminders, monthlyReminders, kmReminders, testPush, pushData, longShiftReminders } from '../functions/messages.js';
+import { noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, dayOffPush, tomorrowReminders, monthlyReminders, kmReminders, testPush, pushData, longShiftReminders, holidayPush, holidayReminders, payReminders, payOn, holidayUids } from '../functions/messages.js';
 
 const go = (url) => JSON.parse(decodeURIComponent(url.replace('./#go=', '')));
 
@@ -159,6 +159,8 @@ test('на телефон: смайлик окремо, вид іконки є, 
     ...kmReminders([{ uid: 'a', start: 1000, end: null }], () => false, 1000 + 70 * 60000),
     ...longShiftReminders([{ uid: 'a', start: 1000, end: null }], 1000 + 10 * 3600e3 + 60000),
     testPush(),
+    ...['holiday', 'closed', 'short'].map((k) => holidayPush({ id: 'h' + k, kind: k, title: 'Різдво', date: '2026-12-25', until: '14:00', scope: 'all', notify: true, by: 'boss', byName: 'Денис' }, [p], users)),
+    ...payReminders([{ id: 'pay', kind: 'pay', title: '', date: '2026-12-10', repeat: 'month', scope: 'all', notify: true }], [p], users, '2026-12-10'),
   ];
   const sw = readFileSync(new URL('../site/sw.js', import.meta.url), 'utf8');
   const kinds = new Set();
@@ -208,4 +210,45 @@ test('«Ти ще на зміні?»: о 10-й і 12-й годині, кожне
   assert.match(m.body, /вже 10 год \(з 06:40\)/);
   assert.match(m.text('en').body, /10 h \(since 06:40\)/);
   assert.equal(pushData(m, 'pl').title, 'Jesteś jeszcze na zmianie?');
+});
+
+test('неробочі дні: кому, тексти, напередодні; зарплата зранку', async () => {
+  const users = [{ id: 'a', role: 'driver' }, { id: 'b', role: 'driver' }, { id: 'e', role: 'driver', kind: 'emp' }, { id: 'h', role: 'hr' },
+    { id: 'L', role: 'lead' }, { id: 'boss', role: 'manager', name: 'Денис' }, { id: 'x', role: 'disabled' }, { id: 'n', role: 'pending' }];
+  const p = { id: 'p1', name: 'Струмет', members: ['a', 'x'], emps: ['e'], hr: ['h'], leads: ['L'] };
+  const xmas = { id: 'x1', kind: 'holiday', title: 'Різдво', date: '2026-12-25', dateTo: '2026-12-26', scope: 'all', notify: true, by: 'boss', byName: 'Денис' };
+  assert.deepEqual(holidayUids(xmas, [p], users).sort(), ['L', 'a', 'b', 'boss', 'e', 'h']);
+  const m = holidayPush(xmas, [p], users);
+  assert.ok(!m.uids.includes('boss'), 'не автору');
+  assert.match(m.title, /^🎉 Свято: .*25.*26.* — Різдво$/);
+  assert.match(m.body, /уся фірма · додав\(ла\) Денис/);
+  assert.equal(m.icon, 'holiday');
+  assert.equal(pushData(m, 'en').title.startsWith('Holiday'), true);
+  const closed = { ...xmas, id: 'c', kind: 'closed', title: 'Немає замовлень', scope: 'project', project: 'p1', by: 'L', byName: 'Лена' };
+  assert.deepEqual(holidayPush(closed, [p], users).uids.sort(), ['a', 'boss', 'e', 'h']); // люди проєкту + адміністратор, не автор, не вимкнені
+  const people = { ...closed, id: 'pp', scope: 'people', people: ['a', 'x'] };
+  assert.deepEqual(holidayUids(people, [p], users), ['a']);
+  assert.equal(holidayPush({ ...xmas, notify: false }, [p], users), null);
+  // Напередодні — лише перший день
+  assert.equal(holidayReminders([xmas, closed], [p], users, '2026-12-25').length, 2);
+  assert.equal(holidayReminders([xmas], [p], users, '2026-12-26').length, 0);
+  assert.match(holidayReminders([xmas], [p], users, '2026-12-25')[0].title, /^🎉 Завтра свято — Різдво$/);
+  const sh = { ...xmas, kind: 'short', title: 'Святвечір', until: '14:00', date: '2026-12-24', dateTo: undefined };
+  assert.match(holidayReminders([sh], [p], users, '2026-12-24')[0].title, /до 14:00/);
+  // Зарплата: 10-го щомісяця; 10.01.2027 — неділя → п'ятниця 8-го
+  const pay = { id: 'pay', kind: 'pay', title: '', date: '2026-10-10', repeat: 'month', move: true, scope: 'all', notify: true, note: 'на картку' };
+  assert.equal(payReminders([pay], [p], users, '2027-01-08').length, 1);
+  assert.equal(payReminders([pay], [p], users, '2027-01-10').length, 0);
+  assert.equal(payReminders([pay], [p], users, '2027-01-08')[0].title, '💰 Сьогодні зарплата');
+  assert.match(payReminders([pay], [p], users, '2027-01-08')[0].body, /на картку · уся фірма/);
+  // Сервер і апка рахують день виплати однаково
+  const { expandHolidays } = await import('../site/src/holiday-calc.js');
+  const hol = [{ id: 'h', kind: 'holiday', title: 'x', date: '2026-12-10', scope: 'all' }, { id: 'c', kind: 'closed', title: 'y', date: '2027-03-09', dateTo: '2027-03-10', scope: 'project', project: 'p1' }];
+  for (const variant of [pay, { ...pay, scope: 'project', project: 'p1' }, { ...pay, date: '2026-10-31' }, { ...pay, date: '2026-11-01' }, { ...pay, move: false }, { ...pay, repeat: undefined }]) {
+    const app = new Set(expandHolidays([variant], '2026-09-01', '2027-12-31', [variant, ...hol]).map((h) => h.date));
+    for (let t = Date.UTC(2026, 8, 1); t <= Date.UTC(2027, 11, 31); t += 86400000) {
+      const k = new Date(t).toISOString().slice(0, 10);
+      assert.equal(payOn(variant, k, hol), app.has(k), `${JSON.stringify(variant)} ${k}`);
+    }
+  }
 });

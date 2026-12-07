@@ -86,3 +86,23 @@ test('вибраний проєкт: лише його люди й події; �
   assert.deepEqual(q.attention.map((a) => a.type), ['km']);
 });
 function d2(ev, project) { return buildToday({ users, shifts, mileage, events: ev, now, project }); }
+
+test('свято: хто не вийшов — «свято», хто працює — «працює у свято»; плашки вгорі', () => {
+  const projects = [{ id: 'p', members: ['a', 'b', 'c', 'd', 'e'] }, { id: 'q', members: [] }];
+  const holidays = [
+    { id: 'x', kind: 'holiday', title: 'Різдво', date: key, scope: 'all' },
+    { id: 'pay', kind: 'pay', title: '', date: key, scope: 'all' },
+    { id: 'other', kind: 'closed', title: 'Інше', date: key, scope: 'project', project: 'q' },
+  ];
+  const r = buildToday({ users, shifts, mileage, events: [], now, holidays, projects });
+  const by = Object.fromEntries(r.team.map((t) => [t.uid, t]));
+  assert.equal(by.e.state, 'holiday');
+  assert.equal(by.e.hol.title, 'Різдво');
+  assert.equal(by.a.onHoliday, true);
+  assert.equal(by.c.onHoliday, true); // закінчив сьогодні
+  assert.deepEqual(r.stats.special.map((h) => h.id).sort(), ['other', 'pay', 'x']);
+  const rp = buildToday({ users, shifts, mileage, events: [], now, holidays, projects, project: projects[0] });
+  assert.deepEqual(rp.stats.special.map((h) => h.id).sort(), ['pay', 'x'], 'чужий проєкт — без плашки');
+  // без свят — як раніше
+  assert.ok(!d.team.some((t) => t.state === 'holiday' || t.onHoliday));
+});

@@ -38,8 +38,21 @@ const P = {
   repeat: '<path d="M16.5 3l3 3-3 3"/><path d="M4.5 11.5V10a4 4 0 0 1 4-4h11"/><path d="M7.5 21l-3-3 3-3"/><path d="M19.5 12.5V14a4 4 0 0 1-4 4h-11"/><circle cx="12" cy="12" r="1.6" class="f"/>',
   pulse: '<path d="M2.5 12.5h4l2.5-6.5 5 13 2.7-6.5h4.8"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  party: '<path d="M3.5 20.5 8 8l8 8z"/><path d="M8 8c1.5 2.5 4 5 8 8" opacity=".55"/><path d="M14.5 3.5c.7 1.4.3 2.6-.8 3.6M20.5 9.5c-1.4-.7-2.6-.3-3.6.8M18 3v2M21 6h-2M12 2.5v1"/>',
+  ban: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+  cash: '<rect x="2.5" y="6" width="19" height="12" rx="2.2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.6v4.8M18 9.6v4.8"/>',
   road: '<path d="M8 3 4 21M16 3l4 18M12 4v3M12 11v3M12 18v2"/>',
 };
+
+// Значки календаря однакового видимого розміру: viewBox щільно навколо малюнка (з однаковим полем).
+// Обчислено з getBBox; новий значок у клітинках календаря — додати сюди (tests/calendar.test.mjs перевіряє).
+export const FIT = {
+  calendar: '1.4 1.4 21.2 21.2', alarm: '1.2 1.7 21.6 21.6', userCheck: '1.4 1.5 21.7 21.7', car: '1.4 1.9 21.2 21.2',
+  checkCircle: '1.4 1.4 21.2 21.2', repeat: '1.4 1.4 21.2 21.2', umbrella: '1.4 1.4 21.2 21.2', party: '1.65 0.9 21.2 21.2',
+  ban: '1.9 1.9 20.2 20.2', clock: '1.4 1.4 21.2 21.2', cash: '0.9 0.9 22.2 22.2',
+};
+export const svgFit = (name, cls = '') =>
+  `<svg class="i${cls ? ' ' + cls : ''}" viewBox="${FIT[name] || '0 0 24 24'}" aria-hidden="true" focusable="false">${P[name] || ''}</svg>`;
 
 export const svg = (name, cls = '') =>
   `<svg class="i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${P[name] || ''}</svg>`;

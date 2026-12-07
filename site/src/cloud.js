@@ -377,6 +377,21 @@ export async function removeEvent(id) {
   return fb.deleteDoc(fb.doc(db, 'events', id));
 }
 
+// ---------- Особливі дні (неробочі, зарплата) ----------
+// holidays/{id} — див. holiday-calc.js. Їх мало (десятки на рік) — підписка на всі.
+export function watchHolidays(cb, onError) {
+  return watchWhenReady(() => fb.onSnapshot(fb.collection(db, 'holidays'), (snap) => cb(snap.docs.map(fromDoc)), onError));
+}
+export async function putHoliday(h) {
+  await ready;
+  const { id, ...data } = h;
+  return fb.setDoc(fb.doc(db, 'holidays', id), { ...data, updatedAt: Date.now() });
+}
+export async function removeHoliday(id) {
+  await ready;
+  return fb.deleteDoc(fb.doc(db, 'holidays', id));
+}
+
 // ---------- Щомісячні нагадування: хто виконав ----------
 // monthlyDone/{подія_дата_uid} { event, project, date, uid, name, at }
 export async function putMonthlyDone(e, date, uid, name) {

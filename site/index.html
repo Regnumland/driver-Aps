@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#050b1f">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.1.33">
+  <meta name="app-version" content="0.1.34">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -362,6 +362,10 @@
         <div id="calProjects" class="cal-projects"></div>
         <div class="cal-wd" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span></div>
         <div id="calGrid" class="cal-grid" role="grid"></div>
+        <!-- Що означають значки в клітинках -->
+        <div id="calLegend" class="cal-legend"></div>
+        <!-- Особливі дні місяця: свята, неробочі, короткі дні, зарплата -->
+        <div id="calSpecial" class="cal-special" hidden></div>
         <button id="calToday" class="btn link" type="button">Сьогодні</button>
       </section>
 
@@ -369,6 +373,8 @@
         <div class="row">
           <h2 id="calDayTitle"></h2>
           <span class="cal-btns">
+            <button id="calHol" class="btn small" type="button" hidden><i data-i="ban"></i> Неробочий</button>
+            <button id="calPay" class="btn small" type="button" hidden><i data-i="cash"></i> Зарплата</button>
             <button id="calOff" class="btn small" type="button"><i data-i="umbrella"></i> Вихідний</button>
             <button id="calAdd" class="btn small start" type="button"><i data-i="plus"></i> Подія</button>
           </span>
@@ -911,6 +917,50 @@
   </dialog>
 
   <!-- Вихідний: «мене не буде» -->
+  <!-- Особливий день: неробочий (свято / не працюємо / короткий день) або зарплата (аванс) -->
+  <dialog id="hdDlg">
+    <form id="hdForm" novalidate>
+      <h3 class="ih"><span id="hdIco" class="hd-ico"></span> <span id="hdTitle">Неробочий день</span></h3>
+      <div class="field-label">Що це</div>
+      <div id="hdKinds" class="seg small hd-kinds" role="radiogroup" aria-label="Що це">
+        <button type="button" data-k="holiday" role="radio"><i data-i="party"></i><span>Свято</span></button>
+        <button type="button" data-k="closed" role="radio"><i data-i="ban"></i><span>Не працюємо</span></button>
+        <button type="button" data-k="short" role="radio"><i data-i="clock"></i><span>Короткий день</span></button>
+        <button type="button" data-k="pay" role="radio"><i data-i="cash"></i><span>Зарплата</span></button>
+        <button type="button" data-k="advance" role="radio"><i data-i="cash"></i><span>Аванс</span></button>
+      </div>
+      <label id="hdNameBox">Назва <input id="hdName" type="text" maxlength="60" placeholder="напр. Різдво" autocomplete="off"></label>
+      <div class="two">
+        <label><span id="hdFromLbl">З</span> <input id="hdFrom" type="date"></label>
+        <label id="hdToBox">По <small class="muted">(якщо кілька днів)</small> <input id="hdTo" type="date"></label>
+      </div>
+      <label id="hdUntilBox">Працюємо до <input id="hdUntil" type="time" value="14:00"></label>
+      <label class="ev-need" id="hdRepeatBox"><input id="hdRepeat" type="checkbox" checked> <span id="hdRepeatText">Щомісяця цього числа</span></label>
+      <label class="ev-need" id="hdMoveBox"><input id="hdMove" type="checkbox" checked> <span>Якщо випадає на вихідний чи свято — у попередній робочий день</span></label>
+      <div class="field-label">Для кого</div>
+      <div id="hdScope" class="seg small" role="radiogroup" aria-label="Для кого">
+        <button type="button" data-s="all" role="radio">Уся фірма</button>
+        <button type="button" data-s="project" role="radio">Проєкт</button>
+        <button type="button" data-s="people" role="radio">Люди</button>
+      </div>
+      <label id="hdProjBox">Проєкт <select id="hdProj"></select></label>
+      <div id="hdPeople" class="hd-people"></div>
+      <label id="hdNoteBox">Нотатка <small class="muted">(необов'язково)</small> <input id="hdNote" type="text" maxlength="80" placeholder="напр. на картку" autocomplete="off"></label>
+      <label class="ev-need"><input id="hdNotify" type="checkbox" checked> <span id="hdNotifyText">Надіслати сповіщення — одразу й напередодні ввечері</span></label>
+      <p id="hdHint" class="muted small-text"></p>
+      <p id="hdRo" class="ms-note" hidden>Змінити чи видалити може адміністратор або керівник цього проєкту.</p>
+      <p id="hdBy" class="muted small-text"></p>
+      <p id="hdErr" class="err"></p>
+      <div class="row">
+        <button id="hdDel" class="btn danger small" type="button">Видалити</button>
+        <span>
+          <button id="hdCancel" class="btn small" type="button">Скасувати</button>
+          <button id="hdSave" class="btn small start" type="submit">Зберегти</button>
+        </span>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="offDlg">
     <form id="offForm" novalidate>
       <h3 class="ih"><i data-i="umbrella"></i> <span id="offTitle">Мене не буде</span></h3>

@@ -8,7 +8,7 @@ import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-import { leadsFor, touchedBy, dayOffPush, noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, longShiftReminders, warsawKey, testPush, pushData } from './messages.js';
+import { leadsFor, touchedBy, dayOffPush, noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, longShiftReminders, warsawKey, testPush, pushData, holidayPush, holidayReminders, payReminders } from './messages.js';
 
 // База — у Варшаві (europe-central2); функції там само
 setGlobalOptions({ region: 'europe-central2', maxInstances: 3 });
@@ -121,22 +121,33 @@ export const onUserCreated = onDocumentCreated('users/{uid}', async (e) => {
 const TZ = 'Europe/Warsaw';
 const all = async (col) => (await db.collection(col).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
 
-// Щовечора о 19:00 — нагадування про завтрашні завдання
+// Щовечора о 19:00 — нагадування про завтрашні завдання і завтрашні неробочі дні
 export const remindTomorrow = onSchedule({ schedule: '0 19 * * *', timeZone: TZ }, async () => {
   const tomorrow = warsawKey(Date.now() + 24 * 3600e3);
   const events = (await db.collection('events').where('date', '==', tomorrow).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
-  if (!events.length) return;
+  const holidays = (await db.collection('holidays').where('date', '==', tomorrow).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  if (!events.length && !holidays.length) return;
   const [projects, users] = await Promise.all([all('projects'), all('users')]);
-  for (const m of tomorrowReminders(events, projects, users, tomorrow)) await send(m);
+  for (const m of [...tomorrowReminders(events, projects, users, tomorrow), ...holidayReminders(holidays, projects, users, tomorrow)]) await send(m);
+});
+
+// Новий неробочий день (свято / не працюємо / короткий день) — одразу тим, кого стосується
+export const onHolidayCreated = onDocumentCreated('holidays/{id}', async (e) => {
+  const h = { id: e.params.id, ...e.data.data() };
+  if (!h.notify) return;
+  const [projects, users] = await Promise.all([all('projects'), all('users')]);
+  await send(holidayPush(h, projects, users));
 });
 
 // Щоранку о 06:00 — щомісячні нагадування («🔁 Сьогодні: фото лічильника») водіям проєкту
+// і «💰 Сьогодні зарплата / аванс»
 export const remindMonthly = onSchedule({ schedule: '0 6 * * *', timeZone: TZ }, async () => {
   const today = warsawKey(Date.now());
   const events = (await db.collection('events').where('repeat', '==', 'month').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
-  if (!events.length) return;
+  const holidays = await all('holidays');
+  if (!events.length && !holidays.length) return;
   const [projects, users] = await Promise.all([all('projects'), all('users')]);
-  for (const m of monthlyReminders(events, projects, users, today)) await send(m);
+  for (const m of [...monthlyReminders(events, projects, users, today), ...payReminders(holidays, projects, users, today)]) await send(m);
 });
 
 // Щопівгодини — «впиши кілометраж», якщо зміна йде годину, а показника за сьогодні немає;
@@ -156,7 +167,7 @@ export const remindKm = onSchedule({ schedule: 'every 30 minutes', timeZone: TZ 
 });
 
 // Щонеділі о 03:00 — резервна копія всієї бази (JSON) у Cloud Storage: backups/РРРР-ММ-ДД.json, останні 12
-const BACKUP = ['users', 'shifts', 'mileage', 'projects', 'events', 'notices', 'cars'];
+const BACKUP = ['users', 'shifts', 'mileage', 'projects', 'events', 'notices', 'cars', 'holidays'];
 export const weeklyBackup = onSchedule({ schedule: '0 3 * * 0', timeZone: TZ, memory: '512MiB', timeoutSeconds: 300 }, async () => {
   const data = {};
   for (const c of BACKUP) data[c] = await all(c);

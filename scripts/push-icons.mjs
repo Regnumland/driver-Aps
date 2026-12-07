@@ -22,6 +22,10 @@ export const PUSH_ICONS = {
   monthly: ['repeat', '#a78bfa', '#7c3aed'],
   km: ['gauge', '#2dd4bf', '#0d9488'],
   long: ['clock', '#fb923c', '#ea580c'],
+  holiday: ['party', '#f87171', '#dc2626'],
+  closed: ['ban', '#fbbf24', '#d97706'],
+  short: ['clock', '#60a5fa', '#2563eb'],
+  pay: ['cash', '#4ade80', '#16a34a'],
   test: ['check', '#4ade80', '#16a34a'],
 };
 

@@ -224,6 +224,92 @@ export function longShiftReminders(shifts, now) {
   return out;
 }
 
+// ---------- Особливі дні (неробочі, зарплата) ----------
+// holidays/{id} — див. site/src/holiday-calc.js (там само логіка днів; тут — її копія для сервера,
+// tests/push-messages.test.mjs звіряє обидві).
+const ACTIVE = ['driver', 'hr', 'lead', 'manager'];
+const isPayKind = (h) => h.kind === 'pay' || h.kind === 'advance';
+const isNoWork = (h) => h.kind === 'holiday' || h.kind === 'closed';
+// Кому: уся фірма — усі з доступом; проєкт — його люди + адміністратори; вибрані люди — вони
+export function holidayUids(h, projects, users) {
+  const active = new Set(users.filter((u) => ACTIVE.includes(u.role)).map((u) => u.id));
+  const managers = users.filter((u) => u.role === 'manager').map((u) => u.id);
+  if (h.scope === 'all') return [...active];
+  if (h.scope === 'people') return (h.people || []).filter((u) => active.has(u));
+  const p = projects.find((x) => x.id === h.project);
+  if (!p) return [];
+  return [...new Set([...(p.members || []), ...(p.emps || []), ...(p.hr || []), ...(p.leads || []), ...managers])].filter((u) => active.has(u));
+}
+function scopeText(h, projects, users, T) {
+  if (h.scope === 'all') return T('уся фірма');
+  const p = projects.find((x) => x.id === h.project);
+  if (h.scope === 'project') return p?.name || '';
+  const names = (h.people || []).map((u) => users.find((x) => x.id === u)?.name || p?.names?.[u]).filter(Boolean);
+  return names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ');
+}
+const holidayIcon = (h) => (isPayKind(h) ? 'pay' : h.kind);
+const DAY_KEY = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const addDay = (k, n) => { const [y, m, d] = k.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return DAY_KEY(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()); };
+const weekday = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+// День виплати за місяць (з перенесенням на попередній робочий день)
+function payDayIn(h, y, m, holidays) {
+  const planned = DAY_KEY(y, m, Math.min(Number(h.date.slice(8)), new Date(Date.UTC(y, m, 0)).getUTCDate()));
+  if (planned < h.date) return null;
+  if (!h.move) return planned;
+  let k = planned;
+  for (let i = 0; i < 31; i++) {
+    const blocked = weekday(k) === 0 || weekday(k) === 6 || holidays.some((x) => isNoWork(x) && k >= x.date && k <= (x.dateTo || x.date)
+      && (x.scope === 'all' || (h.scope !== 'all' && x.scope === 'project' && x.project === h.project)));
+    if (!blocked) return k;
+    k = addDay(k, -1);
+  }
+  return planned;
+}
+// Чи виплата саме цього дня
+export function payOn(h, key, holidays = []) {
+  if (!isPayKind(h)) return false;
+  const [y, m] = key.split('-').map(Number);
+  const months = h.repeat === 'month' ? [[y, m], m === 12 ? [y + 1, 1] : [y, m + 1]] : [h.date.split('-').slice(0, 2).map(Number)];
+  return months.some(([yy, mm]) => payDayIn(h, yy, mm, holidays) === key);
+}
+
+// Щойно додали неробочий день (з позначкою «надіслати сповіщення») — тим, кого стосується, крім автора
+export function holidayPush(h, projects, users) {
+  if (!h.notify || isPayKind(h)) return null;
+  const uids = holidayUids(h, projects, users).filter((u) => u !== h.by);
+  if (!uids.length) return null;
+  return msg({ uids, url: goUrl({ tab: 'calendar', date: h.date }), tag: 'hol-' + h.id, type: 'holiday', icon: holidayIcon(h) }, ({ T, days }) => ({
+    title: h.kind === 'holiday' ? T('🎉 Свято: {0} — {1}', days(h), cut(h.title, 50))
+      : h.kind === 'closed' ? T('⛔ Не працюємо: {0} — {1}', days(h), cut(h.title, 50))
+        : T('🕑 Короткий день: {0} — до {1}', days(h), h.until),
+    body: [h.kind === 'short' ? h.title : '', scopeText(h, projects, users, T), h.byName ? T('додав(ла) {0}', h.byName) : ''].filter(Boolean).join(' · '),
+  }));
+}
+
+// Напередодні о 19:00 — «Завтра не працюємо / свято / короткий день» (перший день)
+export function holidayReminders(holidays, projects, users, tomorrow) {
+  return holidays.filter((h) => h.notify && !isPayKind(h) && h.date === tomorrow).map((h) => {
+    const uids = holidayUids(h, projects, users);
+    return uids.length ? msg({ uids, url: goUrl({ tab: 'calendar', date: h.date }), tag: 'hol-' + h.id, type: 'holiday', icon: holidayIcon(h) }, ({ T, days }) => ({
+      title: h.kind === 'holiday' ? T('🎉 Завтра свято — {0}', cut(h.title, 50))
+        : h.kind === 'closed' ? T('⛔ Завтра не працюємо — {0}', cut(h.title, 50))
+          : T('🕑 Завтра короткий день — до {0}', h.until),
+      body: [days(h), h.kind === 'short' ? h.title : '', scopeText(h, projects, users, T)].filter(Boolean).join(' · '),
+    })) : null;
+  }).filter(Boolean);
+}
+
+// Зранку в день виплати — «Сьогодні зарплата / аванс»
+export function payReminders(holidays, projects, users, today) {
+  return holidays.filter((h) => h.notify && payOn(h, today, holidays)).map((h) => {
+    const uids = holidayUids(h, projects, users);
+    return uids.length ? msg({ uids, url: goUrl({ tab: 'calendar', date: today }), tag: `pay-${h.id}-${today}`, type: 'holiday', icon: 'pay' }, ({ T }) => ({
+      title: h.kind === 'pay' ? T('💰 Сьогодні зарплата') : T('💰 Сьогодні аванс'),
+      body: [h.note ? cut(h.note, 80) : '', scopeText(h, projects, users, T)].filter(Boolean).join(' · '),
+    })) : null;
+  }).filter(Boolean);
+}
+
 // Тестове сповіщення на щойно увімкнений пристрій (або за кнопкою «Надіслати тест»)
 export function testPush(id = 'uk') {
   const { T } = lang(id);
