@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
 const site = new URL('../site/', import.meta.url);
 const read = (f) => readFileSync(new URL(f, site), 'utf8');
@@ -8,6 +8,14 @@ const read = (f) => readFileSync(new URL(f, site), 'utf8');
 test('усі файли з кешу service workera існують', () => {
   const list = read('sw.js').match(/const FILES = \[(.*?)\]/s)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
   for (const f of list) if (f !== './') assert.ok(existsSync(new URL(f, site)), `немає ${f}`);
+});
+
+// Новий файл апки, забутий у FILES, не відкриється без інтернету
+test('кожен файл апки (src, push) — у кеші service workera', () => {
+  const list = new Set(read('sw.js').match(/const FILES = \[(.*?)\]/s)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1)));
+  for (const dir of ['src', 'push']) {
+    for (const f of readdirSync(new URL(dir + '/', site))) if (/\.(js|png)$/.test(f)) assert.ok(list.has(`${dir}/${f}`), `немає в FILES: ${dir}/${f}`);
+  }
 });
 
 test('маніфест коректний', () => {
