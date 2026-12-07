@@ -3,13 +3,14 @@
 import * as cloud from './cloud.js';
 import * as feed from './feed.js';
 import { svgFit } from './icons.js';
-import { KINDS, isPay, canManage, checkHoliday } from './holiday-calc.js';
+import { KINDS, isPay, canManage, checkHoliday, expandHolidays } from './holiday-calc.js';
 import { keyToDate } from './calendar-calc.js';
 import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
 const shortFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
+const wdFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 let after = () => {};
@@ -109,6 +110,8 @@ function sync() {
   $('hdRepeatBox').hidden = !pay;
   $('hdMoveBox').hidden = !pay;
   $('hdNoteBox').hidden = !pay;
+  $('hdPreview').hidden = !pay;
+  if (pay) preview();
   const day = Number(($('hdFrom').value || '').slice(8)) || 1;
   $('hdRepeatText').textContent = T('Щомісяця, {0} числа', day);
   $('hdNotifyText').textContent = pay ? T('Сповіщення зранку в день виплати') : T('Надіслати сповіщення — одразу й напередодні ввечері');
@@ -121,6 +124,20 @@ function sync() {
     : scope === 'all' ? T('Побачать усі: у календарі й на «Сьогодні». Якщо створювати завдання на цей день — програма попередить.')
       : scope === 'project' ? T('Побачать водії, кадри й керівник проєкту «{0}».', p?.name || '')
         : T('Лише для вибраних людей: вони, кадри й керівник проєкту.');
+}
+
+// «Найближчі виплати: сб, 12 груд. · …» — на які дні справді припаде (з перенесенням чи без)
+function preview() {
+  const date = $('hdFrom').value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { $('hdPreview').textContent = ''; return; }
+  const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const draft = { id: '_', kind, date, scope, project: $('hdProj').value, repeat: $('hdRepeat').checked ? 'month' : undefined, move: $('hdMove').checked };
+  const from = today; // від сьогодні: перенесена виплата може бути раніше за вибрану дату
+  const to = date > today ? date : today;
+  const days = expandHolidays([draft], from, `${Number(to.slice(0, 4)) + 1}${to.slice(4)}`, st().holidays.concat(draft))
+    .sort((a, b) => a.date.localeCompare(b.date)).slice(0, $('hdRepeat').checked ? 3 : 1)
+    .map((h) => wdFmt.format(keyToDate(h.date)) + (h.planned ? ' ' + T('(перенесено з {0})', shortFmt.format(keyToDate(h.planned))) : ''));
+  $('hdPreview').textContent = days.length ? T('Найближчі виплати: {0}', days.join(' · ')) : T('Ця дата вже минула.');
 }
 
 // Люди вибраного проєкту: водії й працівники
@@ -157,7 +174,7 @@ export function openHoliday(h, m = 'off', key = '') {
   $('hdTo').value = src?.dateTo || '';
   $('hdUntil').value = src?.until || '14:00';
   $('hdRepeat').checked = src ? src.repeat === 'month' : true;
-  $('hdMove').checked = src ? !!src.move : true;
+  $('hdMove').checked = !!src?.move; // за замовчуванням — саме в той день, який вибрали (хоч у суботу)
   $('hdNote').value = src?.note || '';
   $('hdNotify').checked = src ? !!src.notify : true;
   const can = !src || canManage(src, me(), st().projects);
@@ -176,6 +193,7 @@ $('hdKinds').addEventListener('click', (e) => { const b = e.target.closest('butt
 $('hdScope').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) { scope = b.dataset.s; sync(); } });
 $('hdProj').addEventListener('change', () => { people = new Set(); sync(); });
 $('hdFrom').addEventListener('change', sync);
+for (const id of ['hdRepeat', 'hdMove']) $(id).addEventListener('change', sync);
 $('hdCancel').addEventListener('click', () => $('hdDlg').close());
 $('hdDel').addEventListener('click', () => {
   if (!editing || !confirm(isPay(editing) ? T('Видалити день виплати?') : T('Видалити неробочий день «{0}»?', editing.title))) return;
