@@ -4,7 +4,7 @@
 //          'pay' — зарплата; 'advance' — аванс (repeat: 'month' — щомісяця того ж числа;
 //          move: true — якщо випадає на суботу, неділю чи неробочий день — у попередній робочий день)
 //   scope: 'all' — уся фірма; 'project' — один проєкт; 'people' — вибрані люди проєкту (people: [uid])
-// Неробочі дні додають адміністратор і керівник проєкту (лише свого); зарплату — лише адміністратор.
+// Неробочі дні й зарплату додають адміністратор і керівник проєкту (лише для свого проєкту чи його людей).
 import { T } from './i18n.js';
 
 // Вид: значок, колір значка, клас клітинки календаря
@@ -112,10 +112,10 @@ export function holidaysByDate(list, from, to, all = list) {
   return m;
 }
 
-// Хто може змінити чи видалити: адміністратор — будь-який; керівник проєкту — неробочий день свого проєкту
+// Хто може змінити чи видалити: адміністратор — будь-який; керівник проєкту — неробочий день чи зарплату свого проєкту
 export function canManage(h, user, projects) {
   if (user?.role === 'manager') return true;
-  if (user?.role !== 'lead' || !h || h.scope === 'all' || isPay(h)) return false;
+  if (user?.role !== 'lead' || !h || h.scope === 'all') return false;
   return (projOf(projects, h.project)?.leads || []).includes(user.uid);
 }
 

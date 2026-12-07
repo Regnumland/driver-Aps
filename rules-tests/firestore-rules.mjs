@@ -779,7 +779,7 @@ test('чужий вихідний: змінюють адміністратор �
 });
 
 // ---------- Особливі дні: неробочі й зарплата ----------
-test('неробочі дні: адміністратор — будь-які, керівник проєкту — лише свого проєкту; зарплата — лише адміністратор', async () => {
+test('неробочі дні й зарплата: адміністратор — будь-які, керівник проєкту — лише свого проєкту', async () => {
   await seedLead();
   const hol = (by, extra = {}) => ({ kind: 'holiday', title: 'Різдво', date: '2026-12-25', dateTo: '2026-12-26', scope: 'all', notify: true,
     by, byName: 'Х', createdAt: 1, updatedAt: 1, ...extra });
@@ -793,14 +793,16 @@ test('неробочі дні: адміністратор — будь-які, �
   await assertSucceeds(getDoc(doc(a, 'holidays/x')));
   await assertSucceeds(getDocs(collection(l, 'holidays')));
   await assertFails(getDoc(doc(as('newbie'), 'holidays/x')));
-  // керівник проєкту: свій проєкт — так; уся фірма, чужий проєкт, зарплата — ні
+  // керівник проєкту: свій проєкт (і зарплата) — так; уся фірма, чужий проєкт — ні
   const proj = (extra = {}) => ({ kind: 'closed', title: 'Немає замовлень', date: '2026-12-28', dateTo: '2026-12-31', scope: 'project', project: 'strumet',
     notify: true, by: 'lena', byName: 'Лена', createdAt: 1, updatedAt: 1, ...extra });
   await assertSucceeds(setDoc(doc(l, 'holidays/c'), proj()));
   await assertSucceeds(setDoc(doc(l, 'holidays/pp'), proj({ scope: 'people', people: ['alice'], kind: 'short', until: '14:00', dateTo: '2026-12-28' })));
   await assertFails(setDoc(doc(l, 'holidays/c2'), proj({ project: 'mlesna' })));
   await assertFails(setDoc(doc(l, 'holidays/c3'), proj({ scope: 'all' })));
-  await assertFails(setDoc(doc(l, 'holidays/c4'), pay('lena', { scope: 'project', project: 'strumet' })));
+  await assertSucceeds(setDoc(doc(l, 'holidays/c4'), pay('lena', { scope: 'project', project: 'strumet' })), 'зарплата свого проєкту');
+  await assertFails(setDoc(doc(l, 'holidays/c5'), pay('lena', { scope: 'project', project: 'mlesna' })));
+  await assertFails(setDoc(doc(l, 'holidays/c6'), pay('lena')), 'зарплата для всієї фірми — лише адміністратор');
   await assertSucceeds(updateDoc(doc(l, 'holidays/c'), { title: 'Інвентаризація', editedBy: 'lena', editedByName: 'Лена', updatedAt: 2 }));
   await assertFails(updateDoc(doc(l, 'holidays/x'), { title: 'хак', editedBy: 'lena', updatedAt: 2 }));
   await assertFails(deleteDoc(doc(l, 'holidays/x')));

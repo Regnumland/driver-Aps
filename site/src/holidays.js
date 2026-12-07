@@ -5,6 +5,7 @@ import * as feed from './feed.js';
 import { svgFit } from './icons.js';
 import { KINDS, isPay, canManage, checkHoliday, expandHolidays } from './holiday-calc.js';
 import { keyToDate } from './calendar-calc.js';
+import { kindField } from './addmenu.js';
 import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,7 +23,7 @@ const me = () => st().user;
 // Проєкти, для яких цей користувач може додати неробочий день
 const myProjects = () => (me()?.role === 'manager' ? st().projects : st().projects.filter((p) => (p.leads || []).includes(me()?.uid)));
 export const canAddHoliday = () => me()?.role === 'manager' || (me()?.role === 'lead' && myProjects().length > 0);
-export const canAddPay = () => me()?.role === 'manager';
+export const canAddPay = canAddHoliday; // керівник проєкту — для свого проєкту
 
 // Значок виду (однакового розміру з іншими значками календаря)
 export function kindIcon(kind, cls = '') {
@@ -158,12 +159,16 @@ function renderPeople() {
   if (!ids.length) box.append(el('p', 'muted small-text', T('У цьому проєкті ще немає водіїв.')));
 }
 
-// h — існуючий день (або null — новий); m — 'off' | 'pay'; key — день, з якого відкрили
-export function openHoliday(h, m = 'off', key = '') {
+// h — існуючий день (або null — новий); m — 'off' | 'pay'; key — день, з якого відкрили;
+// k — вид нового запису з «+ Додати» (тоді вгорі поле «Що додаємо», без перемикача виду)
+export function openHoliday(h, m = 'off', key = '', k = null) {
   editing = h ? (st().holidays.find((x) => x.id === h.id) || h) : null;
   const src = editing;
   mode = src ? (isPay(src) ? 'pay' : 'off') : m;
-  kind = src?.kind || (mode === 'pay' ? 'pay' : 'holiday');
+  kind = src?.kind || k || (mode === 'pay' ? 'pay' : 'holiday');
+  kindField($('hdKindBox'), src ? null : kind, 'hdDlg');
+  $('hdKinds').hidden = !src; // існуючий — вид можна змінити перемикачем
+  $('hdKindsLbl').hidden = !src;
   const projects = myProjects();
   scope = src?.scope || (me()?.role === 'manager' ? 'all' : 'project');
   people = new Set(src?.people || []);

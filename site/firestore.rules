@@ -376,8 +376,8 @@ service cloud.firestore {
     }
 
     // ---------- Особливі дні: неробочі (свято / не працюємо / короткий день) і зарплата (аванс) ----------
-    // holidays/{id} — див. site/src/holiday-calc.js. Бачать усі з календарем; неробочі дні додає адміністратор
-    // (для всіх, проєкту чи людей) і керівник проєкту (лише свого проєкту); зарплату — лише адміністратор.
+    // holidays/{id} — див. site/src/holiday-calc.js. Бачать усі з календарем; неробочі дні й зарплату додає
+    // адміністратор (для всіх, проєкту чи людей) і керівник проєкту (лише для свого проєкту чи його людей).
     function isPay(d) {
       return d.kind in ['pay', 'advance'];
     }
@@ -403,7 +403,7 @@ service cloud.firestore {
     }
     function holidayBoss(d) {
       return isManager()
-        || (isLead() && !isPay(d) && d.scope in ['project', 'people'] && leadOfProject(d.project));
+        || (isLead() && d.scope in ['project', 'people'] && leadOfProject(d.project));
     }
     match /holidays/{id} {
       allow read: if isTeam();

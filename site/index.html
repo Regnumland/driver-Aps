@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#050b1f">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.1.39">
+  <meta name="app-version" content="0.1.41">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -373,10 +373,7 @@
         <div class="row">
           <h2 id="calDayTitle"></h2>
           <span class="cal-btns">
-            <button id="calHol" class="btn small" type="button" hidden><i data-i="ban"></i> Неробочий</button>
-            <button id="calPay" class="btn small" type="button" hidden><i data-i="cash"></i> Зарплата</button>
-            <button id="calOff" class="btn small" type="button"><i data-i="umbrella"></i> Вихідний</button>
-            <button id="calAdd" class="btn small start" type="button"><i data-i="plus"></i> Подія</button>
+            <button id="calAdd" class="btn small start" type="button"><i data-i="plus"></i> Додати</button>
           </span>
         </div>
         <ul id="calDayList" class="cal-list"></ul>
@@ -689,6 +686,7 @@
   <dialog id="evDlg">
     <form id="evForm" novalidate>
       <h3 id="evTitle">Нова подія</h3>
+      <div id="evKindBox" class="add-box" hidden></div>
       <label id="evProjLabel">Проєкт <select id="evProject"></select></label>
       <div class="two">
         <label>Дата <input id="evDate" type="date"></label>
@@ -917,11 +915,19 @@
   </dialog>
 
   <!-- Вихідний: «мене не буде» -->
+  <!-- «+ Додати» у календарі: що додаємо (шторка знизу) -->
+  <dialog id="addDlg" class="add-sheet">
+    <div class="add-grip"></div>
+    <div class="row"><h3>Що додаємо?</h3><button id="addCancel" class="btn small" type="button">Скасувати</button></div>
+    <div id="addList" class="add-list"></div>
+  </dialog>
+
   <!-- Особливий день: неробочий (свято / не працюємо / короткий день) або зарплата (аванс) -->
   <dialog id="hdDlg">
     <form id="hdForm" novalidate>
       <h3 class="ih"><span id="hdIco" class="hd-ico"></span> <span id="hdTitle">Неробочий день</span></h3>
-      <div class="field-label">Що це</div>
+      <div id="hdKindBox" class="add-box" hidden></div>
+      <div class="field-label" id="hdKindsLbl">Що це</div>
       <div id="hdKinds" class="seg small hd-kinds" role="radiogroup" aria-label="Що це">
         <button type="button" data-k="holiday" role="radio"><i data-i="party"></i><span>Свято</span></button>
         <button type="button" data-k="closed" role="radio"><i data-i="ban"></i><span>Не працюємо</span></button>
@@ -965,6 +971,7 @@
   <dialog id="offDlg">
     <form id="offForm" novalidate>
       <h3 class="ih"><i data-i="umbrella"></i> <span id="offTitle">Мене не буде</span></h3>
+      <div id="offKindBox" class="add-box" hidden></div>
       <div class="two">
         <label>З <input id="offFrom" type="date"></label>
         <label>По <small class="muted">(якщо кілька днів)</small> <input id="offTo" type="date"></label>

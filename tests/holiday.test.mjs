@@ -66,7 +66,9 @@ test('хто може змінювати', () => {
   assert.ok(!canManage(xmas, { role: 'lead', uid: 'L' }, projects));
   assert.ok(canManage(closed, { role: 'lead', uid: 'L' }, projects));
   assert.ok(!canManage(closed, { role: 'lead', uid: 'L2' }, projects));
-  assert.ok(!canManage({ ...closed, kind: 'pay' }, { role: 'lead', uid: 'L' }, projects));
+  assert.ok(canManage({ ...closed, kind: 'pay' }, { role: 'lead', uid: 'L' }, projects), 'зарплата свого проєкту');
+  assert.ok(!canManage({ ...closed, kind: 'pay' }, { role: 'lead', uid: 'L2' }, projects));
+  assert.ok(!canManage({ ...xmas, kind: 'pay' }, { role: 'lead', uid: 'L' }, projects), 'для всієї фірми — ні');
   assert.ok(!canManage(closed, { role: 'hr', uid: 'h' }, projects));
 });
 

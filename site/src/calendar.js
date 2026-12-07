@@ -9,7 +9,8 @@ import { dayKey } from './mileage-calc.js';
 import { iconText as repText } from './icons.js';
 import { COLORS, monthGrid, eventsByDate, upcoming, keyToDate, peopleText, MAX_PEOPLE, isMonthly, isOff, MAX_OFF_DAYS } from './calendar-calc.js';
 import { KINDS, visibleHolidays, holidaysByDate, expandHolidays, blocksProject } from './holiday-calc.js';
-import { initHolidays, openHoliday, holidayItem, headText, scopeText, canAddHoliday, canAddPay } from './holidays.js';
+import { initHolidays, openHoliday, holidayItem, headText, scopeText, canAddHoliday } from './holidays.js';
+import { initAddMenu, openAddMenu, kindField } from './addmenu.js';
 import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -99,9 +100,7 @@ function render() {
       ? T('Ще немає проєктів. Створи проєкт у вкладці «Проєкти» і додай до нього водіїв.')
       : T('Тебе ще не додано до жодного проєкту. Попроси керівника.');
   }
-  $('calAdd').disabled = noProj;
-  $('calHol').hidden = !canAddHoliday();
-  $('calPay').hidden = !canAddPay();
+  $('calAdd').disabled = noProj && !canAddHoliday(); // без проєктів адміністратор може додати свято чи зарплату для всієї фірми
   renderProjects();
   renderGrid();
   renderLegend();
@@ -168,7 +167,7 @@ function renderGrid() {
       if (!d.inMonth) month = startOfMonth(keyToDate(d.key));
       render();
     });
-    b.addEventListener('dblclick', () => { if (!$('calAdd').disabled) openEvent(null); });
+    b.addEventListener('dblclick', () => { if (!$('calAdd').disabled) openAddMenu(); });
     grid.append(b);
   }
 }
@@ -352,7 +351,9 @@ function canEditEvent(e) {
   return (user.role === 'hr' && (p?.hr || []).includes(user.uid)) || (user.role === 'lead' && (p?.leads || []).includes(user.uid));
 }
 
-function openEvent(e) {
+// kind — для нового запису з «+ Додати»: 'event' | 'task' | 'monthly' (вид замість галочок «Потрібен водій» / «Щомісяця»)
+function openEvent(e, kind = null) {
+  if (!e && !kind) kind = 'event';
   editing = e || null;
   // Чужа подія для водія — лише перегляд (правила бази теж не дозволять змінити)
   const can = canEditEvent(e);
@@ -370,10 +371,15 @@ function openEvent(e) {
   $('evWhat').value = e?.title || '';
   $('evPeople').value = e?.people ?? '';
   $('evNote').value = e?.note || '';
-  $('evNeed').checked = e ? !!e.need : true;
-  $('evRepeat').checked = !!(e && isMonthly(e));
+  $('evNeed').checked = e ? !!e.need : kind === 'task';
+  $('evRepeat').checked = e ? isMonthly(e) : kind === 'monthly';
   $('evRepeatBox').hidden = !!(e && statusOf(e) && statusOf(e) !== 'open');
   syncRepeat();
+  // Новий запис: вид вибрано в «Що додаємо» — галочки не потрібні
+  kindField($('evKindBox'), e ? null : kind, 'evDlg');
+  $('evNeedBox').hidden = !e;
+  if (!e) $('evRepeatBox').hidden = true;
+  if (!e) $('evTitle').textContent = kind === 'task' ? T('Потрібен водій') : kind === 'monthly' ? T('Щомісячне нагадування') : T('Нова подія');
   if (e && statusOf(e) && statusOf(e) !== 'open') $('evNeed').disabled = true; // взяте завдання не перетворити на подію
   if (!can) $('evNeed').disabled = true;
   $('evBy').textContent = [e?.byName && T('Додав(ла): {0}', e.byName), e?.editedByName && T('змінив(ла): {0}', e.editedByName)].filter(Boolean).join(' · ');
@@ -394,9 +400,16 @@ function syncRepeat() {
 }
 $('evRepeat').addEventListener('change', syncRepeat);
 
-$('calAdd').addEventListener('click', () => openEvent(null));
-$('calHol').addEventListener('click', () => openHoliday(null, 'off', selected));
-$('calPay').addEventListener('click', () => openHoliday(null, 'pay', selected));
+$('calAdd').addEventListener('click', () => openAddMenu());
+// «Що додаємо?» → вікно
+initAddMenu({
+  open: (k) => {
+    if (k === 'off') openOff(null);
+    else if (['holiday', 'closed', 'short'].includes(k)) openHoliday(null, 'off', selected, k);
+    else if (k === 'pay' || k === 'advance') openHoliday(null, 'pay', selected, k);
+    else openEvent(null, k);
+  },
+}, () => ({ firm: canAddHoliday() }));
 initHolidays({ after: (key) => { if (key) { selected = key; month = startOfMonth(keyToDate(key)); } render(); } });
 
 // ---------- Вихідний: «мене не буде» ----------
@@ -408,6 +421,7 @@ function openOff(e) {
   offEditing = e || null;
   const can = !e || canEditEvent(e);
   $('offTitle').textContent = e ? T('{0} — вихідний', e.byName || T('Водій')) : T('Мене не буде');
+  kindField($('offKindBox'), e ? null : 'off', 'offDlg');
   $('offFrom').value = e ? (e.base || e.date) : selected;
   $('offTo').value = e?.dateTo || '';
   $('offReason').value = e?.title === T('Вихідний') ? '' : (e?.title || '');
@@ -420,7 +434,6 @@ function openOff(e) {
   $('offDlg').showModal();
   if (!e) $('offReason').focus();
 }
-$('calOff').addEventListener('click', () => openOff(null));
 $('offCancel').addEventListener('click', () => $('offDlg').close());
 $('offDel').addEventListener('click', () => {
   if (!offEditing || !confirm(T('Видалити вихідний?'))) return;
