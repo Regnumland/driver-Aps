@@ -23,3 +23,13 @@ test('маніфест коректний', () => {
   assert.equal(m.display, 'standalone');
   assert.ok(m.icons.length > 0);
 });
+
+// GitHub не прочитає налаштування публікації, якщо в однорядковому run: є «: » (двокрапка з пробілом) —
+// тоді жоден крок не запускається («No jobs were run»)
+test('налаштування публікації (deploy.yml) читаються: без «: » в однорядкових командах', () => {
+  const yml = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
+  for (const [i, line] of yml.split('\n').entries()) {
+    const m = /^\s*(?:-\s+)?run:\s+(?![|>])(.*)$/.exec(line);
+    if (m) assert.doesNotMatch(m[1], /: /, `deploy.yml, рядок ${i + 1}: ${line.trim()}`);
+  }
+});
