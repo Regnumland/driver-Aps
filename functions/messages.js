@@ -273,11 +273,26 @@ export function payOn(h, key, holidays = []) {
   return months.some(([yy, mm]) => payDayIn(h, yy, mm, holidays) === key);
 }
 
-// Щойно додали неробочий день (з позначкою «надіслати сповіщення») — тим, кого стосується, крім автора
-export function holidayPush(h, projects, users) {
-  if (!h.notify || isPayKind(h)) return null;
+// Найближчий день виплати від fromKey (включно), у межах ~2 місяців
+export function nextPayDay(h, fromKey, holidays = []) {
+  for (let i = 0; i <= 62; i++) { const k = addDay(fromKey, i); if (payOn(h, k, holidays)) return k; }
+  return null;
+}
+
+// Щойно додали неробочий день чи зарплату (з позначкою «надіслати сповіщення») — тим, кого стосується, крім автора
+export function holidayPush(h, projects, users, holidays = [], today = warsawKey(Date.now())) {
+  if (!h.notify) return null;
   const uids = holidayUids(h, projects, users).filter((u) => u !== h.by);
   if (!uids.length) return null;
+  if (isPayKind(h)) {
+    const next = nextPayDay(h, today, [...holidays, h]);
+    if (!next) return null;
+    return msg({ uids, url: goUrl({ tab: 'calendar', date: next }), tag: 'pay-' + h.id, type: 'holiday', icon: 'pay' }, ({ T, days }) => ({
+      title: h.kind === 'pay' ? T('💰 Зарплата: {0}', days({ date: next })) : T('💰 Аванс: {0}', days({ date: next })),
+      body: [h.repeat === 'month' ? T('щомісяця, {0} числа', Number(h.date.slice(8))) : '', h.note ? cut(h.note, 80) : '',
+        scopeText(h, projects, users, T), h.byName ? T('додав(ла) {0}', h.byName) : ''].filter(Boolean).join(' · '),
+    }));
+  }
   return msg({ uids, url: goUrl({ tab: 'calendar', date: h.date }), tag: 'hol-' + h.id, type: 'holiday', icon: holidayIcon(h) }, ({ T, days }) => ({
     title: h.kind === 'holiday' ? T('🎉 Свято: {0} — {1}', days(h), cut(h.title, 50))
       : h.kind === 'closed' ? T('⛔ Не працюємо: {0} — {1}', days(h), cut(h.title, 50))
@@ -299,12 +314,12 @@ export function holidayReminders(holidays, projects, users, tomorrow) {
   }).filter(Boolean);
 }
 
-// Зранку в день виплати — «Сьогодні зарплата / аванс»
-export function payReminders(holidays, projects, users, today) {
-  return holidays.filter((h) => h.notify && payOn(h, today, holidays)).map((h) => {
+// Напередодні о 19:00 — «Завтра зарплата / аванс»
+export function payReminders(holidays, projects, users, tomorrow) {
+  return holidays.filter((h) => h.notify && payOn(h, tomorrow, holidays)).map((h) => {
     const uids = holidayUids(h, projects, users);
-    return uids.length ? msg({ uids, url: goUrl({ tab: 'calendar', date: today }), tag: `pay-${h.id}-${today}`, type: 'holiday', icon: 'pay' }, ({ T }) => ({
-      title: h.kind === 'pay' ? T('💰 Сьогодні зарплата') : T('💰 Сьогодні аванс'),
+    return uids.length ? msg({ uids, url: goUrl({ tab: 'calendar', date: tomorrow }), tag: `pay-${h.id}-${tomorrow}`, type: 'holiday', icon: 'pay' }, ({ T }) => ({
+      title: h.kind === 'pay' ? T('💰 Завтра зарплата') : T('💰 Завтра аванс'),
       body: [h.note ? cut(h.note, 80) : '', scopeText(h, projects, users, T)].filter(Boolean).join(' · '),
     })) : null;
   }).filter(Boolean);

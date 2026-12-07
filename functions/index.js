@@ -121,33 +121,32 @@ export const onUserCreated = onDocumentCreated('users/{uid}', async (e) => {
 const TZ = 'Europe/Warsaw';
 const all = async (col) => (await db.collection(col).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
 
-// Щовечора о 19:00 — нагадування про завтрашні завдання і завтрашні неробочі дні
+// Щовечора о 19:00 — нагадування про завтрашні завдання, неробочі дні й зарплату
 export const remindTomorrow = onSchedule({ schedule: '0 19 * * *', timeZone: TZ }, async () => {
   const tomorrow = warsawKey(Date.now() + 24 * 3600e3);
   const events = (await db.collection('events').where('date', '==', tomorrow).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
-  const holidays = (await db.collection('holidays').where('date', '==', tomorrow).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  const holidays = await all('holidays'); // їх мало; зарплата щомісяця — не за полем date
   if (!events.length && !holidays.length) return;
   const [projects, users] = await Promise.all([all('projects'), all('users')]);
-  for (const m of [...tomorrowReminders(events, projects, users, tomorrow), ...holidayReminders(holidays, projects, users, tomorrow)]) await send(m);
+  for (const m of [...tomorrowReminders(events, projects, users, tomorrow), ...holidayReminders(holidays, projects, users, tomorrow),
+    ...payReminders(holidays, projects, users, tomorrow)]) await send(m);
 });
 
-// Новий неробочий день (свято / не працюємо / короткий день) — одразу тим, кого стосується
+// Новий неробочий день (свято / не працюємо / короткий день) чи зарплата — одразу тим, кого стосується
 export const onHolidayCreated = onDocumentCreated('holidays/{id}', async (e) => {
   const h = { id: e.params.id, ...e.data.data() };
   if (!h.notify) return;
-  const [projects, users] = await Promise.all([all('projects'), all('users')]);
-  await send(holidayPush(h, projects, users));
+  const [projects, users, holidays] = await Promise.all([all('projects'), all('users'), all('holidays')]);
+  await send(holidayPush(h, projects, users, holidays, warsawKey(Date.now())));
 });
 
 // Щоранку о 06:00 — щомісячні нагадування («🔁 Сьогодні: фото лічильника») водіям проєкту
-// і «💰 Сьогодні зарплата / аванс»
 export const remindMonthly = onSchedule({ schedule: '0 6 * * *', timeZone: TZ }, async () => {
   const today = warsawKey(Date.now());
   const events = (await db.collection('events').where('repeat', '==', 'month').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
-  const holidays = await all('holidays');
-  if (!events.length && !holidays.length) return;
+  if (!events.length) return;
   const [projects, users] = await Promise.all([all('projects'), all('users')]);
-  for (const m of [...monthlyReminders(events, projects, users, today), ...payReminders(holidays, projects, users, today)]) await send(m);
+  for (const m of monthlyReminders(events, projects, users, today)) await send(m);
 });
 
 // Щопівгодини — «впиши кілометраж», якщо зміна йде годину, а показника за сьогодні немає;

@@ -239,7 +239,18 @@ test('неробочі дні: кому, тексти, напередодні; �
   const pay = { id: 'pay', kind: 'pay', title: '', date: '2026-10-10', repeat: 'month', move: true, scope: 'all', notify: true, note: 'на картку' };
   assert.equal(payReminders([pay], [p], users, '2027-01-08').length, 1);
   assert.equal(payReminders([pay], [p], users, '2027-01-10').length, 0);
-  assert.equal(payReminders([pay], [p], users, '2027-01-08')[0].title, '💰 Сьогодні зарплата');
+  assert.equal(payReminders([pay], [p], users, '2027-01-08')[0].title, '💰 Завтра зарплата');
+  // Одразу, щойно додали: найближчий день виплати; суботу лишаємо суботою, якщо перенесення вимкнене
+  const sat = { id: 'sat', kind: 'pay', title: '', date: '2026-12-12', repeat: 'month', move: false, scope: 'all', notify: true, note: 'на картку', by: 'boss', byName: 'Денис' };
+  const now = holidayPush(sat, [p], users, [], '2026-12-07');
+  assert.match(now.title, /^💰 Зарплата: сб, 12 грудня$/);
+  assert.equal(now.body, 'щомісяця, 12 числа · на картку · уся фірма · додав(ла) Денис');
+  assert.ok(!now.uids.includes('boss'));
+  assert.equal(now.icon, 'pay');
+  assert.match(holidayPush({ ...sat, move: true }, [p], users, [], '2026-12-07').title, /пт, 11 грудня/);
+  assert.match(holidayPush({ ...sat, kind: 'advance' }, [p], users, [], '2026-12-13').title, /^💰 Аванс: .*12 січня$/);
+  assert.equal(pushData(now, 'pl').title, 'Wypłata: sob., 12 grudnia');
+  assert.equal(holidayPush({ ...sat, notify: false }, [p], users, [], '2026-12-07'), null);
   assert.match(payReminders([pay], [p], users, '2027-01-08')[0].body, /на картку · уся фірма/);
   // Сервер і апка рахують день виплати однаково
   const { expandHolidays } = await import('../site/src/holiday-calc.js');

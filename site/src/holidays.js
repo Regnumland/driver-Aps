@@ -114,7 +114,7 @@ function sync() {
   if (pay) preview();
   const day = Number(($('hdFrom').value || '').slice(8)) || 1;
   $('hdRepeatText').textContent = T('Щомісяця, {0} числа', day);
-  $('hdNotifyText').textContent = pay ? T('Сповіщення зранку в день виплати') : T('Надіслати сповіщення — одразу й напередодні ввечері');
+  $('hdNotifyText').textContent = T('Надіслати сповіщення — одразу й напередодні ввечері');
   // «Уся фірма» — лише адміністратор
   $('hdScope').querySelector('[data-s=all]').hidden = me()?.role !== 'manager';
   $('hdProjBox').hidden = scope === 'all';
