@@ -10,6 +10,7 @@ import { iconText } from './icons.js';
 import { avatarEl } from './photo.js';
 import * as feed from './feed.js';
 import { T, LOCALE } from './i18n.js';
+import { passwordProblem, genPassword } from './password.js';
 
 const $ = (id) => document.getElementById(id);
 const DAY = 24 * 3600e3;
@@ -111,12 +112,6 @@ $('mExportBtn').addEventListener('click', async () => {
 // ---------- Додати водія ----------
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
 
-function genPassword() {
-  // Без схожих символів (0/O, 1/l/I), щоб легко продиктувати
-  const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  const rnd = crypto.getRandomValues(new Uint32Array(10));
-  return Array.from(rnd, (n) => abc[n % abc.length]).join('');
-}
 
 let onDriverCreated = null;
 
@@ -165,7 +160,7 @@ $('driverForm').addEventListener('submit', async (e) => {
   const pass = $('dPass').value.trim();
   if (!name) { $('dErr').textContent = T('Введи ім\'я та прізвище.'); return; }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('dErr').textContent = T('Перевір email.'); return; }
-  if (pass.length < 6) { $('dErr').textContent = T('Пароль — щонайменше 6 символів.'); return; }
+  if (passwordProblem(pass)) { $('dErr').textContent = passwordProblem(pass); return; }
   const proj = toProject ? feed.state.projects.find((p) => p.id === $('dProject').value) || feed.state.projects[0] : null;
   if (toProject && !proj) { $('dErr').textContent = T('Тебе ще не призначили на жоден проєкт. Попроси адміністратора.'); return; }
   $('dSubmit').disabled = true;

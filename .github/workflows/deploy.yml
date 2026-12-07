@@ -72,6 +72,20 @@ jobs:
           rm -f "$RUNNER_TEMP/sa.json"
       - if: env.HAS_KEY == 'true' && steps.indexes.outcome == 'failure'
         run: echo "::warning::Індекси Firestore не опубліковано (потрібна роль Cloud Datastore Index Admin) — апка працює, але читає більше даних."
+      # Правила сховища файлів (site/storage.rules): з апки й браузера — нікому (там лише резервні копії бази).
+      - if: env.HAS_KEY == 'true'
+        name: Deploy Storage rules
+        id: storage
+        continue-on-error: true
+        env:
+          SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA_KEY" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx firebase deploy --only storage --project driver-aps --config site/firebase.json --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
+      - if: env.HAS_KEY == 'true' && steps.storage.outcome == 'failure'
+        run: echo "::warning::Правила сховища (Storage) не опубліковано — перевір їх вручну в Firebase Console → Storage → Rules (мають бути allow read, write: if false)."
       # Серверна частина пуш-сповіщень (functions/). Потрібні ролі сервісного акаунта (див. README);
       # якщо їх ще немає — попередження, а апка однаково публікується.
       - if: env.HAS_KEY == 'true'

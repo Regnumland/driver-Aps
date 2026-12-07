@@ -40,7 +40,7 @@ const server = createServer(async (req, res) => {
     // Ті самі захисні заголовки, що й на Firebase Hosting (+ емулятор бази для ?emulator)
     const sec = securityHeaders();
     if (sec['Content-Security-Policy']) {
-      sec['Content-Security-Policy'] = sec['Content-Security-Policy'].replace('connect-src', 'connect-src http://127.0.0.1:8080 http://127.0.0.1:9099 ws://127.0.0.1:8080');
+      sec['Content-Security-Policy'] = sec['Content-Security-Policy'].replace('connect-src', 'connect-src http://127.0.0.1:8080 http://127.0.0.1:9099 http://127.0.0.1:5001 ws://127.0.0.1:8080');
     }
     delete sec['Strict-Transport-Security']; // локально — http
     res.writeHead(200, {

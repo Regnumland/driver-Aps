@@ -465,10 +465,13 @@ $('resetBtn').addEventListener('click', async () => {
   }
 });
 
-$('logoutBtn').addEventListener('click', () => {
-  if (confirm(T('Вийти з облікового запису?'))) cloud.logout();
+$('logoutBtn').addEventListener('click', async () => {
+  if (!confirm(T('Вийти з облікового запису?'))) return;
+  // Без інтернету не всі зміни ще на сервері — після виходу вони пропали б
+  if (!(await cloud.syncedWithin(4000)) && !confirm(T('Не всі зміни ще відправлено на сервер (немає інтернету). Якщо вийти зараз — вони пропадуть. Все одно вийти?'))) return;
+  cloud.secureLogout();
 });
-$('waitLogout').addEventListener('click', () => cloud.logout());
+$('waitLogout').addEventListener('click', () => cloud.secureLogout());
 
 // Зміни, записані на цьому пристрої до входу, переносимо в обліковий запис
 function offerMigration() {

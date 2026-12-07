@@ -1,0 +1,10 @@
+rules_version = '2';
+// Сховище файлів (Cloud Storage): тут лише щотижневі резервні копії бази (backups/*.json),
+// які пише серверна частина з правами адміністратора. З апки чи браузера — нікому нічого.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

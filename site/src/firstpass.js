@@ -3,6 +3,7 @@
 // прибирає сама людина після зміни пароля.
 import * as cloud from './cloud.js';
 import { T } from './i18n.js';
+import { passwordProblem } from './password.js';
 
 const $ = (id) => document.getElementById(id);
 let loginPass = null; // пароль з форми входу — щоб не питати вдруге (лише в пам'яті)
@@ -22,7 +23,7 @@ export function checkFirstPass(p) {
 }
 
 $('fpDlg').addEventListener('cancel', (e) => e.preventDefault()); // не закрити без зміни пароля
-$('fpLogout').addEventListener('click', () => { $('fpDlg').close(); loginPass = null; cloud.logout(); });
+$('fpLogout').addEventListener('click', () => { $('fpDlg').close(); loginPass = null; cloud.secureLogout(); });
 
 $('fpForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -30,7 +31,7 @@ $('fpForm').addEventListener('submit', async (e) => {
   const cur = loginPass || $('fpCur').value;
   const next = $('fpNew').value, next2 = $('fpNew2').value;
   if (!cur) return err(T('Введи поточний пароль.'));
-  if (next.length < 6) return err(T('Новий пароль — щонайменше 6 символів.'));
+  if (passwordProblem(next)) return err(passwordProblem(next));
   if (next !== next2) return err(T('Нові паролі не збігаються.'));
   if (next === cur) return err(T('Новий пароль такий самий, як поточний.'));
   $('fpSave').disabled = true;

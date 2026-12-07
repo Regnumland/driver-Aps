@@ -26,9 +26,11 @@ const ready = new Promise((r) => { readyResolve = r; });
 // Чекати, поки Firebase завантажиться (для дій, які користувач може натиснути одразу після старту)
 export const whenReady = () => ready;
 
+let fbApp = null;
 export async function initCloud() {
   fb = await import('../vendor/firebase.js');
   const app = fb.initializeApp(config);
+  fbApp = app;
   // Без модуля входу через Google/перенаправлень (getAuth його підключає й чекає на нього при старті)
   auth = fb.initializeAuth(app, {
     persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence, fb.browserSessionPersistence],
@@ -115,6 +117,31 @@ export async function changePassword(current, next) {
 }
 export const logout = () => fb.signOut(auth);
 
+// Чи всі зміни вже на сервері (чекаємо до ms; без інтернету — ні)
+export async function syncedWithin(ms = 4000) {
+  await ready;
+  return Promise.race([fb.waitForPendingWrites(db).then(() => true), new Promise((r) => setTimeout(() => r(false), ms))]);
+}
+
+// Безпечний вихід: телефон більше не отримує сповіщень цієї людини, а копію бази й особисті дані
+// стерто з пристрою (спільний телефон — наступна людина нічого не побачить). Тема, мова, «запам'ятати email» лишаються.
+const KEEP = ['driver-prefs', 'driver-lang', 'driver-last-email', 'driver-shifts-v1', 'driver-mileage-v1'];
+export async function secureLogout() {
+  await ready;
+  const uid = auth.currentUser?.uid;
+  if (uid) await Promise.race([disablePush(uid), new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
+  await fb.signOut(auth).catch(() => {});
+  try {
+    await fb.terminate(db);
+    await fb.clearIndexedDbPersistence(db);
+  } catch (e) { console.warn('кеш бази не стерто', e); }
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('driver-') && !KEEP.includes(k)) localStorage.removeItem(k);
+    sessionStorage.clear();
+  } catch { /* немає доступу */ }
+  location.reload();
+}
+
 // Свій пароль уже придумано — більше не просити
 export async function clearMustChange(uid) {
   await ready;
@@ -128,6 +155,21 @@ export async function clearMustChange(uid) {
 // role: 'driver', 'hr' (кадри; у профілі kind: 'hr') або 'emp' (працівник на своєму авто: role 'driver', kind 'emp')
 export async function createDriver(name, email, password, role = 'driver') {
   await ready;
+  // Спершу — серверна функція createAccount (перевіряє, хто просить; так можна вимкнути публічну реєстрацію)
+  try {
+    const fns = fb.getFunctions(fbApp, 'europe-central2');
+    if (useEmulator) fb.connectFunctionsEmulator(fns, '127.0.0.1', 5001);
+    const r = await fb.httpsCallable(fns, 'createAccount', { timeout: 20000 })({ name, email, password, role });
+    return r.data.uid;
+  } catch (e) {
+    const reason = e?.message;
+    if (e?.code === 'functions/already-exists') throw Object.assign(new Error(reason), { code: 'auth/email-already-in-use' });
+    if (e?.code === 'functions/invalid-argument') throw Object.assign(new Error(reason), { code: reason === 'weak-password' ? 'auth/weak-password' : reason === 'email' ? 'auth/invalid-email' : 'invalid-argument' });
+    if (e?.code === 'functions/permission-denied') throw Object.assign(new Error(reason), { code: 'permission-denied' });
+    if (e?.code === 'functions/unauthenticated') throw e;
+    // Функцію ще не опубліковано / сервер недоступний — старий шлях (поки в Firebase дозволено реєстрацію)
+    console.warn('createAccount недоступна — створюю з апки', e?.code);
+  }
   const sec = fb.initializeApp(config, 'add-driver-' + Date.now());
   try {
     const secAuth = fb.initializeAuth(sec, { persistence: fb.inMemoryPersistence });
@@ -158,7 +200,8 @@ export function authError(e) {
   const map = {
     'auth/invalid-email': T('Невірний формат email.'),
     'auth/missing-password': T('Введи пароль.'),
-    'auth/weak-password': T('Пароль має бути щонайменше 6 символів.'),
+    'auth/weak-password': T('Пароль — щонайменше 8 символів, з літерами й цифрами.'),
+    'auth/password-does-not-meet-requirements': T('Пароль — щонайменше 8 символів, з літерами й цифрами.'),
     'auth/email-already-in-use': T('Обліковий запис з таким email уже існує.'),
     'auth/invalid-credential': T('Невірний email або пароль.'),
     'auth/wrong-password': T('Невірний email або пароль.'),
@@ -169,6 +212,8 @@ export function authError(e) {
     'auth/configuration-not-found': T('Вхід ще не увімкнено: Firebase Console → Authentication → Get started.'),
     'auth/operation-not-allowed': T('Цей спосіб входу вимкнено: Firebase Console → Authentication → Sign-in method.'),
     'auth/unauthorized-domain': T('Цей домен не дозволено: Authentication → Settings → Authorized domains.'),
+    'auth/admin-restricted-operation': T('Додавати людей зараз може лише сервер, а він недоступний. Спробуй трохи пізніше.'),
+    'permission-denied': T('Немає прав додати цю людину.'),
   };
   return map[e?.code] || T('Помилка: ') + (e?.message || e);
 }

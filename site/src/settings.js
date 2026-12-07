@@ -5,6 +5,7 @@ import { photoFromFile, setAvatar } from './photo.js';
 import { driverCarEl, getPersonal } from './cars.js';
 import * as feed from './feed.js';
 import { T, LANG, LANGS, CHOSEN, setLang } from './i18n.js';
+import { passwordProblem } from './password.js';
 
 const $ = (id) => document.getElementById(id);
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
@@ -210,7 +211,7 @@ $('sPassForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const cur = $('sCur').value, next = $('sNew').value, next2 = $('sNew2').value;
   if (!cur) { msg('sPassMsg', T('Введи поточний пароль.')); return; }
-  if (next.length < 6) { msg('sPassMsg', T('Новий пароль — щонайменше 6 символів.')); return; }
+  if (passwordProblem(next)) { msg('sPassMsg', passwordProblem(next)); return; }
   if (next !== next2) { msg('sPassMsg', T('Нові паролі не збігаються.')); return; }
   if (next === cur) { msg('sPassMsg', T('Новий пароль такий самий, як поточний.')); return; }
   const btn = e.submitter; if (btn) btn.disabled = true;

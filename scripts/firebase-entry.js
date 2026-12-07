@@ -9,6 +9,9 @@ export {
 export {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, collection, query, where, onSnapshot, writeBatch,
+  terminate, clearIndexedDbPersistence, waitForPendingWrites,
 } from 'firebase/firestore';
+// Серверні функції (створення облікових записів — лише на сервері)
+export { getFunctions, httpsCallable, connectFunctionsEmulator } from 'firebase/functions';
 // Пуш-сповіщення (Firebase Cloud Messaging)
 export { getMessaging, getToken, deleteToken, onMessage, isSupported as messagingSupported } from 'firebase/messaging';

@@ -3,6 +3,9 @@
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentUpdated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { getAuth } from 'firebase-admin/auth';
+import { checkAccount } from './accounts.js';
 import { getStorage } from 'firebase-admin/storage';
 import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
@@ -34,15 +37,14 @@ async function send(msg) {
   for (const [l, devices] of byLang) {
     if (!devices.length) continue;
     const data = pushData(msg, l);
-    const { title } = data;
-    logger.info('push: надсилаю', { type: msg.type, lang: l, title, devices: devices.length });
+    logger.info('push: надсилаю', { type: msg.type, lang: l, devices: devices.length });
     const res = await getMessaging().sendEachForMulticast({
       tokens: devices.map((d) => d.token),
       data,
       webpush: { headers: { Urgency: 'high', TTL: String(24 * 3600) } },
     });
     await Promise.all(res.responses.map((r, i) => (!r.success && GONE.includes(r.error?.code) ? devices[i].ref.delete() : null)));
-    logger.info('push', { title, devices: devices.length, ok: res.successCount });
+    logger.info('push', { type: msg.type, devices: devices.length, ok: res.successCount });
   }
 }
 
@@ -177,4 +179,26 @@ export const weeklyBackup = onSchedule({ schedule: '0 3 * * 0', timeZone: TZ, me
   const old = files.map((f) => f.name).filter((n) => n.endsWith('.json')).sort().slice(0, -12);
   await Promise.all(old.map((n) => bucket.file(n).delete().catch(() => {})));
   logger.info('backup', { name, counts: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v.length])) });
+});
+
+// ---------- Новий обліковий запис (лише через сервер) ----------
+// Адміністратор чи керівник проєкту додає людину: сервер перевіряє, хто просить, створює вхід
+// і профіль. Тоді публічну реєстрацію в Firebase можна вимкнути — сторонні не створять собі запис.
+export const createAccount = onCall({ maxInstances: 3 }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'login');
+  const caller = (await db.collection('users').doc(req.auth.uid).get()).data();
+  const r = checkAccount(caller, req.auth.uid, req.data);
+  if (r.error) throw new HttpsError(r.error, r.reason);
+  let user;
+  try {
+    user = await getAuth().createUser({ email: r.email, password: r.password, displayName: r.name });
+  } catch (e) {
+    if (e?.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'email-already-in-use');
+    if (e?.code === 'auth/invalid-password') throw new HttpsError('invalid-argument', 'weak-password');
+    if (e?.code === 'auth/invalid-email') throw new HttpsError('invalid-argument', 'email');
+    throw e;
+  }
+  await db.collection('users').doc(user.uid).set(r.profile);
+  logger.info('createAccount', { by: req.auth.uid, role: r.profile.role, kind: r.profile.kind || '' });
+  return { uid: user.uid };
 });
