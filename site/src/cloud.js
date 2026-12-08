@@ -9,7 +9,6 @@
 // Першу роль 'manager' призначають вручну в Firebase Console.
 import { firebaseConfig } from './firebase-config.js';
 import { T, LANG } from './i18n.js';
-import { loginEmail } from './login-id.js';
 
 const params = new URLSearchParams(location.search);
 // Локальна розробка з емулятором: http://localhost:5173/?emulator
@@ -97,10 +96,7 @@ function createProfile(user) {
   });
 }
 
-// login — номер телефону або email (див. login-id.js)
-export async function signIn(login, password, remember = true) {
-  const email = loginEmail(login);
-  if (!email) throw Object.assign(new Error('login'), { code: 'auth/invalid-email' });
+export async function signIn(email, password, remember = true) {
   await fb.setPersistence(auth, remember ? fb.browserLocalPersistence : fb.browserSessionPersistence);
   return fb.signInWithEmailAndPassword(auth, email, password);
 }
@@ -166,10 +162,9 @@ function fns() {
 }
 const call = async (name, data) => { await ready; return (await fb.httpsCallable(fns(), name, { timeout: 20000 })(data)).data; };
 
-// Додати людину запрошенням: сервер перевіряє, хто просить, створює вхід (без пароля) і посилання.
-// login — телефон або email; role: 'driver', 'emp' (працівник на своєму авто), 'hr' (кадри), 'lead'.
-// → { uid, token, login }
-export const createPerson = (name, login, role = 'driver') => call('createAccount', { name, login, role });
+// Додати людину запрошенням: сервер перевіряє, хто просить, створює вхід за email (без пароля) і посилання.
+// role: 'driver', 'emp' (працівник на своєму авто), 'hr' (кадри), 'lead'. → { uid, token, login }
+export const createPerson = (name, email, role = 'driver') => call('createAccount', { name, email, role });
 // Нове посилання (ще раз / прострочене / забув пароль) → { token, login, name }
 export const renewInvite = (uid) => call('renewInvite', { uid });
 // Скасувати запрошення того, хто так і не увійшов (вхід і профіль видаляються)
@@ -183,7 +178,7 @@ export const acceptInvite = (token, password, privacy) => call('acceptInvite', {
 export function inviteError(e) {
   const r = String(e?.message || '').replace(/\s*\[\d+\]$/, ''); // «phone-already-in-use [409]» → без коду
   const map = {
-    'functions/already-exists': String(r).includes('phone') ? T('Людина з таким номером телефону вже є.') : T('Обліковий запис з таким email уже існує.'),
+    'functions/already-exists': T('Обліковий запис з таким email уже існує.'),
     'functions/permission-denied': T('Немає прав для цієї людини.'),
     'functions/unauthenticated': T('Увійди ще раз.'),
     'functions/not-found': T('Такої людини вже немає.'),
@@ -192,7 +187,7 @@ export function inviteError(e) {
     'functions/internal': T('Сервер зараз недоступний. Спробуй трохи пізніше.'),
   };
   if (e?.code === 'functions/invalid-argument') {
-    return { phone: T('Перевір номер телефону.'), email: T('Перевір email.'), name: T('Введи ім\'я та прізвище.'), 'weak-password': T('Пароль — щонайменше 8 символів, з літерами й цифрами.') }[r] || T('Перевір дані.');
+    return { email: T('Перевір email.'), name: T('Введи ім\'я та прізвище.'), 'weak-password': T('Пароль — щонайменше 8 символів, з літерами й цифрами.') }[r] || T('Перевір дані.');
   }
   if (e?.code === 'functions/failed-precondition') {
     return { 'already-joined': T('Людина вже увійшла в апку — запрошення не скасувати.'), 'has-shifts': T('У людини вже є зміни — закрий їй доступ замість скасування.'),

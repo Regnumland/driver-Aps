@@ -170,7 +170,7 @@
   <section id="authView" class="card" hidden>
     <h2 class="center">Вхід</h2>
     <form id="authForm" novalidate>
-      <label>Номер телефону або email <input id="aEmail" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="+48 512 345 678" required></label>
+      <label>Email <input id="aEmail" type="email" autocomplete="email" required></label>
       <label>Пароль <input id="aPass" type="password" autocomplete="current-password" required></label>
       <label class="check"><input id="aRemember" type="checkbox" checked> Запам'ятати мене</label>
       <p id="aErr" class="err"></p>
@@ -214,7 +214,7 @@
         <div class="ob-invite"><span id="obByAv" class="ob-avatar"></span><div><b id="obBy"></b><small id="obProj"></small></div></div>
         <h2 id="obHello" class="ob-title"></h2>
         <p id="obLoginLabel" class="ob-sub"></p>
-        <div class="ob-phone"><i data-i="phone"></i> <span id="obLogin"></span></div>
+        <div class="ob-login"><i data-i="mail"></i> <span id="obLogin"></span></div>
         <form id="obPassForm" novalidate>
           <input id="obUser" type="text" autocomplete="username" hidden>
           <label>Придумай пароль <input id="obPass" type="password" autocomplete="new-password"></label>
@@ -258,7 +258,7 @@
           <ol class="ob-steps">
             <li><span class="n">1</span><div data-th="obI1">Натисни «Поділитися» <span class="ico-share"><i data-i="share"></i></span> у Safari</div></li>
             <li><span class="n">2</span><div data-th="obI2">Вибери «На екран „Додому“» <span class="ico-share"><i data-i="addSquare"></i></span></div></li>
-            <li><span class="n">3</span><span>Відкрий Driver-Aps з іконки й увійди: номер телефону і пароль, який щойно придумав(-ла)</span></li>
+            <li><span class="n">3</span><span>Відкрий Driver-Aps з іконки й увійди: email і пароль, який щойно придумав(-ла)</span></li>
           </ol>
         </div>
         <button id="obInstall" class="btn big start ob-gap" type="button" hidden><i data-i="download"></i> Встановити апку</button>
@@ -1007,7 +1007,7 @@
       <h3 id="dTitle">Новий водій</h3>
       <div id="dFields">
         <label>Ім'я та прізвище <input id="dName" maxlength="60" autocomplete="off" required></label>
-        <label>Номер телефону або email <input id="dLogin" type="text" inputmode="tel" autocomplete="off" placeholder="+48 512 345 678" required></label>
+        <label>Email <input id="dEmail" type="email" autocomplete="off" required></label>
         <label id="dProjLabel" hidden>Проєкт <select id="dProject"></select></label>
         <p class="muted small-text">Пароль вписувати не треба: людина отримає посилання й придумає свій.</p>
       </div>
@@ -1027,7 +1027,7 @@
     <h3>Як фірма обробляє твої дані</h3>
     <div class="priv-text">
       <p data-th="priv1"><b>Хто відповідає за дані.</b> Адміністратор твоїх персональних даних — твій роботодавець: <span class="pv-firm"></span>.</p>
-      <p data-th="priv2"><b>Що записується.</b> Ім'я, номер телефону або email; початок і кінець змін, перерви, вид роботи; кілометраж, заправки, машина; завдання з календаря; фото профілю (за бажанням); мова апки й пристрої для сповіщень.</p>
+      <p data-th="priv2"><b>Що записується.</b> Ім'я та email; початок і кінець змін, перерви, вид роботи; кілометраж, заправки, машина; завдання з календаря; фото профілю (за бажанням); мова апки й пристрої для сповіщень.</p>
       <p data-th="priv3"><b>Навіщо.</b> Облік робочого часу водіїв і працівників (обов'язок роботодавця за Кодексом праці та законом про час праці водіїв), організація роботи (завдання, машини, оголошення), розрахунок зарплати.</p>
       <p data-th="priv4"><b>Правова підстава.</b> Ст. 6 ч. 1 п. b і c RODO (GDPR) — виконання договору й обов'язок за законом; фото — твоя згода (ст. 6 ч. 1 п. a): її можна відкликати будь-коли, прибравши фото.</p>
       <p data-th="priv5"><b>Хто бачить.</b> Ти, адміністратор фірми й керівник твого проєкту. Дані зберігаються в хмарі Google (Firebase), яка обробляє їх за дорученням фірми.</p>

@@ -197,7 +197,7 @@ export const createAccount = onCall({ maxInstances: 3 }, async (req) => {
     // Запрошення — вхід без пароля (увійти не можна, доки людина не придумає свій за посиланням)
     user = await getAuth().createUser({ email: r.email, displayName: r.name, ...(r.password ? { password: r.password } : {}) });
   } catch (e) {
-    if (e?.code === 'auth/email-already-exists') throw new HttpsError('already-exists', r.phone ? 'phone-already-in-use' : 'email-already-in-use');
+    if (e?.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'email-already-in-use');
     if (e?.code === 'auth/invalid-password') throw new HttpsError('invalid-argument', 'weak-password');
     if (e?.code === 'auth/invalid-email') throw new HttpsError('invalid-argument', 'email');
     throw e;
@@ -206,7 +206,7 @@ export const createAccount = onCall({ maxInstances: 3 }, async (req) => {
   logger.info('createAccount', { by: req.auth.uid, role: r.profile.role, kind: r.profile.kind || '', invite: r.invite });
   if (!r.invite) return { uid: user.uid };
   const token = await makeInvite(user.uid, req.auth.uid, caller.name);
-  return { uid: user.uid, token, login: r.phone || r.email };
+  return { uid: user.uid, token, login: r.email };
 });
 
 // ---------- Запрошення посиланням ----------
@@ -240,7 +240,7 @@ export const renewInvite = onCall({ maxInstances: 3 }, async (req) => {
   const { caller, uid, target } = await bossFor(req);
   const token = await makeInvite(uid, req.auth.uid, caller.name);
   logger.info('renewInvite', { by: req.auth.uid, uid });
-  return { token, login: target.phone || target.email || '', name: target.name || '' };
+  return { token, login: target.email || '', name: target.name || '' };
 });
 
 // Скасувати запрошення людини, яка так і не увійшла: видалити її вхід і профіль, прибрати з проєктів
@@ -280,7 +280,7 @@ export const inviteInfo = onCall({ maxInstances: 3 }, async (req) => {
   let project = proj.docs[0]?.get('name') || '';
   if (!project) project = (await db.collection('projects').where('emps', 'array-contains', inv.uid).limit(1).get()).docs[0]?.get('name') || '';
   const firm = company.get('firm') || null;
-  return { state, name: user.name || '', login: user.phone || user.email || '', byName: inv.byName || '', project, firm };
+  return { state, name: user.name || '', login: user.email || '', byName: inv.byName || '', project, firm };
 });
 
 // Людина придумала пароль і ознайомилась із «Твої дані»: пароль — у вхід, запрошення використано

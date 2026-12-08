@@ -10,7 +10,6 @@ import { iconText } from './icons.js';
 import { avatarEl } from './photo.js';
 import * as feed from './feed.js';
 import { T, LOCALE } from './i18n.js';
-import { loginEmail } from './login-id.js';
 import { showInvite, inviteBox, loginOf } from './invite-ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -132,15 +131,15 @@ $('dCancel').addEventListener('click', () => $('driverDlg').close());
 $('driverForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('dName').value.trim().replace(/\s+/g, ' ');
-  const login = $('dLogin').value.trim();
+  const email = $('dEmail').value.trim().toLowerCase();
   if (!name) { $('dErr').textContent = T('Введи ім\'я та прізвище.'); return; }
-  if (!loginEmail(login)) { $('dErr').textContent = login.includes('@') ? T('Перевір email.') : T('Перевір номер телефону.'); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('dErr').textContent = T('Перевір email.'); return; }
   const proj = toProject ? feed.state.projects.find((p) => p.id === $('dProject').value) || feed.state.projects[0] : null;
   if (toProject && !proj) { $('dErr').textContent = T('Тебе ще не призначили на жоден проєкт. Попроси адміністратора.'); return; }
   $('dSubmit').disabled = true;
   $('dErr').textContent = T('Створюю запрошення…');
   try {
-    const r = await cloud.createPerson(name, login, newRole);
+    const r = await cloud.createPerson(name, email, newRole);
     onDriverCreated?.(r.uid, name);
     // Керівник проєкту: людина одразу в його проєкті (водій — у members, працівник — у emps)
     if (proj) {

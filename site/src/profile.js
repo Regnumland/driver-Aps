@@ -133,7 +133,7 @@ $('pAccess').addEventListener('click', () => {
 function user() {
   const u = getUser(uid) || {};
   const fromShift = shifts.find((s) => s.driverName)?.driverName;
-  return { name: u.name || fromShift || T('Без імені'), email: u.email || '', phone: u.phone || '', role: u.role || '', kind: u.kind || '', photo: u.photo || null,
+  return { name: u.name || fromShift || T('Без імені'), email: u.email || '', role: u.role || '', kind: u.kind || '', photo: u.photo || null,
     inviteAt: u.inviteAt || null, inviteExp: u.inviteExp || null, joinedAt: u.joinedAt || null }; // запрошення посиланням
 }
 

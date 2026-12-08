@@ -889,9 +889,9 @@ test('запрошення: лише сервер; дані фірми для «
   await assertFails(setDoc(doc(b, 'settings/company'), { firm: { ...firm, iban: 'PL00' }, updatedAt: 2, by: 'boss' }, { merge: true }), 'зайве поле');
   await assertFails(setDoc(doc(b, 'settings/company'), { firm: { ...firm, name: 'x'.repeat(121) }, updatedAt: 2, by: 'boss' }, { merge: true }), 'задовга назва');
   await assertFails(setDoc(doc(as('alice'), 'settings/company'), { firm, updatedAt: 2, by: 'alice' }, { merge: true }), 'водій — ні');
-  // профіль з телефоном (пише сервер) — сам собі людина телефон не змінює
-  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'users/alice'), { phone: '+48512345678', joinedAt: 5, privacyAt: 5, privacyVer: '2026-12' }));
+  // «Ознайомився» й прийняте запрошення (пише сервер) — сама людина цього не змінює
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'users/alice'), { joinedAt: 5, privacyAt: 5, privacyVer: '2026-12' }));
   await assertSucceeds(updateDoc(doc(as('alice'), 'users/alice'), { name: 'Аліса К.' }));
-  await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { phone: '+48000000000' }));
+  await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { joinedAt: 6 }));
   await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { privacyVer: 'x' }));
 });

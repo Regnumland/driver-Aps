@@ -27,7 +27,6 @@ import { choosing, activeTypes, defaultType, typeName, typeHint, typeById, curre
   workByType, typeLookup, shortHours, sortByType, STALE_MS, MAX_SEGS } from './work-calc.js';
 import { paint, typeIcon, shiftTypesEl } from './worktypes.js';
 import { inviteToken, startOnboard, firstDayTips } from './onboard.js';
-import { loginEmail, isPhone } from './login-id.js';
 import { T, LOCALE } from './i18n.js';
 
 hydrateIcons();
@@ -650,9 +649,8 @@ try {
 
 $('authForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = $('aEmail').value.trim(); // номер телефону або email
+  const email = $('aEmail').value.trim();
   const pass = $('aPass').value;
-  if (!loginEmail(email)) { $('aErr').textContent = T('Введи номер телефону або email.'); return; }
   const remember = $('aRemember').checked;
   $('authSubmit').disabled = true;
   $('aErr').textContent = '';
@@ -673,8 +671,7 @@ $('authForm').addEventListener('submit', async (e) => {
 
 $('resetBtn').addEventListener('click', async () => {
   const email = $('aEmail').value.trim();
-  // Вхід за телефоном: листа не надіслати — нове посилання для входу надсилає керівник
-  if (!email || isPhone(email)) { $('aErr').textContent = T('Забув пароль? Попроси керівника надіслати нове посилання для входу (або введи email, якщо входиш за email).'); return; }
+  if (!email) { $('aErr').textContent = T('Введи email, і ми надішлемо посилання для зміни пароля.'); return; }
   try {
     await cloud.resetPassword(email);
     $('aErr').textContent = T('Лист для зміни пароля надіслано на {0}', email);

@@ -4,7 +4,6 @@
 import * as cloud from './cloud.js';
 import * as feed from './feed.js';
 import qrcode from '../vendor/qrcode.js';
-import { prettyPhone } from './login-id.js';
 import { iconText } from './icons.js';
 import { T, LOCALE } from './i18n.js';
 
@@ -14,8 +13,8 @@ const firstName = (s) => String(s || '').trim().split(/\s+/)[0] || '';
 const dayFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
 
 export const inviteUrl = (token) => location.origin + location.pathname.replace(/index\.html$/, '') + '#i=' + token;
-// Як показати логін людини: телефон (+48 512 345 678) або email
-export const loginOf = (u) => (u?.phone ? prettyPhone(u.phone) : u?.email || '');
+// Логін людини — email
+export const loginOf = (u) => u?.email || '';
 
 export function inviteText(name, byName, url) {
   return T('Привіт, {0}! {1} запрошує тебе в Driver-Aps — облік робочого часу. Відкрий посилання й придумай свій пароль: {2}', firstName(name), firstName(byName), url);
@@ -33,7 +32,7 @@ export function showInvite({ name, token, login, renewed = false }) {
   const me = feed.state.user || {};
   current = { text: inviteText(name, me.name, url), url };
   iconText($('invTitle'), 'checkCircle', renewed ? T('Нове посилання готове') : T('Запрошення готове'));
-  $('invWho').textContent = [name, login && (login.includes('@') ? login : prettyPhone(login))].filter(Boolean).join(' · ');
+  $('invWho').textContent = [name, login].filter(Boolean).join(' · ');
   $('invMsg').textContent = current.text;
   const q = qrcode(0, 'M');
   q.addData(url);

@@ -77,9 +77,9 @@ service cloud.firestore {
     }
 
     function validProfile(d) {
-      // phone, inviteAt/inviteExp, joinedAt, privacyAt/privacyVer — пише лише сервер (запрошення посиланням)
+      // inviteAt/inviteExp, joinedAt, privacyAt/privacyVer — пише лише сервер (запрошення посиланням)
       return d.keys().hasOnly(['name', 'email', 'role', 'kind', 'createdAt', 'photo', 'myCar', 'pushPrefs', 'lang', 'leads', 'mustChange',
-          'phone', 'inviteAt', 'inviteExp', 'joinedAt', 'privacyAt', 'privacyVer'])
+          'inviteAt', 'inviteExp', 'joinedAt', 'privacyAt', 'privacyVer'])
         && (!('leads' in d) || (d.leads is list && d.leads.size() <= 20))
         && (!('mustChange' in d) || d.mustChange is bool)
         && validLang(d.get('lang', null))

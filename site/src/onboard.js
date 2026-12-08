@@ -6,7 +6,6 @@ import { passwordProblem } from './password.js';
 import { photoFromFile, setAvatar } from './photo.js';
 import { isInstalled, isIOS, canInstall, installApp } from './install.js';
 import { showPrivacy } from './privacy.js';
-import { prettyPhone } from './login-id.js';
 import { iconText } from './icons.js';
 import { T, LANG, LANGS, setLang } from './i18n.js';
 
@@ -58,7 +57,7 @@ async function load() {
   if (info.state === 'ok') { renderLangs(); step('lang'); return; }
   bad({
     expired: T('Посилання прострочене (діє 7 днів). Попроси керівника надіслати нове.'),
-    used: T('За цим посиланням пароль уже придумано. Увійди своїм номером телефону (або email) і паролем.'),
+    used: T('За цим посиланням пароль уже придумано. Увійди своїм email і паролем.'),
   }[info.state] || T('Посилання неправильне. Перевір, чи воно скопійоване повністю, або попроси керівника надіслати нове.'));
 }
 
@@ -77,7 +76,7 @@ function close() {
 $('obRetry').addEventListener('click', load);
 $('obToLogin').addEventListener('click', () => {
   close();
-  if (info?.login) $('aEmail').value = info.login.includes('@') ? info.login : prettyPhone(info.login);
+  if (info?.login) $('aEmail').value = info.login;
 });
 // Вийти: посилання лишається в адресі — після перезапуску продовжимо вже без входу
 $('obLogout').addEventListener('click', () => cloud.secureLogout());
@@ -110,9 +109,8 @@ function showPass() {
   $('obByAv').textContent = (by || 'D').charAt(0).toUpperCase();
   $('obProj').textContent = info.project ? T('Проєкт «{0}»', info.project) : 'Driver-Aps';
   $('obHello').textContent = T('Привіт, {0}!', first(info.name));
-  const email = String(info.login || '').includes('@');
-  $('obLoginLabel').textContent = email ? T('Твій логін — email:') : T('Твій логін — номер телефону:');
-  $('obLogin').textContent = email ? info.login : prettyPhone(info.login);
+  $('obLoginLabel').textContent = T('Твій логін — email:');
+  $('obLogin').textContent = info.login || '';
   $('obUser').value = info.login || ''; // менеджер паролів запам'ятає разом із логіном
   $('obPassErr').textContent = '';
   step('pass');
@@ -215,7 +213,7 @@ function showDone() {
   $('obDoneTitle').textContent = T('Готово, {0}!', first(info?.name));
   const iosTab = isIOS && !isInstalled();
   $('obDoneText').textContent = iosTab
-    ? T('Тепер відкрий Driver-Aps з іконки на екрані й увійди номером телефону та паролем. Наступного разу — так само.')
+    ? T('Тепер відкрий Driver-Aps з іконки на екрані й увійди своїм email і паролем. Наступного разу — так само.')
     : info?.project ? T('Ти в команді «{0}». Зранку натисни «Почати роботу» — і все.', info.project) : T('Зранку натисни «Почати роботу» — і все.');
   step('done');
 }
