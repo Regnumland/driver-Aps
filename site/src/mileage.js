@@ -206,17 +206,6 @@ function fillMonthSelect() {
   $('kmNext').disabled = isCurrent();
 }
 
-$('kmExport').addEventListener('click', async () => {
-  const { exportMileage } = await import('./export.js');
-  const [from, to] = range();
-  exportMileage(entries, from, to, user?.name);
-});
-$('kmExportAll').addEventListener('click', async () => {
-  await loadAll();
-  const { exportMileage } = await import('./export.js');
-  const first = entries.length ? Math.min(...entries.map((e) => e.at)) : Date.now();
-  exportMileage(entries, +startOfDay(new Date(first)), +startOfDay() + 86400000, user?.name);
-});
 
 // ---------- Відображення ----------
 function render() {

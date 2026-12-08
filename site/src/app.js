@@ -176,12 +176,6 @@ $('breakBtn').addEventListener('click', () => {
   store.put(s);
 });
 
-$('exportBtn').addEventListener('click', async () => {
-  await store?.loadAll?.(); // уся історія, а не лише останні місяці
-  const { exportMine } = await import('./export.js');
-  exportMine(shifts, profile?.name);
-});
-
 // ---------- Редагування ----------
 let editing = null;
 const toLocal = (ms) => { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };

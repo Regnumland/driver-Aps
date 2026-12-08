@@ -121,10 +121,6 @@ $('pBack').addEventListener('click', () => { closeProfile(); onBack(); });
 $('pPrev').addEventListener('click', () => { weekOffset -= 1; renderWeek(); });
 $('pNext').addEventListener('click', () => { if (weekOffset < 0) { weekOffset += 1; renderWeek(); } });
 $('pMore').addEventListener('click', () => { shown += 1000; renderHistory(); });
-$('pCsv').addEventListener('click', async () => {
-  const { exportDriver } = await import('./export.js');
-  exportDriver(shifts, user().name);
-});
 $('pAccess').addEventListener('click', () => {
   const u = user();
   if (u.role === 'disabled') setRole(uid, 'driver');
@@ -448,11 +444,6 @@ function setKmMonth(d) {
 $('pkPrev').addEventListener('click', () => setKmMonth(addMonths(kmMonth, -1)));
 $('pkNext').addEventListener('click', () => setKmMonth(addMonths(kmMonth, 1)));
 $('pkMonthSel').addEventListener('change', (e) => setKmMonth(new Date(Number(e.target.value))));
-$('pkExport').addEventListener('click', async () => {
-  const { exportMileage } = await import('./export.js');
-  const [from, to] = kmRange();
-  exportMileage(kmEntries, from, to, user().name);
-});
 
 function renderKm() {
   if (!uid || !kmMonth) return;

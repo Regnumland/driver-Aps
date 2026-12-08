@@ -100,16 +100,6 @@ for (const b of document.querySelectorAll('#period button')) {
 }
 for (const id of ['pFrom', 'pTo']) $(id).addEventListener('change', () => { if (running) subscribe(); });
 
-$('mExportBtn').addEventListener('click', async () => {
-  if (!range) return;
-  const { exportTeam } = await import('./export.js');
-  const label = period === 'custom'
-    ? `${dateLong.format(range[0])} – ${dateLong.format(range[1] - 1)}`
-    : { day: T('сьогодні'), week: T('цей тиждень'), month: T('цей місяць') }[period];
-  const st = feed.state;
-  exportTeam(shifts, users, range[0], range[1], label, mileage, { projects: st.projects, events: st.events, holidays: st.holidays });
-});
-
 // ---------- Додати водія ----------
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
 
