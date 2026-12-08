@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#050b1f">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.2.9">
+  <meta name="app-version" content="0.2.10">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -170,7 +170,7 @@
   <section id="authView" class="card" hidden>
     <h2 class="center">Вхід</h2>
     <form id="authForm" novalidate>
-      <label>Email <input id="aEmail" type="email" autocomplete="email" required></label>
+      <label>Номер телефону або email <input id="aEmail" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="+48 512 345 678" required></label>
       <label>Пароль <input id="aPass" type="password" autocomplete="current-password" required></label>
       <label class="check"><input id="aRemember" type="checkbox" checked> Запам'ятати мене</label>
       <p id="aErr" class="err"></p>
@@ -181,6 +181,99 @@
   </section>
   <p id="loginVer" class="ver muted center" hidden>Версія <span data-version></span></p>
 
+
+  <!-- Перший вхід за запрошенням (…/#i=ТОКЕН): мова → пароль → «Твої дані» → фото → апка на екрані й сповіщення → готово -->
+  <div id="obView" class="ob-view" hidden>
+    <section class="card ob-card">
+      <div class="ob-head"><img src="icon.svg" alt="" width="40" height="40"><b>Driver-Aps</b><span id="obDots" class="ob-dots"></span></div>
+
+      <div class="ob-step" data-step="wait"><p class="muted center">Перевіряю запрошення…</p></div>
+
+      <div class="ob-step" data-step="bad" hidden>
+        <h2 class="ob-title">Посилання не діє</h2>
+        <p id="obBadText" class="ob-sub"></p>
+        <button id="obRetry" class="btn big start" type="button" hidden>Спробувати ще раз</button>
+        <button id="obToLogin" class="btn big start" type="button">До входу</button>
+      </div>
+
+      <div class="ob-step" data-step="who" hidden>
+        <h2 class="ob-title">Запрошення для іншої людини?</h2>
+        <p id="obWhoText" class="ob-sub"></p>
+        <button id="obLogout" class="btn big start" type="button">Вийти й продовжити</button>
+        <button id="obKeep" class="btn link ob-skip" type="button">Залишитись</button>
+      </div>
+
+      <div class="ob-step" data-step="lang" hidden>
+        <h2 class="ob-title">Обери мову</h2>
+        <p class="ob-sub">Мова кнопок і написів. Потім можна змінити в налаштуваннях.</p>
+        <div id="obLangs" class="ob-langs" role="radiogroup" aria-label="Мова"></div>
+        <button id="obLangNext" class="btn big start" type="button">Далі</button>
+      </div>
+
+      <div class="ob-step" data-step="pass" hidden>
+        <div class="ob-invite"><span id="obByAv" class="ob-avatar"></span><div><b id="obBy"></b><small id="obProj"></small></div></div>
+        <h2 id="obHello" class="ob-title"></h2>
+        <p id="obLoginLabel" class="ob-sub"></p>
+        <div class="ob-phone"><i data-i="phone"></i> <span id="obLogin"></span></div>
+        <form id="obPassForm" novalidate>
+          <input id="obUser" type="text" autocomplete="username" hidden>
+          <label>Придумай пароль <input id="obPass" type="password" autocomplete="new-password"></label>
+          <label>Повтори пароль <input id="obPass2" type="password" autocomplete="new-password"></label>
+          <p class="ob-hint">Щонайменше 8 символів, літери й цифри</p>
+          <p id="obPassErr" class="err"></p>
+          <button class="btn big start" type="submit">Далі</button>
+        </form>
+      </div>
+
+      <div class="ob-step" data-step="privacy" hidden>
+        <h2 class="ob-title">Твої дані</h2>
+        <p class="ob-sub">Коротко: що записує апка і навіщо.</p>
+        <ul class="ob-list">
+          <li><i data-i="clock"></i><span data-th="obL1"><b>Час роботи</b> — початок, кінець, перерви, вид роботи</span></li>
+          <li><i data-i="gauge"></i><span data-th="obL2"><b>Кілометраж і заправки</b>, машина, на якій їдеш</span></li>
+          <li><i data-i="users"></i><span data-th="obL3"><b>Бачать:</b> ти, адміністратор і керівник твого проєкту</span></li>
+          <li><i data-i="idcard"></i><span data-th="obL4"><b>Навіщо:</b> облік часу роботи — обов'язок фірми за законом; розрахунок зарплати</span></li>
+        </ul>
+        <button id="obPrivFull" class="btn link ob-link" type="button">Повний текст: як фірма обробляє дані (RODO) ›</button>
+        <label class="ob-check"><input id="obAgree" type="checkbox"><span>Я ознайомився(-лася) з інформацією про обробку моїх даних</span></label>
+        <p id="obAgreeErr" class="err"></p>
+        <button id="obPrivNext" class="btn big start" type="button" disabled>Далі</button>
+      </div>
+
+      <div class="ob-step" data-step="photo" hidden>
+        <h2 class="ob-title">Твоє фото</h2>
+        <p class="ob-sub">Керівнику й колегам легше впізнати тебе. Можна пропустити й додати пізніше.</p>
+        <button id="obPhotoPrev" class="ob-photo" type="button" aria-label="Зробити фото"><i data-i="camera"></i></button>
+        <input id="obPhotoFile" type="file" accept="image/*" hidden>
+        <p id="obPhotoMsg" class="msg center"></p>
+        <button id="obPhotoBtn" class="btn big start" type="button"><i data-i="camera"></i> Зробити фото</button>
+        <button id="obPhotoSkip" class="btn link ob-skip" type="button">Пропустити</button>
+      </div>
+
+      <div class="ob-step" data-step="install" hidden>
+        <h2 class="ob-title">Апка на екрані і сповіщення</h2>
+        <p class="ob-sub">Нові завдання, нагадування й оголошення приходитимуть одразу, навіть коли апка закрита.</p>
+        <div id="obIos" hidden>
+          <div class="ob-note"><i data-i="warn"></i><span>На iPhone сповіщення працюють лише тоді, коли апка стоїть на головному екрані.</span></div>
+          <ol class="ob-steps">
+            <li><span class="n">1</span><div data-th="obI1">Натисни «Поділитися» <span class="ico-share"><i data-i="share"></i></span> у Safari</div></li>
+            <li><span class="n">2</span><div data-th="obI2">Вибери «На екран „Додому“» <span class="ico-share"><i data-i="addSquare"></i></span></div></li>
+            <li><span class="n">3</span><span>Відкрий Driver-Aps з іконки й увійди: номер телефону і пароль, який щойно придумав(-ла)</span></li>
+          </ol>
+        </div>
+        <button id="obInstall" class="btn big start ob-gap" type="button" hidden><i data-i="download"></i> Встановити апку</button>
+        <button id="obPush" class="btn big" type="button" hidden><i data-i="alarm"></i> Увімкнути сповіщення</button>
+        <p id="obInstMsg" class="msg center"></p>
+        <button id="obInstNext" class="btn link ob-skip" type="button">Далі</button>
+      </div>
+
+      <div class="ob-step" data-step="done" hidden>
+        <div class="ob-done"><span class="ob-done-ico"><i data-i="check"></i></span><h2 id="obDoneTitle"></h2>
+          <p id="obDoneText" class="ob-sub"></p></div>
+        <button id="obFinish" class="btn big start" type="button">Перейти до «Мій час»</button>
+      </div>
+    </section>
+  </div>
 
   <!-- Обліковий запис ще не підтверджено або доступ закрито -->
   <section id="waitView" class="card center" hidden>
@@ -466,6 +559,7 @@
         <div class="p-who">
           <h2 id="pName"></h2>
           <div id="pEmail" class="muted small-text"></div>
+          <div id="pInvite"></div>
           <div id="pStatus" class="badge"></div>
           <div id="pCar"></div>
           <div id="pCarAccess" class="p-access" hidden></div>
@@ -476,6 +570,7 @@
           <button id="pFixActive" class="btn small p-fix" type="button" hidden><i data-i="stop"></i> Закінчити зміну за водія</button>
         </div>
         <div class="p-actions">
+          <button id="pNewLink" class="btn small" type="button" hidden><i data-i="share"></i> Нове посилання для входу</button>
           <button id="pAccess" class="btn small danger" type="button" hidden></button>
         </div>
       </section>
@@ -677,6 +772,19 @@
         <p id="sWorkMsg" class="msg"></p>
       </section>
 
+      <!-- Адміністратор: дані фірми для тексту «Твої дані» (RODO), який бачить кожен новий працівник -->
+      <section class="card acc" id="sFirm" hidden>
+        <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="idcard"></i><span>Дані фірми</span><span class="acc-chev">›</span></h2>
+        <p class="muted small-text">Для тексту «Як фірма обробляє дані» (RODO): його бачить кожен новий працівник при першому вході. Покажи текст бухгалтеру чи юристу.</p>
+        <form id="sFirmForm" class="sform" novalidate>
+          <label>Назва фірми <input id="sFirmName" maxlength="120" placeholder="напр. Firma Sp. z o.o."></label>
+          <label>Адреса <input id="sFirmAddr" maxlength="200" placeholder="вулиця, місто"></label>
+          <label>Контакт для питань про дані <input id="sFirmContact" maxlength="120" placeholder="email або телефон"></label>
+          <p id="sFirmMsg" class="msg"></p>
+          <div class="row wrap"><button class="btn start" type="submit">Зберегти</button><button id="sFirmShow" class="btn" type="button">Подивитись текст</button></div>
+        </form>
+      </section>
+
       <section class="card acc">
         <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="checkCircle"></i><span>Про апку</span><span class="acc-chev">›</span></h2>
         <p class="about">Driver-Aps · версія <span id="sVer"></span> <span class="tag-alpha">ALPHA</span></p>
@@ -685,6 +793,7 @@
         <div class="row wrap"><code id="sAppUrl" class="url"></code><button id="sCopyUrl" class="btn small" type="button">Скопіювати посилання</button></div>
         <p class="muted small-text">Щось виглядає дивно або не оновилось? Оновлення заново завантажить апку — вхід і дані збережуться.</p>
         <button id="sHardRefresh" class="btn" type="button"><i data-i="refresh"></i> Оновити апку повністю</button>
+        <button id="sPrivacy" class="btn link" type="button">Як фірма обробляє дані (RODO)</button>
       </section>
 
       <!-- Керівник: резервна копія -->
@@ -898,24 +1007,50 @@
       <h3 id="dTitle">Новий водій</h3>
       <div id="dFields">
         <label>Ім'я та прізвище <input id="dName" maxlength="60" autocomplete="off" required></label>
-        <label>Email <input id="dEmail" type="email" autocomplete="off" required></label>
+        <label>Номер телефону або email <input id="dLogin" type="text" inputmode="tel" autocomplete="off" placeholder="+48 512 345 678" required></label>
         <label id="dProjLabel" hidden>Проєкт <select id="dProject"></select></label>
-        <label>Пароль <span class="pwrow"><input id="dPass" autocomplete="off" minlength="8" required><button id="dGen" class="btn small" type="button" title="Новий пароль" aria-label="Новий пароль"><i data-i="refresh"></i></button></span></label>
-      </div>
-      <div id="dDone" hidden>
-        <p class="ih ok-line"><i data-i="checkCircle"></i> <span id="dDoneText">Водія додано. Передай йому дані для входу:</span></p>
-        <pre id="dCreds" class="creds"></pre>
-        <button id="dCopy" class="btn small" type="button">Скопіювати</button>
+        <p class="muted small-text">Пароль вписувати не треба: людина отримає посилання й придумає свій.</p>
       </div>
       <p id="dErr" class="err"></p>
       <div class="row">
         <span></span>
         <span>
-          <button id="dCancel" class="btn small" type="button">Закрити</button>
-          <button id="dSubmit" class="btn small start" type="submit">Додати</button>
+          <button id="dCancel" class="btn small" type="button">Скасувати</button>
+          <button id="dSubmit" class="btn small start" type="submit">Створити запрошення</button>
         </span>
       </div>
     </form>
+  </dialog>
+
+  <!-- Як фірма обробляє дані (RODO): повний текст; дані фірми — Налаштування → «Дані фірми» -->
+  <dialog id="privDlg" class="priv-dlg">
+    <h3>Як фірма обробляє твої дані</h3>
+    <div class="priv-text">
+      <p data-th="priv1"><b>Хто відповідає за дані.</b> Адміністратор твоїх персональних даних — твій роботодавець: <span class="pv-firm"></span>.</p>
+      <p data-th="priv2"><b>Що записується.</b> Ім'я, номер телефону або email; початок і кінець змін, перерви, вид роботи; кілометраж, заправки, машина; завдання з календаря; фото профілю (за бажанням); мова апки й пристрої для сповіщень.</p>
+      <p data-th="priv3"><b>Навіщо.</b> Облік робочого часу водіїв і працівників (обов'язок роботодавця за Кодексом праці та законом про час праці водіїв), організація роботи (завдання, машини, оголошення), розрахунок зарплати.</p>
+      <p data-th="priv4"><b>Правова підстава.</b> Ст. 6 ч. 1 п. b і c RODO (GDPR) — виконання договору й обов'язок за законом; фото — твоя згода (ст. 6 ч. 1 п. a): її можна відкликати будь-коли, прибравши фото.</p>
+      <p data-th="priv5"><b>Хто бачить.</b> Ти, адміністратор фірми й керівник твого проєкту. Дані зберігаються в хмарі Google (Firebase), яка обробляє їх за дорученням фірми.</p>
+      <p data-th="priv6"><b>Як довго.</b> Облік робочого часу — стільки, скільки вимагає трудове законодавство для документації працівника; решта — поки ти працюєш у фірмі.</p>
+      <p data-th="priv7"><b>Твої права.</b> Ти можеш попросити доступ до своїх даних, їх виправлення, обмеження обробки, видалення (якщо закон не вимагає зберігати) і перенесення, а також заперечити проти обробки. Скаргу можна подати до Голови Управління захисту персональних даних (Prezes UODO).</p>
+      <p>Автоматичних рішень і профілювання немає.</p>
+    </div>
+    <div class="row"><span></span><button id="privClose" class="btn small start" type="button">Зрозуміло</button></div>
+  </dialog>
+
+  <!-- Запрошення готове: надіслати посилання людині (повідомлення, QR) -->
+  <dialog id="invDlg" class="inv-dlg">
+    <h3 id="invTitle" class="ih">Запрошення готове</h3>
+    <p id="invWho" class="inv-who"></p>
+    <p class="muted small-text">Надішли це повідомлення людині: вона відкриє посилання й придумає свій пароль. Посилання діє 7 днів і лише один раз.</p>
+    <div id="invMsg" class="inv-msg"></div>
+    <div class="inv-btns">
+      <button id="invShare" class="btn start" type="button"><i data-i="share"></i> Надіслати</button>
+      <button id="invCopy" class="btn" type="button">Копіювати</button>
+    </div>
+    <p id="invInfo" class="muted small-text"></p>
+    <div class="inv-qr"><div id="invQr"></div><small>Або нехай відсканує камерою телефону</small></div>
+    <div class="row"><span></span><button id="invDone" class="btn small" type="button">Готово</button></div>
   </dialog>
 
   <!-- Картка машини -->

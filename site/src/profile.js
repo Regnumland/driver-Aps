@@ -11,6 +11,7 @@ import { editedShift, checkShift, LONG_SHIFT } from './shift-edit.js';
 import { photoFromFile, setAvatar } from './photo.js';
 import { driverCarEl, personalCar, plate, canUse } from './cars.js';
 import { shiftTypesEl } from './worktypes.js';
+import { inviteBox, loginOf, renewFor } from './invite-ui.js';
 import { choosing, currentOf, typeById, typeName } from './work-calc.js';
 import { T, LOCALE } from './i18n.js';
 
@@ -132,7 +133,8 @@ $('pAccess').addEventListener('click', () => {
 function user() {
   const u = getUser(uid) || {};
   const fromShift = shifts.find((s) => s.driverName)?.driverName;
-  return { name: u.name || fromShift || T('Без імені'), email: u.email || '', role: u.role || '', kind: u.kind || '', photo: u.photo || null };
+  return { name: u.name || fromShift || T('Без імені'), email: u.email || '', phone: u.phone || '', role: u.role || '', kind: u.kind || '', photo: u.photo || null,
+    inviteAt: u.inviteAt || null, inviteExp: u.inviteExp || null, joinedAt: u.joinedAt || null }; // запрошення посиланням
 }
 
 const active = () => shifts.find((s) => s.end == null);
@@ -195,7 +197,11 @@ function renderHead() {
   const u = user();
   $('pageTitle').textContent = u.name;
   $('pName').textContent = u.name;
-  $('pEmail').textContent = u.email;
+  $('pEmail').textContent = loginOf(u);
+  // Запрошено, але ще не увійшов; «Нове посилання для входу» — і тим, хто забув пароль
+  const inv = inviteBox({ ...u, id: uid });
+  $('pInvite').replaceChildren(...(inv ? [inv] : []));
+  $('pNewLink').hidden = !!inv || u.role === 'manager' || !u.role;
   setAvatar($('pAvatar'), u.name, u.photo);
   const off = u.role === 'disabled';
   $('pAccess').hidden = !(u.role === 'driver' || off);
@@ -565,6 +571,10 @@ function openShift(s) {
 }
 
 $('pAddShift').addEventListener('click', () => openShift(null));
+$('pNewLink').addEventListener('click', () => {
+  const u = user();
+  if (confirm(T('Надіслати «{0}» нове посилання для входу? Людина придумає новий пароль; старий перестане діяти після цього.', u.name))) renewFor({ ...u, id: uid });
+});
 $('pFixActive').addEventListener('click', () => { const s = active(); if (s) openShift(s); });
 $('msCancel').addEventListener('click', () => $('msDlg').close());
 $('msOpen').addEventListener('change', () => { $('msEndLabel').hidden = $('msOpen').checked; });

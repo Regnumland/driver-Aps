@@ -26,6 +26,8 @@ import { checkFirstPass, rememberLoginPass } from './firstpass.js';
 import { choosing, activeTypes, defaultType, typeName, typeHint, typeById, currentOf, switchesOf, switchTo, startSegs, fitSegs,
   workByType, typeLookup, shortHours, sortByType, STALE_MS, MAX_SEGS } from './work-calc.js';
 import { paint, typeIcon, shiftTypesEl } from './worktypes.js';
+import { inviteToken, startOnboard, firstDayTips } from './onboard.js';
+import { loginEmail, isPhone } from './login-id.js';
 import { T, LOCALE } from './i18n.js';
 
 hydrateIcons();
@@ -648,8 +650,9 @@ try {
 
 $('authForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = $('aEmail').value.trim();
+  const email = $('aEmail').value.trim(); // номер телефону або email
   const pass = $('aPass').value;
+  if (!loginEmail(email)) { $('aErr').textContent = T('Введи номер телефону або email.'); return; }
   const remember = $('aRemember').checked;
   $('authSubmit').disabled = true;
   $('aErr').textContent = '';
@@ -670,7 +673,8 @@ $('authForm').addEventListener('submit', async (e) => {
 
 $('resetBtn').addEventListener('click', async () => {
   const email = $('aEmail').value.trim();
-  if (!email) { $('aErr').textContent = T('Введи email, і ми надішлемо посилання для зміни пароля.'); return; }
+  // Вхід за телефоном: листа не надіслати — нове посилання для входу надсилає керівник
+  if (!email || isPhone(email)) { $('aErr').textContent = T('Забув пароль? Попроси керівника надіслати нове посилання для входу (або введи email, якщо входиш за email).'); return; }
   try {
     await cloud.resetPassword(email);
     $('aErr').textContent = T('Лист для зміни пароля надіслано на {0}', email);
@@ -757,6 +761,7 @@ function onProfile(p) {
   if (!sameUser) setTab(homeTab(p.role));
   show('main');
   updateModeNote();
+  if (!sameUser) setTimeout(firstDayTips, 800); // щойно увійшов за запрошенням — підказки першого дня
   if (p.error) showCloudError(p.error);
   if (!sameUser && p.role !== 'hr') offerMigration();
 }
@@ -816,12 +821,20 @@ let feedNotices = [];
 const onFeedNotices = () => feedNotices;
 onFeed((st) => { feedNotices = st.notices; });
 goFromUrl(location.hash);
-addEventListener('hashchange', () => goFromUrl(location.hash));
+addEventListener('hashchange', () => {
+  goFromUrl(location.hash);
+  // Посилання-запрошення відкрили у вже відкритій апці
+  const invite = cloud.cloudEnabled ? inviteToken() : null;
+  if (invite) startOnboard(invite, { signedInAs: profile && !profile.optimistic ? profile.name : loadSession()?.name || null });
+});
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open') goFromUrl(e.data.url); });
 const dayKeyNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 async function boot() {
   applyPrefs();
+  // Посилання-запрошення …/#i=ТОКЕН: перший вхід (якщо на телефоні вже хтось увійшов — спершу вийти)
+  const invite = cloud.cloudEnabled ? inviteToken() : null;
+  if (invite) startOnboard(invite, { signedInAs: loadSession()?.name || null });
   if (!cloud.cloudEnabled) {
     store = localStore(setShifts);
     fillUser(null);

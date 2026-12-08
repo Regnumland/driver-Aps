@@ -77,7 +77,9 @@ service cloud.firestore {
     }
 
     function validProfile(d) {
-      return d.keys().hasOnly(['name', 'email', 'role', 'kind', 'createdAt', 'photo', 'myCar', 'pushPrefs', 'lang', 'leads', 'mustChange'])
+      // phone, inviteAt/inviteExp, joinedAt, privacyAt/privacyVer — пише лише сервер (запрошення посиланням)
+      return d.keys().hasOnly(['name', 'email', 'role', 'kind', 'createdAt', 'photo', 'myCar', 'pushPrefs', 'lang', 'leads', 'mustChange',
+          'phone', 'inviteAt', 'inviteExp', 'joinedAt', 'privacyAt', 'privacyVer'])
         && (!('leads' in d) || (d.leads is list && d.leads.size() <= 20))
         && (!('mustChange' in d) || d.mustChange is bool)
         && validLang(d.get('lang', null))
@@ -278,15 +280,29 @@ service cloud.firestore {
     }
 
     // ---------- Налаштування фірми ----------
-    // settings/company { workTypes: [{ id, name, hint, color, icon, def, off, preset }], updatedAt, by }
-    // Читають усі з доступом (водію потрібні види роботи); змінює лише адміністратор; видаляти не можна.
+    // settings/company { workTypes: [{ id, name, hint, color, icon, def, off, preset }], firm: { name, address, contact },
+    //                    updatedAt, by }
+    // firm — дані фірми для тексту «Твої дані» (RODO). Читають усі з доступом (водію потрібні види роботи);
+    // змінює лише адміністратор; видаляти не можна.
+    function validFirm(f) {
+      return f is map && f.keys().hasOnly(['name', 'address', 'contact'])
+        && f.get('name', '') is string && f.get('name', '').size() <= 120
+        && f.get('address', '') is string && f.get('address', '').size() <= 200
+        && f.get('contact', '') is string && f.get('contact', '').size() <= 120;
+    }
     match /settings/{id} {
       allow read: if isTeam();
       allow create, update: if isManager() && id == 'company'
-        && request.resource.data.keys().hasOnly(['workTypes', 'updatedAt', 'by'])
-        && request.resource.data.workTypes is list && request.resource.data.workTypes.size() <= 20
+        && request.resource.data.keys().hasOnly(['workTypes', 'firm', 'updatedAt', 'by'])
+        && (!('workTypes' in request.resource.data) || (request.resource.data.workTypes is list && request.resource.data.workTypes.size() <= 20))
+        && (!('firm' in request.resource.data) || validFirm(request.resource.data.firm))
         && request.resource.data.updatedAt is number
         && request.resource.data.by == request.auth.uid;
+    }
+
+    // Запрошення посиланням (відбитки токенів) — лише сервер (функції createAccount, acceptInvite …)
+    match /invites/{id} {
+      allow read, write: if false;
     }
 
     // ---------- Проєкти й календар ----------

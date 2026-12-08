@@ -1,6 +1,6 @@
 {
   "name": "driver-aps",
-  "version": "0.2.9-alpha",
+  "version": "0.2.10-alpha",
   "description": "Driver-Aps — PWA для водіїв: облік робочого часу, перерви, підсумки.",
   "private": true,
   "type": "module",
@@ -13,7 +13,8 @@
     "emulators": "firebase emulators:start --config site/firebase.json --only auth,firestore --project demo-driver-aps",
     "build:firebase": "node scripts/build-firebase.mjs",
     "build:i18n": "node scripts/build-i18n.mjs",
-    "i18n:missing": "node scripts/i18n-keys.mjs"
+    "i18n:missing": "node scripts/i18n-keys.mjs",
+    "build:qr": "node scripts/build-qr.mjs"
   },
   "engines": {
     "node": ">=18"
@@ -26,6 +27,7 @@
     "eslint": "^9.0.0",
     "firebase": "^13.4.0",
     "firebase-tools": "^15.37.0",
-    "globals": "^15.0.0"
+    "globals": "^15.0.0",
+    "qrcode-generator": "^2.0.4"
   }
 }

@@ -7,6 +7,7 @@ import * as feed from './feed.js';
 import { T, LANG, LANGS, CHOSEN, setLang } from './i18n.js';
 import { passwordProblem } from './password.js';
 import { showWorkTypes } from './worktypes.js';
+import { showPrivacy } from './privacy.js';
 
 const $ = (id) => document.getElementById(id);
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
@@ -114,6 +115,13 @@ export function showSettings(p) {
   renderCar();
   $('sBackup').hidden = p?.role !== 'manager';
   showWorkTypes(p);
+  // Дані фірми для тексту «Твої дані» (RODO) — адміністратор
+  $('sFirm').hidden = p?.role !== 'manager';
+  const f = feed.state.firm || {};
+  $('sFirmName').value = f.name || '';
+  $('sFirmAddr').value = f.address || '';
+  $('sFirmContact').value = f.contact || '';
+  $('sFirmMsg').textContent = '';
   $('sPhotoMsg').textContent = '';
   for (const id of ['sNameMsg', 'sPassMsg']) $(id).textContent = '';
   $('sPassForm').reset();
@@ -146,6 +154,20 @@ $('sNameForm').addEventListener('submit', async (e) => {
 });
 
 $('sHardRefresh').addEventListener('click', () => window.appHardRefresh?.());
+$('sPrivacy').addEventListener('click', () => showPrivacy(feed.state.firm));
+
+// Дані фірми (адміністратор): назва, адреса, контакт — у тексті «Як фірма обробляє дані»
+const firmForm = () => ({ name: $('sFirmName').value.trim(), address: $('sFirmAddr').value.trim(), contact: $('sFirmContact').value.trim() });
+$('sFirmShow').addEventListener('click', () => showPrivacy(firmForm()));
+$('sFirmForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (profile?.role !== 'manager') return;
+  msg('sFirmMsg', T('Зберігаю…'), true);
+  cloud.putFirm(firmForm(), profile.uid).then(() => msg('sFirmMsg', T('✓ Збережено.'), true), (err) => {
+    console.error(err);
+    msg('sFirmMsg', err?.code === 'permission-denied' ? T('Немає доступу — онови апку.') : T('Не вдалося: ') + (err?.message || err));
+  });
+});
 
 // Резервна копія (керівник): скачати JSON-файл з усією базою
 $('sBackupBtn').addEventListener('click', async () => {

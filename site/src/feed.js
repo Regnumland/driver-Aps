@@ -7,7 +7,7 @@ import { normTypes } from './work-calc.js';
 const WT_KEY = 'driver-worktypes';
 const cachedTypes = () => { try { const c = JSON.parse(localStorage.getItem(WT_KEY)); return Array.isArray(c) ? normTypes(c) : normTypes(undefined); } catch { return normTypes(undefined); } };
 
-export const state = { user: null, projects: [], events: [], users: [], notices: [], cars: [], carKm: [], holidays: [], workTypes: cachedTypes(), error: null, loaded: false };
+export const state = { user: null, projects: [], events: [], users: [], notices: [], cars: [], carKm: [], holidays: [], workTypes: cachedTypes(), firm: null, error: null, loaded: false };
 const subs = new Set();
 let stops = [], stopEvents = null, eventsFor = '', stopCarKm = null, carKmFor = '';
 
@@ -64,6 +64,7 @@ export function startFeed(profile) {
   // Налаштування фірми: види роботи (немає документа — типові)
   stops.push(cloud.watchCompany((c) => {
     state.workTypes = normTypes(c?.workTypes);
+    state.firm = c?.firm || null; // дані фірми для тексту «Твої дані» (RODO)
     try { localStorage.setItem(WT_KEY, JSON.stringify(state.workTypes)); } catch { /* немає місця */ }
     emit();
   }, (e) => console.warn('company', e)));
@@ -75,7 +76,7 @@ export function stopFeed() {
   stopEvents?.();
   stopCarKm?.();
   stops = []; stopEvents = null; eventsFor = ''; stopCarKm = null; carKmFor = '';
-  Object.assign(state, { user: null, projects: [], events: [], users: [], notices: [], cars: [], carKm: [], holidays: [], workTypes: cachedTypes(), error: null, loaded: false });
+  Object.assign(state, { user: null, projects: [], events: [], users: [], notices: [], cars: [], carKm: [], holidays: [], workTypes: cachedTypes(), firm: null, error: null, loaded: false });
   emit();
 }
 

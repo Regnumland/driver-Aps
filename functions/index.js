@@ -5,11 +5,12 @@ import { onDocumentCreated, onDocumentUpdated, onDocumentWritten } from 'firebas
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getAuth } from 'firebase-admin/auth';
-import { checkAccount } from './accounts.js';
+import { checkAccount, weakPassword } from './accounts.js';
+import { newToken, tokenHash, tokenOk, inviteState, inviteExpiry, canInvite, privacyOk } from './invites.js';
 import { getStorage } from 'firebase-admin/storage';
 import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { leadsFor, touchedBy, dayOffPush, noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, longShiftReminders, warsawKey, testPush, pushData, holidayPush, holidayReminders, payReminders } from './messages.js';
 
@@ -185,6 +186,7 @@ export const weeklyBackup = onSchedule({ schedule: '0 3 * * 0', timeZone: TZ, me
 // ---------- Новий обліковий запис (лише через сервер) ----------
 // Адміністратор чи керівник проєкту додає людину: сервер перевіряє, хто просить, створює вхід
 // і профіль. Тоді публічну реєстрацію в Firebase можна вимкнути — сторонні не створять собі запис.
+// Без пароля — запрошення: повертається одноразовий токен для посилання …/#i=ТОКЕН.
 export const createAccount = onCall({ maxInstances: 3 }, async (req) => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'login');
   const caller = (await db.collection('users').doc(req.auth.uid).get()).data();
@@ -192,14 +194,126 @@ export const createAccount = onCall({ maxInstances: 3 }, async (req) => {
   if (r.error) throw new HttpsError(r.error, r.reason);
   let user;
   try {
-    user = await getAuth().createUser({ email: r.email, password: r.password, displayName: r.name });
+    // Запрошення — вхід без пароля (увійти не можна, доки людина не придумає свій за посиланням)
+    user = await getAuth().createUser({ email: r.email, displayName: r.name, ...(r.password ? { password: r.password } : {}) });
   } catch (e) {
-    if (e?.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'email-already-in-use');
+    if (e?.code === 'auth/email-already-exists') throw new HttpsError('already-exists', r.phone ? 'phone-already-in-use' : 'email-already-in-use');
     if (e?.code === 'auth/invalid-password') throw new HttpsError('invalid-argument', 'weak-password');
     if (e?.code === 'auth/invalid-email') throw new HttpsError('invalid-argument', 'email');
     throw e;
   }
   await db.collection('users').doc(user.uid).set(r.profile);
-  logger.info('createAccount', { by: req.auth.uid, role: r.profile.role, kind: r.profile.kind || '' });
-  return { uid: user.uid };
+  logger.info('createAccount', { by: req.auth.uid, role: r.profile.role, kind: r.profile.kind || '', invite: r.invite });
+  if (!r.invite) return { uid: user.uid };
+  const token = await makeInvite(user.uid, req.auth.uid, caller.name);
+  return { uid: user.uid, token, login: r.phone || r.email };
+});
+
+// ---------- Запрошення посиланням ----------
+// invites/{sha256(токен)} { uid, by, byName, createdAt, expiresAt, usedAt } — читає й пише лише сервер.
+// Нове посилання робить попередні цієї людини недійсними.
+async function makeInvite(uid, by, byName) {
+  const now = Date.now();
+  const token = newToken();
+  const old = await db.collection('invites').where('uid', '==', uid).get();
+  const batch = db.batch();
+  for (const d of old.docs) batch.delete(d.ref);
+  batch.set(db.collection('invites').doc(tokenHash(token)), { uid, by, byName: String(byName || '').slice(0, 60), createdAt: now, expiresAt: inviteExpiry(now), usedAt: null });
+  batch.update(db.collection('users').doc(uid), { inviteAt: now, inviteExp: inviteExpiry(now) });
+  await batch.commit();
+  return token;
+}
+
+// Хто просить (адміністратор / керівник проєкту) і чи можна йому до цієї людини
+async function bossFor(req) {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'login');
+  const uid = req.data?.uid;
+  if (typeof uid !== 'string' || !uid || uid.length > 128) throw new HttpsError('invalid-argument', 'uid');
+  const [c, t] = await Promise.all([db.collection('users').doc(req.auth.uid).get(), db.collection('users').doc(uid).get()]);
+  if (!t.exists) throw new HttpsError('not-found', 'user');
+  if (!canInvite(c.data(), req.auth.uid, t.data())) throw new HttpsError('permission-denied', 'not-yours');
+  return { caller: c.data(), uid, target: t.data() };
+}
+
+// Нове посилання (ще раз / прострочене / забув пароль)
+export const renewInvite = onCall({ maxInstances: 3 }, async (req) => {
+  const { caller, uid, target } = await bossFor(req);
+  const token = await makeInvite(uid, req.auth.uid, caller.name);
+  logger.info('renewInvite', { by: req.auth.uid, uid });
+  return { token, login: target.phone || target.email || '', name: target.name || '' };
+});
+
+// Скасувати запрошення людини, яка так і не увійшла: видалити її вхід і профіль, прибрати з проєктів
+export const cancelInvite = onCall({ maxInstances: 3 }, async (req) => {
+  const { uid, target } = await bossFor(req);
+  if (target.joinedAt) throw new HttpsError('failed-precondition', 'already-joined');
+  const has = await db.collection('shifts').where('uid', '==', uid).limit(1).get();
+  if (!has.empty) throw new HttpsError('failed-precondition', 'has-shifts');
+  const batch = db.batch();
+  for (const d of (await db.collection('invites').where('uid', '==', uid).get()).docs) batch.delete(d.ref);
+  for (const f of ['members', 'emps', 'hr', 'leads']) {
+    for (const p of (await db.collection('projects').where(f, 'array-contains', uid).get()).docs) {
+      batch.update(p.ref, { [f]: FieldValue.arrayRemove(uid), [`names.${uid}`]: FieldValue.delete() });
+    }
+  }
+  batch.delete(db.collection('users').doc(uid));
+  await batch.commit();
+  await getAuth().deleteUser(uid).catch((e) => { if (e?.code !== 'auth/user-not-found') throw e; });
+  logger.info('cancelInvite', { by: req.auth.uid, uid });
+  return { ok: true };
+});
+
+// Людина відкрила посилання (ще без входу): чиє запрошення, її логін, фірма (для тексту «Твої дані»)
+export const inviteInfo = onCall({ maxInstances: 3 }, async (req) => {
+  const token = req.data?.token;
+  if (!tokenOk(token)) return { state: 'bad' };
+  const snap = await db.collection('invites').doc(tokenHash(token)).get();
+  const inv = snap.exists ? snap.data() : null;
+  const state = inviteState(inv);
+  if (state === 'bad') return { state };
+  const [u, company, proj] = await Promise.all([
+    db.collection('users').doc(inv.uid).get(),
+    db.collection('settings').doc('company').get(),
+    db.collection('projects').where('members', 'array-contains', inv.uid).limit(1).get(),
+  ]);
+  const user = u.data() || {};
+  let project = proj.docs[0]?.get('name') || '';
+  if (!project) project = (await db.collection('projects').where('emps', 'array-contains', inv.uid).limit(1).get()).docs[0]?.get('name') || '';
+  const firm = company.get('firm') || null;
+  return { state, name: user.name || '', login: user.phone || user.email || '', byName: inv.byName || '', project, firm };
+});
+
+// Людина придумала пароль і ознайомилась із «Твої дані»: пароль — у вхід, запрошення використано
+export const acceptInvite = onCall({ maxInstances: 3 }, async (req) => {
+  const { token, password, privacy } = req.data || {};
+  if (!tokenOk(token)) throw new HttpsError('invalid-argument', 'bad');
+  if (weakPassword(password)) throw new HttpsError('invalid-argument', 'weak-password');
+  if (!privacyOk(privacy)) throw new HttpsError('invalid-argument', 'privacy');
+  const ref = db.collection('invites').doc(tokenHash(token));
+  // Один раз: позначаємо використаним у транзакції (два натискання не спрацюють двічі)
+  const inv = await db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const d = s.exists ? s.data() : null;
+    const st = inviteState(d);
+    if (st !== 'ok') throw new HttpsError('failed-precondition', st);
+    tx.update(ref, { usedAt: Date.now() });
+    return d;
+  });
+  let user;
+  try {
+    user = await getAuth().updateUser(inv.uid, { password });
+  } catch (e) {
+    await ref.update({ usedAt: null }).catch(() => {}); // не вдалося — посилання ще працює
+    if (e?.code === 'auth/invalid-password') throw new HttpsError('invalid-argument', 'weak-password');
+    throw e;
+  }
+  const now = Date.now();
+  const u = await db.collection('users').doc(inv.uid).get();
+  await u.ref.update({
+    ...(u.get('joinedAt') ? {} : { joinedAt: now }),
+    privacyAt: now, privacyVer: privacy,
+    inviteAt: FieldValue.delete(), inviteExp: FieldValue.delete(), mustChange: FieldValue.delete(),
+  });
+  logger.info('acceptInvite', { uid: inv.uid });
+  return { login: user.email };
 });

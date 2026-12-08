@@ -4,11 +4,12 @@
 //   users/{uid}   { name, email, role: 'pending' | 'driver' | 'disabled' | 'manager', createdAt }
 //   shifts/{id}   { uid, driverName, start, end|null, breaks: [{start, end|null}], note, segs?, updatedAt }
 //                 segs — види роботи зміни (моменти перемикання), див. work-calc.js
-// Час — у мілісекундах. Реєстрації немає: водіїв додає керівник (createDriver).
+// Час — у мілісекундах. Реєстрації немає: людей додає керівник запрошенням (createPerson → посилання).
 // Хто увійшов без профілю, отримує роль 'pending' і чекає підтвердження керівника.
 // Першу роль 'manager' призначають вручну в Firebase Console.
 import { firebaseConfig } from './firebase-config.js';
 import { T, LANG } from './i18n.js';
+import { loginEmail } from './login-id.js';
 
 const params = new URLSearchParams(location.search);
 // Локальна розробка з емулятором: http://localhost:5173/?emulator
@@ -96,7 +97,10 @@ function createProfile(user) {
   });
 }
 
-export async function signIn(email, password, remember = true) {
+// login — номер телефону або email (див. login-id.js)
+export async function signIn(login, password, remember = true) {
+  const email = loginEmail(login);
+  if (!email) throw Object.assign(new Error('login'), { code: 'auth/invalid-email' });
   await fb.setPersistence(auth, remember ? fb.browserLocalPersistence : fb.browserSessionPersistence);
   return fb.signInWithEmailAndPassword(auth, email, password);
 }
@@ -151,44 +155,50 @@ export async function clearMustChange(uid) {
 
 // ---------- Керівник: водії ----------
 
-// Створює обліковий запис водія. Окремий екземпляр Firebase (у пам'яті),
-// щоб керівник не вийшов зі свого облікового запису.
-// role: 'driver', 'hr' (кадри; у профілі kind: 'hr') або 'emp' (працівник на своєму авто: role 'driver', kind 'emp')
-export async function createDriver(name, email, password, role = 'driver') {
-  await ready;
-  // Спершу — серверна функція createAccount (перевіряє, хто просить; так можна вимкнути публічну реєстрацію)
-  try {
-    const fns = fb.getFunctions(fbApp, 'europe-central2');
-    if (useEmulator) fb.connectFunctionsEmulator(fns, '127.0.0.1', 5001);
-    const r = await fb.httpsCallable(fns, 'createAccount', { timeout: 20000 })({ name, email, password, role });
-    return r.data.uid;
-  } catch (e) {
-    const reason = e?.message;
-    if (e?.code === 'functions/already-exists') throw Object.assign(new Error(reason), { code: 'auth/email-already-in-use' });
-    if (e?.code === 'functions/invalid-argument') throw Object.assign(new Error(reason), { code: reason === 'weak-password' ? 'auth/weak-password' : reason === 'email' ? 'auth/invalid-email' : 'invalid-argument' });
-    if (e?.code === 'functions/permission-denied') throw Object.assign(new Error(reason), { code: 'permission-denied' });
-    if (e?.code === 'functions/unauthenticated') throw e;
-    // Функцію ще не опубліковано / сервер недоступний — старий шлях (поки в Firebase дозволено реєстрацію)
-    console.warn('createAccount недоступна — створюю з апки', e?.code);
+// Серверні функції (europe-central2); з емулятором — локальні
+let fnsInst = null;
+function fns() {
+  if (!fnsInst) {
+    fnsInst = fb.getFunctions(fbApp, 'europe-central2');
+    if (useEmulator) fb.connectFunctionsEmulator(fnsInst, '127.0.0.1', 5001);
   }
-  const sec = fb.initializeApp(config, 'add-driver-' + Date.now());
-  try {
-    const secAuth = fb.initializeAuth(sec, { persistence: fb.inMemoryPersistence });
-    if (useEmulator) fb.connectAuthEmulator(secAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
-    const { user } = await fb.createUserWithEmailAndPassword(secAuth, email, password);
-    await fb.updateProfile(user, { displayName: name });
-    await fb.signOut(secAuth);
-    // Профіль записує адміністратор (водій, кадровик, керівник проєкту) або керівник проєкту — водія чи
-    // працівника, одразу «свого» (leads: [він]), щоб міг додати його до свого проєкту
-    const prof = { name, email, role: role === 'emp' ? 'driver' : role, createdAt: Date.now() };
-    if (role === 'hr' || role === 'emp' || role === 'lead') prof.kind = role;
-    if (isLead()) prof.leads = [scope.uid];
-    prof.mustChange = true; // тимчасовий пароль — при першому вході людина придумає свій
-    await fb.setDoc(fb.doc(db, 'users', user.uid), prof);
-    return user.uid;
-  } finally {
-    await fb.deleteApp(sec);
+  return fnsInst;
+}
+const call = async (name, data) => { await ready; return (await fb.httpsCallable(fns(), name, { timeout: 20000 })(data)).data; };
+
+// Додати людину запрошенням: сервер перевіряє, хто просить, створює вхід (без пароля) і посилання.
+// login — телефон або email; role: 'driver', 'emp' (працівник на своєму авто), 'hr' (кадри), 'lead'.
+// → { uid, token, login }
+export const createPerson = (name, login, role = 'driver') => call('createAccount', { name, login, role });
+// Нове посилання (ще раз / прострочене / забув пароль) → { token, login, name }
+export const renewInvite = (uid) => call('renewInvite', { uid });
+// Скасувати запрошення того, хто так і не увійшов (вхід і профіль видаляються)
+export const cancelInvite = (uid) => call('cancelInvite', { uid });
+// Людина відкрила посилання (ще без входу) → { state: 'ok'|'used'|'expired'|'bad', name, login, byName, project, firm }
+export const inviteInfo = (token) => call('inviteInfo', { token });
+// Придумала пароль і ознайомилась із «Твої дані» → { login } (email для входу)
+export const acceptInvite = (token, password, privacy) => call('acceptInvite', { token, password, privacy });
+
+// Помилки запрошень — зрозумілим текстом
+export function inviteError(e) {
+  const r = String(e?.message || '').replace(/\s*\[\d+\]$/, ''); // «phone-already-in-use [409]» → без коду
+  const map = {
+    'functions/already-exists': String(r).includes('phone') ? T('Людина з таким номером телефону вже є.') : T('Обліковий запис з таким email уже існує.'),
+    'functions/permission-denied': T('Немає прав для цієї людини.'),
+    'functions/unauthenticated': T('Увійди ще раз.'),
+    'functions/not-found': T('Такої людини вже немає.'),
+    'functions/unavailable': T('Немає зв\'язку з сервером. Спробуй пізніше.'),
+    'functions/deadline-exceeded': T('Немає зв\'язку з сервером. Спробуй пізніше.'),
+    'functions/internal': T('Сервер зараз недоступний. Спробуй трохи пізніше.'),
+  };
+  if (e?.code === 'functions/invalid-argument') {
+    return { phone: T('Перевір номер телефону.'), email: T('Перевір email.'), name: T('Введи ім\'я та прізвище.'), 'weak-password': T('Пароль — щонайменше 8 символів, з літерами й цифрами.') }[r] || T('Перевір дані.');
   }
+  if (e?.code === 'functions/failed-precondition') {
+    return { 'already-joined': T('Людина вже увійшла в апку — запрошення не скасувати.'), 'has-shifts': T('У людини вже є зміни — закрий їй доступ замість скасування.'),
+      used: T('Посилання вже використано.'), expired: T('Посилання прострочене. Попроси керівника надіслати нове.') }[r] || T('Не вдалося.');
+  }
+  return map[e?.code] || T('Помилка: ') + (r || e);
 }
 
 // role: 'driver' (підтвердити / відновити) або 'disabled' (закрити доступ)
@@ -429,6 +439,11 @@ export async function removeEvent(id) {
 // cb(дані | null) — null, якщо документа ще немає (нічого не налаштовано)
 export function watchCompany(cb, onError) {
   return watchWhenReady(() => fb.onSnapshot(fb.doc(db, 'settings', 'company'), (snap) => cb(snap.exists() ? snap.data() : null), onError));
+}
+// Дані фірми для тексту «Твої дані» (RODO): { name, address, contact }
+export async function putFirm(firm, uid) {
+  await ready;
+  return fb.setDoc(fb.doc(db, 'settings', 'company'), { firm, updatedAt: Date.now(), by: uid }, { merge: true });
 }
 // Не чекаємо сервера: onSnapshot покаже зміну одразу (без інтернету — збережеться пізніше)
 export async function putWorkTypes(list, uid) {

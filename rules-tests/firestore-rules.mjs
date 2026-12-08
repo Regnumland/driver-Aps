@@ -873,3 +873,25 @@ test('налаштування фірми (види роботи): читают�
   await assertSucceeds(getDoc(doc(as('lena'), 'settings/company')));
   await assertFails(setDoc(doc(as('lena'), 'settings/company'), company('lena')));
 });
+
+test('запрошення: лише сервер; дані фірми для «Твої дані» — адміністратор', async () => {
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'invites/abc'), { uid: 'alice', by: 'boss', createdAt: 1, expiresAt: 2, usedAt: null }));
+  for (const who of ['alice', 'boss', 'newbie']) {
+    await assertFails(getDoc(doc(as(who), 'invites/abc')));
+    await assertFails(setDoc(doc(as(who), 'invites/x'), { uid: who }));
+  }
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'invites/abc')));
+  const b = as('boss');
+  const firm = { name: 'Firma Sp. z o.o.', address: 'ul. Prosta 1, Warszawa', contact: 'biuro@firma.pl' };
+  // лише фірма (видів роботи ще немає) — можна
+  await assertSucceeds(setDoc(doc(b, 'settings/company'), { firm, updatedAt: 1, by: 'boss' }, { merge: true }));
+  await assertSucceeds(getDoc(doc(as('alice'), 'settings/company')));
+  await assertFails(setDoc(doc(b, 'settings/company'), { firm: { ...firm, iban: 'PL00' }, updatedAt: 2, by: 'boss' }, { merge: true }), 'зайве поле');
+  await assertFails(setDoc(doc(b, 'settings/company'), { firm: { ...firm, name: 'x'.repeat(121) }, updatedAt: 2, by: 'boss' }, { merge: true }), 'задовга назва');
+  await assertFails(setDoc(doc(as('alice'), 'settings/company'), { firm, updatedAt: 2, by: 'alice' }, { merge: true }), 'водій — ні');
+  // профіль з телефоном (пише сервер) — сам собі людина телефон не змінює
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'users/alice'), { phone: '+48512345678', joinedAt: 5, privacyAt: 5, privacyVer: '2026-12' }));
+  await assertSucceeds(updateDoc(doc(as('alice'), 'users/alice'), { name: 'Аліса К.' }));
+  await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { phone: '+48000000000' }));
+  await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { privacyVer: 'x' }));
+});

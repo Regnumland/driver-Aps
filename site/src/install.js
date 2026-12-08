@@ -4,7 +4,7 @@ import { T } from './i18n.js';
 const $ = (id) => document.getElementById(id);
 
 const ua = navigator.userAgent;
-const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+export const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/.test(ua);
 const isIOSChrome = isIOS && /CriOS/.test(ua);
 
@@ -44,6 +44,17 @@ async function install(fromLogin = false) {
   await deferred.userChoice.catch(() => null);
   deferred = null;
   refresh();
+}
+
+// Для першого входу: чи можна встановити кнопкою (Android / Chrome) і встановити → true, якщо погодились
+export const canInstall = () => !!deferred;
+export async function installApp() {
+  if (!deferred) return false;
+  deferred.prompt();
+  const r = await deferred.userChoice.catch(() => null);
+  deferred = null;
+  refresh();
+  return r?.outcome === 'accepted';
 }
 
 export function refresh() {

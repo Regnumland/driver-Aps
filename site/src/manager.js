@@ -10,7 +10,8 @@ import { iconText } from './icons.js';
 import { avatarEl } from './photo.js';
 import * as feed from './feed.js';
 import { T, LOCALE } from './i18n.js';
-import { passwordProblem, genPassword } from './password.js';
+import { loginEmail } from './login-id.js';
+import { showInvite, inviteBox, loginOf } from './invite-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const DAY = 24 * 3600e3;
@@ -100,14 +101,11 @@ for (const b of document.querySelectorAll('#period button')) {
 }
 for (const id of ['pFrom', 'pTo']) $(id).addEventListener('change', () => { if (running) subscribe(); });
 
-// ---------- Додати водія ----------
-const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
-
-
+// ---------- Додати людину (запрошення посиланням) ----------
 let onDriverCreated = null;
 
 // onCreated(uid, name) — напр., щоб одразу додати нового водія до проєкту
-// role: 'driver' або 'hr' (кадровик)
+// role: 'driver', 'emp' (працівник), 'hr' (кадровик), 'lead' (керівник проєкту)
 let newRole = 'driver';
 // Керівник проєкту додає людину одразу у свій проєкт (вибір проєкту, якщо їх кілька)
 let toProject = false;
@@ -120,10 +118,6 @@ export function openAddDriver(onCreated = null, title = T('Новий водій
   $('dProject').replaceChildren(...projs.map((p) => Object.assign(el('option', '', p.name), { value: p.id })));
   $('dTitle').textContent = title;
   $('driverForm').reset();
-  $('dPass').value = genPassword();
-  $('dFields').hidden = false;
-  $('dDone').hidden = true;
-  $('dSubmit').hidden = false;
   $('dSubmit').disabled = false;
   $('dErr').textContent = '';
   $('driverDlg').showModal();
@@ -133,49 +127,32 @@ export function openAddDriver(onCreated = null, title = T('Новий водій
 $('addDriverBtn').addEventListener('click', () => (staff() === 'emp' ? openAddDriver(null, T('Новий працівник'), 'emp') : openAddDriver()));
 $('addHrBtn').addEventListener('click', () => openAddDriver(null, T('Новий кадровик'), 'hr'));
 $('addLeadBtn').addEventListener('click', () => openAddDriver(null, T('Новий керівник проєкту'), 'lead'));
-$('dGen').addEventListener('click', () => { $('dPass').value = genPassword(); });
 $('dCancel').addEventListener('click', () => $('driverDlg').close());
-$('dCopy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText($('dCreds').textContent);
-    $('dCopy').textContent = T('Скопійовано ✓');
-  } catch {
-    $('dCopy').textContent = T('Виділи текст і скопіюй вручну');
-  }
-});
 
 $('driverForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const name = $('dName').value.trim();
-  const email = $('dEmail').value.trim().toLowerCase();
-  const pass = $('dPass').value.trim();
+  const name = $('dName').value.trim().replace(/\s+/g, ' ');
+  const login = $('dLogin').value.trim();
   if (!name) { $('dErr').textContent = T('Введи ім\'я та прізвище.'); return; }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('dErr').textContent = T('Перевір email.'); return; }
-  if (passwordProblem(pass)) { $('dErr').textContent = passwordProblem(pass); return; }
+  if (!loginEmail(login)) { $('dErr').textContent = login.includes('@') ? T('Перевір email.') : T('Перевір номер телефону.'); return; }
   const proj = toProject ? feed.state.projects.find((p) => p.id === $('dProject').value) || feed.state.projects[0] : null;
   if (toProject && !proj) { $('dErr').textContent = T('Тебе ще не призначили на жоден проєкт. Попроси адміністратора.'); return; }
   $('dSubmit').disabled = true;
-  $('dErr').textContent = T('Додаю…');
+  $('dErr').textContent = T('Створюю запрошення…');
   try {
-    const uid = await cloud.createDriver(name, email, pass, newRole);
-    $('dDoneText').textContent = newRole === 'lead' ? T('Керівника проєкту додано. Передай дані для входу й признач його на проєкт у вкладці «Проєкти»:')
-      : newRole === 'hr' ? T('Кадровика додано. Передай дані для входу:')
-      : newRole === 'emp' ? T('Працівника додано. Передай йому дані для входу:') : T('Водія додано. Передай йому дані для входу:');
-    onDriverCreated?.(uid, name);
+    const r = await cloud.createPerson(name, login, newRole);
+    onDriverCreated?.(r.uid, name);
     // Керівник проєкту: людина одразу в його проєкті (водій — у members, працівник — у emps)
     if (proj) {
       const key = { emp: 'emps', hr: 'hr' }[newRole] || 'members';
-      await cloud.putProject({ ...proj, [key]: [...new Set([...(proj[key] || []), uid])], names: { ...(proj.names || {}), [uid]: name.slice(0, 60) } });
+      await cloud.putProject({ ...proj, [key]: [...new Set([...(proj[key] || []), r.uid])], names: { ...(proj.names || {}), [r.uid]: name.slice(0, 60) } });
     }
     $('dErr').textContent = '';
-    $('dCreds').textContent = T('Driver-Aps\n{0}\nEmail: {1}\nПароль: {2}', APP_URL, email, pass);
-    $('dCopy').textContent = T('Скопіювати');
-    $('dFields').hidden = true;
-    $('dDone').hidden = false;
-    $('dSubmit').hidden = true;
+    $('driverDlg').close();
+    showInvite({ name, token: r.token, login: r.login });
   } catch (err) {
     console.error(err);
-    $('dErr').textContent = err?.code?.startsWith('auth/') ? cloud.authError(err) : T('Помилка: ') + (err?.message || err);
+    $('dErr').textContent = cloud.inviteError(err);
     $('dSubmit').disabled = false;
   }
 });
@@ -229,7 +206,7 @@ function renderPending() {
   for (const u of pending) {
     const li = el('li', 'pend');
     const l = el('div');
-    l.append(el('div', 'dname', u.name || T('Без імені')), el('div', 'n', u.email || ''));
+    l.append(el('div', 'dname', u.name || T('Без імені')), el('div', 'n', loginOf(u)));
     const btns = el('span', 'actions');
     const ok = el('button', 'btn small start', T('Підтвердити'));
     ok.type = 'button';
@@ -256,8 +233,10 @@ function renderHr() {
     const projs = feed.state.projects.filter((p) => (p.hr || []).includes(u.id)).map((p) => p.name);
     const nr = el('div', 'd-name-row');
     nr.append(avatarEl(u.name, u.photo, 'sm'), el('div', 'dname', u.name || T('Без імені')));
-    l.append(nr, el('div', 'n', u.email || ''));
+    l.append(nr, el('div', 'n', loginOf(u)));
     l.append(el('div', off ? 'badge off' : 'badge', off ? T('Доступ закрито') : projs.length ? T('Проєкти: ') + projs.join(', ') : T('Ще не додана до проєкту')));
+    const inv = inviteBox(u);
+    if (inv) l.append(inv);
     const b = el('button', 'btn small ' + (off ? 'start' : 'danger'), off ? T('Відкрити доступ') : T('Закрити доступ'));
     b.type = 'button';
     b.addEventListener('click', () => (off ? setRole(u.id, 'hr') : setRole(u.id, 'disabled', T('Закрити доступ для «{0}»?', u.name))));
@@ -277,8 +256,10 @@ function renderLeads() {
     const projs = feed.state.projects.filter((p) => (p.leads || []).includes(u.id)).map((p) => p.name);
     const nr = el('div', 'd-name-row');
     nr.append(avatarEl(u.name, u.photo, 'sm'), el('div', 'dname', u.name || T('Без імені')));
-    l.append(nr, el('div', 'n', u.email || ''));
+    l.append(nr, el('div', 'n', loginOf(u)));
     l.append(el('div', off ? 'badge off' : 'badge', off ? T('Доступ закрито') : projs.length ? T('Проєкти: ') + projs.join(', ') : T('Ще не призначено на проєкт')));
+    const inv = inviteBox(u);
+    if (inv) l.append(inv);
     const b = el('button', 'btn small ' + (off ? 'start' : 'danger'), off ? T('Відкрити доступ') : T('Закрити доступ'));
     b.type = 'button';
     b.addEventListener('click', () => (off ? setRole(u.id, 'lead') : setRole(u.id, 'disabled', T('Закрити доступ для «{0}»?', u.name))));
@@ -334,6 +315,9 @@ function render() {
     const nameRow = el('div', 'd-name-row');
     nameRow.append(avatarEl(r.name, users.find((u) => u.id === r.uid)?.photo, 'sm'), el('div', 'dname', r.name));
     left.append(nameRow);
+    // Запрошено, але ще не увійшов — плашка й «Надіслати ще раз» / «Скасувати»
+    const inv = inviteBox(users.find((u) => u.id === r.uid));
+    if (inv) left.append(inv);
     let status = T('Не на зміні'), cls = 'badge';
     if (off) {
       status = T('Доступ закрито'); cls = 'badge off';
@@ -343,7 +327,7 @@ function render() {
     }
     const badge = el('div', cls, status);
     if (r.active && r.onBreak) iconText(badge, 'coffee', status);
-    left.append(badge);
+    if (!inv) left.append(badge); // запрошений ще не входив — «Не на зміні» зайве
     // Зміна триває підозріло довго — мабуть, забув натиснути «Закінчити»
     if (!off && r.active && now - r.active.start > LONG_SHIFT) {
       left.append(iconText(el('div', 'badge warn ih'), 'warn', T('{0} год без зупинки — забув закінчити?', Math.floor((now - r.active.start) / 3600e3))));
