@@ -2,7 +2,8 @@ import { T } from './i18n.js';
 // Мінімальний генератор файлів Excel (.xlsx) без сторонніх бібліотек.
 // .xlsx — це ZIP-архів з XML-файлами; тут архів без стиснення (метод «store»).
 //
-// buildXlsx([{ name, columns: [{ header, width, type }], rows: [[...]], total: { label, sum: [colIndex…] } }])
+// buildXlsx([{ name, columns: [{ header, width, type }], rows: [[...]], total: { label, sum: [colIndex…] }, after: ['текст', …] }])
+// after — рядки тексту під підсумком (напр., підпис), у першій колонці
 // type: 'text' | 'date' | 'time' | 'datetime' | 'duration' (мс) | 'hours' (мс → години, 2 знаки) | 'dec' (число, 2 знаки) | 'int'
 // Значення для date/time/datetime — мітка часу в мс; для duration — тривалість у мс.
 
@@ -42,7 +43,7 @@ function cell(ref, value, type) {
   }
 }
 
-function sheetXml({ columns, rows, total }) {
+function sheetXml({ columns, rows, total, after = [] }) {
   const last = colName(columns.length - 1);
   const cols = columns.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width || 14}" customWidth="1"/>`).join('');
   const head = `<row r="1">${columns.map((c, i) => `<c r="${colName(i)}1" s="${S.head}" t="inlineStr"><is><t>${esc(c.header)}</t></is></c>`).join('')}</row>`;
@@ -62,6 +63,8 @@ function sheetXml({ columns, rows, total }) {
     }).join('');
     tot = `<row r="${tr}">${cells}</row>`;
   }
+  const base = rows.length + (total && rows.length ? 2 : 1);
+  tot += after.map((t, i) => `<row r="${base + 2 + i}"><c r="A${base + 2 + i}" s="${S.totalText}" t="inlineStr"><is><t xml:space="preserve">${esc(t)}</t></is></c></row>`).join('');
   const filter = rows.length ? `<autoFilter ref="A1:${last}${lastRow}"/>` : '';
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
@@ -106,7 +109,14 @@ const STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 const safeSheetName = (n, i) => (String(n).replace(/[[\]:*?/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || T('Аркуш{0}', i + 1));
 
 export function buildXlsx(sheets) {
-  const names = sheets.map((s, i) => safeSheetName(s.name, i));
+  // Назви аркушів мають бути різні (Excel інакше не відкриє файл)
+  const seen = new Set();
+  const names = sheets.map((s, i) => {
+    let n = safeSheetName(s.name, i);
+    for (let k = 2; seen.has(n.toLowerCase()); k++) n = `${safeSheetName(s.name, i).slice(0, 26)} (${k})`;
+    seen.add(n.toLowerCase());
+    return n;
+  });
   const files = [
     ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#050b1f">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.2.2">
+  <meta name="app-version" content="0.2.3">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -264,9 +264,9 @@
     <div id="reportsView" hidden>
       <section class="card rp-card">
         <div class="seg small" id="rpPeriod">
-          <button type="button" data-p="month" class="on">Цей місяць</button>
-          <button type="button" data-p="last">Минулий місяць</button>
-          <button type="button" data-p="week">Тиждень</button>
+          <button type="button" data-p="m0" class="on">Цей місяць</button>
+          <button type="button" data-p="m1">Минулий місяць</button>
+          <button type="button" data-p="m2">Позаминулий місяць</button>
           <button type="button" data-p="custom">Період</button>
         </div>
         <div id="rpRange" class="range" hidden>
@@ -288,6 +288,16 @@
           </table>
         </div>
         <p id="rpEmpty" class="muted center" hidden></p>
+        <p class="muted small-text rp-tip">Натисни на працівника — його табель по днях.</p>
+      </section>
+      <!-- Табель однієї людини (як пишуть водії): дати, відрізки «від–до» з описом, години, усього, підпис -->
+      <section id="rpSheet" class="card rp-sheet" hidden>
+        <div class="row"><h2 id="rpSheetTitle"></h2><button id="rpSheetClose" class="btn small" type="button" aria-label="Закрити">✕</button></div>
+        <pre id="rpSheetText" class="rp-text"></pre>
+        <div class="rp-sheet-btns">
+          <button id="rpCopy" class="btn small" type="button">Копіювати текст</button>
+          <button id="rpOne" class="btn small start" type="button"><i data-i="download"></i> Excel лише для нього</button>
+        </div>
       </section>
       <section id="rpDaysBox" class="card" hidden>
         <h2 class="rp-h">По днях</h2>

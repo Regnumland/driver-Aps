@@ -3,7 +3,8 @@ import { breakMs, workMs, workInRange, startOfDay } from './time.js';
 import { driverStats, summarizeByDriver } from './report.js';
 import { buildXlsx, downloadXlsx } from './xlsx.js';
 import { odoRows, byMonth, drivenByDay, kmForDriver } from './mileage-calc.js';
-import { dailyReport, projectsOf } from './daily-calc.js';
+import { dailyReport, projectsOf, latin, timesheet, latinName, hoursText, segText } from './daily-calc.js';
+export { latin };
 import { T, LOCALE } from './i18n.js';
 
 const wdFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' });
@@ -12,13 +13,6 @@ const ddmm = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit' 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const isoDay = (ms) => { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 
-// Назва файлу латиницею: кирилиця в імені завантаження ламається в деяких браузерах
-const TR = { а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia', ё: 'e', ы: 'y', э: 'e', ъ: '' };
-export const latin = (t) => [...String(t)].map((ch) => {
-  const lo = ch.toLowerCase(), r = TR[lo];
-  if (r === undefined) return ch;
-  return ch === lo ? r : r.charAt(0).toUpperCase() + r.slice(1);
-}).join('');
 const hhmm = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
 const slug = (t) => latin(t).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'zvit';
 
@@ -131,7 +125,13 @@ export function exportDriver(shifts, name) {
 // extra = { projects, events, holidays, project } — project (необов'язково) — лише люди цього проєкту
 export function exportTeam(shifts, users, from, to, periodLabel, mileage = [], extra = {}) {
   const now = Date.now();
-  const { projects = [], events = [], holidays = [], project = null } = extra;
+  const { projects = [], events = [], holidays = [], project = null, only = null } = extra;
+  // only — файл лише для однієї людини (uid)
+  if (only) {
+    users = users.filter((u) => (u.id ?? u.uid) === only);
+    shifts = shifts.filter((s) => s.uid === only);
+    mileage = mileage.filter((e) => e.uid === only);
+  }
   if (project) {
     const ids = new Set([...(project.members || []), ...(project.emps || [])]);
     users = users.filter((u) => ids.has(u.id ?? u.uid));
@@ -234,8 +234,33 @@ export function exportTeam(shifts, users, from, to, periodLabel, mileage = [], e
     });
   }
   sheets.push(shiftsSheet(inRange, names, now, [from, to]));
-  downloadXlsx(buildXlsx(sheets), `Driver-Aps_${project ? slug(project.name) : 'vodii'}_${isoDay(from)}_${isoDay(to - 1)}.xlsx`);
+  // Табель кожного працівника — як пишуть водії: дата, відрізки «від–до» з описом, години за день, усього, підпис
+  const people = rowsAll.filter((r) => r.shifts.length).slice(0, 60);
+  sheets.push(...people.map((r) => timesheetSheet(r, inRange.filter((s) => s.uid === r.uid), from, to, now, people.length === 1)));
+  const who = only ? slug(rowsAll[0]?.name || 'vodii') : project ? slug(project.name) : 'vodii';
+  downloadXlsx(buildXlsx(sheets), `Driver-Aps_${who}_${isoDay(from)}_${isoDay(to - 1)}.xlsx`);
 }
+
+function timesheetSheet(r, shifts, from, to, now, single) {
+  const ts = timesheet(shifts, from, to, now);
+  const rows = [];
+  for (const d of ts.days) {
+    d.segs.forEach((g, i) => rows.push([i ? null : d.day, segTime(g), g.note, i === d.segs.length - 1 ? d.ms : null]));
+  }
+  return {
+    name: single ? T('Табель') : `${T('Табель')} ${latinName(r.name)}`,
+    columns: [
+      { header: T('Дата'), width: 12, type: 'date' },
+      { header: T('Час'), width: 14, type: 'text' },
+      { header: T('Опис'), width: 28, type: 'wrap' },
+      { header: T('Годин за день'), width: 14, type: 'hours' },
+    ],
+    rows,
+    total: { label: T('Всього: {0}', hoursText(ts.total)), sum: [3] },
+    after: [latinName(r.name)],
+  };
+}
+const segTime = (g) => segText({ ...g, note: '' }).trim();
 
 // ---------- Кілометраж і заправки ----------
 const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' });

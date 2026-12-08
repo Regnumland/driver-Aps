@@ -67,3 +67,40 @@ test('рядки за водієм і датою; дні періоду; про�
   assert.equal(projectsOf('b', projects), 'Струмет');
   assert.equal(projectsOf('z', projects), '');
 });
+
+import { timesheet, timesheetText, latinName, segmentsOf, hoursText } from '../site/src/daily-calc.js';
+
+const at = (y, m, d, hh, mm = 0) => new Date(y, m - 1, d, hh, mm).getTime();
+const trip = (d, a, b, note = 'доїзд') => {
+  const [ah, am] = a.split(':').map(Number), [bh, bm] = b.split(':').map(Number);
+  return { uid: 'k', start: at(2026, 10, d, ah, am), end: at(2026, 10, d, bh, bm), breaks: [], note };
+};
+
+test('табель як у водіїв: 1 і 2 жовтня (приклад Миколи Хирного)', () => {
+  const sh = [
+    trip(1, '00:30', '03:00'), trip(1, '04:30', '07:30'), trip(1, '12:30', '16:30'), trip(1, '17:00', '19:00'), trip(1, '21:00', '23:30'),
+    trip(2, '00:30', '03:30'), trip(2, '04:30', '11:30', 'доїзд+ бадання'), trip(2, '12:30', '16:00'), trip(2, '17:00', '19:00'), trip(2, '21:00', '23:30'),
+  ];
+  const ts = timesheet(sh, at(2026, 10, 1, 0), at(2026, 11, 1, 0));
+  assert.equal(ts.days.length, 2);
+  assert.equal(ts.days[0].ms, 14 * 3600e3);
+  assert.equal(ts.days[1].ms, 18 * 3600e3);
+  assert.equal(timesheetText(ts, 'Микола Хирний'), [
+    '01-10-2026', '00:30-03:00 доїзд', '04:30-07:30 доїзд', '12:30-16:30 доїзд', '17:00-19:00 доїзд', '21:00-23:30 доїзд', '14 годин',
+    '02-10-2026', '00:30-03:30 доїзд', '04:30-11:30 доїзд+ бадання', '12:30-16:00 доїзд', '17:00-19:00 доїзд', '21:00-23:30 доїзд', '18 годин',
+    'Всього: 32 години', 'KHYRNYI MYKOLA',
+  ].join('\n'));
+});
+
+test('табель: перерви ділять зміну на відрізки; нічна зміна — на два дні; хвилини', () => {
+  const s = { uid: 'k', start: at(2026, 10, 5, 21), end: at(2026, 10, 6, 3, 30), breaks: [{ start: at(2026, 10, 5, 23), end: at(2026, 10, 6, 0, 30) }], note: 'доїзд' };
+  assert.deepEqual(segmentsOf(s).map(([a, b]) => (b - a) / 60000), [120, 180]);
+  const ts = timesheet([s], at(2026, 10, 1, 0), at(2026, 11, 1, 0));
+  assert.deepEqual(ts.days.map((d) => d.segs.map((g) => [new Date(g.a).getHours(), g.toMidnight])), [[[21, false]], [[0, false]]]);
+  const txt = timesheetText(ts, 'Олена Ткач');
+  assert.match(txt, /05-10-2026\n21:00-23:00 доїзд\n2 години\n06-10-2026\n00:30-03:30 доїзд\n3 години\nВсього: 5 годин\nTKACH OLENA/);
+  const night = timesheet([{ uid: 'k', start: at(2026, 10, 7, 22), end: at(2026, 10, 8, 1, 15), breaks: [], note: '' }], at(2026, 10, 1, 0), at(2026, 11, 1, 0));
+  assert.equal(timesheetText(night, 'Іван'), '07-10-2026\n22:00-24:00\n2 години\n08-10-2026\n00:00-01:15\n1 год 15 хв\nВсього: 3 год 15 хв\nIVAN');
+  assert.equal(hoursText(372 * 3600e3), '372 години');
+  assert.equal(latinName('Андрій Коваль'), 'KOVAL ANDRII');
+});

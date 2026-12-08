@@ -4,7 +4,7 @@ import * as cloud from './cloud.js';
 import * as feed from './feed.js';
 import { startOfDay, startOfWeek, startOfMonth, workInRange } from './time.js';
 import { summarizeByDriver } from './report.js';
-import { dailyReport } from './daily-calc.js';
+import { dailyReport, timesheet, timesheetText } from './daily-calc.js';
 import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,14 +18,22 @@ const isoDay = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${St
 const keyToMs = (k) => { const [y, m, d] = k.split('-').map(Number); return +new Date(y, m - 1, d); };
 const PREVIEW_ROWS = 40;
 
-let running = false, me = null, period = 'month', range = null;
+let running = false, me = null, period = 'm0', range = null, person = null;
+const monthName = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' });
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 let shifts = [], mileage = [], stopS = null, stopK = null, unsub = null;
 
 // Період: [from, to)
 function periodRange() {
   const tomorrow = +startOfDay(new Date(Date.now() + DAY));
+  // m0 — цей місяць (до сьогодні включно), m1 — минулий, m2 — позаминулий (повністю)
+  const mm = /^m(\d)$/.exec(period);
+  if (mm) {
+    const n = Number(mm[1]), m = startOfMonth();
+    const a = +new Date(m.getFullYear(), m.getMonth() - n, 1), b = +new Date(m.getFullYear(), m.getMonth() - n + 1, 1);
+    return [a, Math.min(b, tomorrow)];
+  }
   if (period === 'week') return [+startOfWeek(), tomorrow];
-  if (period === 'last') { const m = startOfMonth(); return [+startOfMonth(new Date(m.getFullYear(), m.getMonth() - 1, 1)), +m]; }
   if (period === 'custom') {
     const a = $('rpFrom').value, b = $('rpTo').value;
     if (!a || !b || b < a) return null;
@@ -46,9 +54,19 @@ function subscribe() {
   render();
 }
 
+// Назви кнопок місяців: «Грудень 2026», «Листопад 2026», «Жовтень 2026»
+function monthButtons() {
+  const m = startOfMonth();
+  for (const b of document.querySelectorAll('#rpPeriod [data-p^=m]')) {
+    const n = Number(b.dataset.p.slice(1));
+    b.textContent = cap(monthName.format(new Date(m.getFullYear(), m.getMonth() - n, 1))).replace(/\s*р\.$/, '');
+  }
+}
+
 export function startReports(profile) {
   if (running) return;
   running = true;
+  monthButtons();
   me = { uid: profile.uid, role: profile.role };
   if (!$('rpFrom').value) { $('rpFrom').value = isoDay(+startOfMonth()); $('rpTo').value = isoDay(Date.now()); }
   unsub = feed.subscribe(() => render());
@@ -109,7 +127,11 @@ export function render() {
   const t = (uid) => d.daily.totals.get(uid) || { days: 0, work: 0, driven: 0, offDays: 0, holidayDays: 0 };
   const shown = d.people.filter((r) => t(r.uid).days || t(r.uid).driven || t(r.uid).offDays || r.role !== 'disabled');
   body.replaceChildren(...shown.map((r) => {
-    const x = t(r.uid), tr = el('tr', r.role === 'disabled' ? 'off' : '');
+    const x = t(r.uid), tr = el('tr', (r.role === 'disabled' ? 'off ' : '') + 'link' + (person === r.uid ? ' on' : ''));
+    tr.tabIndex = 0;
+    const pick = () => { person = person === r.uid ? null : r.uid; render(); if (person) $('rpSheet').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    tr.addEventListener('click', pick);
+    tr.addEventListener('keydown', (k) => { if (k.key === 'Enter') pick(); });
     tr.append(el('td', 'nm', r.name), el('td', 'n', x.days ? String(x.days) : '—'), el('td', 'n', x.work ? hhmm(x.work) : '—'),
       el('td', 'n', x.driven ? num.format(x.driven) : '—'), el('td', 'n', x.offDays ? String(x.offDays) : '—'), el('td', 'n', x.holidayDays ? String(x.holidayDays) : '—'));
     return tr;
@@ -140,7 +162,36 @@ export function render() {
   $('rpMore').textContent = T('…і ще {0} рядків — у файлі Excel.', rows.length - PREVIEW_ROWS);
   $('rpDaysBox').hidden = !rows.length;
   $('rpDownload').disabled = false;
+  renderSheet(d);
 }
+
+// Табель вибраної людини
+function sheetOf(d) {
+  const r = d.people.find((x) => x.uid === person);
+  if (!r) return null;
+  const ts = timesheet(d.sh.filter((s) => s.uid === person), range[0], range[1]);
+  return { r, ts, text: timesheetText(ts, r.name) };
+}
+function renderSheet(d) {
+  const sh = person ? sheetOf(d) : null;
+  $('rpSheet').hidden = !sh;
+  if (!sh) return;
+  $('rpSheetTitle').textContent = T('Табель: {0}', sh.r.name);
+  $('rpSheetText').textContent = sh.ts.days.length ? sh.text : T('За цей період змін немає.');
+  $('rpCopy').hidden = !sh.ts.days.length;
+}
+$('rpSheetClose').addEventListener('click', () => { person = null; render(); });
+$('rpCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('rpSheetText').textContent); $('rpCopy').textContent = T('Скопійовано ✓'); } catch { /* немає доступу */ }
+  setTimeout(() => { $('rpCopy').textContent = T('Копіювати текст'); }, 2000);
+});
+$('rpOne').addEventListener('click', async () => {
+  if (!range || !person) return;
+  const d = data();
+  const { exportTeam } = await import('./export.js');
+  exportTeam(d.sh, d.users, range[0], range[1], label(), d.km,
+    { projects: d.projects, events: feed.state.events, holidays: feed.state.holidays, project: d.project, only: person });
+});
 
 for (const b of document.querySelectorAll('#rpPeriod button')) {
   b.addEventListener('click', () => {
