@@ -1,9 +1,9 @@
-// Види роботи (довіз людей, бадання / медкомісія, …) — чиста логіка без DOM (tests/work.test.mjs).
+// Види роботи (довіз людей, медкомісія / бадання, …) — чиста логіка без DOM (tests/work.test.mjs).
 //
 // Налаштування фірми — settings/company.workTypes, список у порядку показу:
 //   { id, name, hint, color, icon, def, off, preset }
 //   name   — назва від адміністратора; '' — назва готового шаблону (preset) мовою людини
-//   hint   — підпис під назвою (напр., «медкомісія»), необов'язково
+//   hint   — підпис під назвою (напр., «бадання» — як кажуть у Польщі), необов'язково
 //   color  — номер кольору (0–7), icon — назва значка з ICONS
 //   def    — «за замовчуванням»: з нього починається зміна; рівно один серед активних
 //   off    — сховано: не вибирається, але старі зміни й звіти його бачать (історія не ламається)
@@ -24,9 +24,10 @@ export const STALE_MS = 36 * 3600e3; // зміна йде довше — схо�
 export const ICONS = ['users', 'pulse', 'car', 'road', 'clock', 'wrench', 'box', 'userCheck', 'idcard', 'fuel'];
 export const COLOR_COUNT = 8;
 
-// Готові шаблони: назва перекладається мовою кожної людини, доки адміністратор її не змінить
-const PRESET_NAMES = { transport: T('Довіз людей'), medical: T('Бадання') };
-const PRESET_HINTS = { medical: T('медкомісія') };
+// Готові шаблони: назва перекладається мовою кожної людини, доки адміністратор її не змінить.
+// Медкомісія: «бадання» (пол. badania) — підписом, бо так її називають водії в Польщі
+const PRESET_NAMES = { transport: T('Довіз людей'), medical: T('Медкомісія') };
+const PRESET_HINTS = { medical: T('бадання') };
 
 // Типові види роботи для фірми, де ще нічого не налаштовано
 export const DEFAULT_TYPES = [
@@ -136,6 +137,16 @@ export const totalsByType = (shifts, types = [], from = -Infinity, to = Infinity
 export function currentOf(s, types = []) {
   const sw = switchesOf(s, types);
   return sw[sw.length - 1];
+}
+
+// Що показати під зміною в історії: [{ id, ms }] у порядку налаштувань (вид з часом від хвилини).
+// Зміна коротша за хвилину — її види без часу (ms 0). Зміна без видів — «за замовчуванням», якщо у фірми є вибір.
+export function shiftKinds(s, types = [], now = Date.now()) {
+  const typed = Array.isArray(s.segs) && s.segs.some(okSeg);
+  if (!typed && !choosing(types)) return [];
+  const per = sortByType([...workByType(s, types, -Infinity, Infinity, now)].filter(([, ms]) => ms >= 60000), types);
+  if (per.length) return per.map(([id, ms]) => ({ id, ms }));
+  return [...new Set(switchesOf(s, types).map((g) => g.t))].filter(Boolean).map((id) => ({ id, ms: 0 }));
 }
 
 // Початок зміни з видом id

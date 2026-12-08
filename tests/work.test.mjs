@@ -2,18 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normTypes, DEFAULT_TYPES, typeName, typeHint, defaultType, choosing, switchesOf, typeSpans, workByType, totalsByType,
-  currentOf, startSegs, switchTo, fitSegs, reportTypes, typeLookup, lowerFirst, shortHours, sortByType, MAX_SEGS, MERGE_MS,
+  currentOf, startSegs, switchTo, fitSegs, reportTypes, typeLookup, lowerFirst, shortHours, sortByType, shiftKinds, MAX_SEGS, MERGE_MS,
 } from '../site/src/work-calc.js';
 import { timesheet, timesheetText, dailyReport } from '../site/src/daily-calc.js';
 
 const H = 3600e3, M = 60e3;
-const TYPES = normTypes(undefined); // типові: довіз людей (за замовчуванням), бадання
+const TYPES = normTypes(undefined); // типові: довіз людей (за замовчуванням), медкомісія
 const seg = (t, at, n = '') => ({ t, n, at });
 
-test('типові види: довіз людей за замовчуванням і бадання (медкомісія)', () => {
+test('типові види: довіз людей за замовчуванням і медкомісія (підпис «бадання»)', () => {
   assert.equal(TYPES.length, 2);
-  assert.deepEqual(TYPES.map(typeName), ['Довіз людей', 'Бадання']);
-  assert.equal(typeHint(TYPES[1]), 'медкомісія');
+  assert.deepEqual(TYPES.map(typeName), ['Довіз людей', 'Медкомісія']);
+  assert.equal(typeHint(TYPES[1]), 'бадання');
   assert.equal(defaultType(TYPES).id, 'transport');
   assert.ok(choosing(TYPES));
   assert.notEqual(TYPES[0], DEFAULT_TYPES[0], 'копія, а не той самий об\'єкт');
@@ -80,7 +80,7 @@ test('перемкнути: новий відрізок; передумав за
   assert.equal(switchTo(s, 'transport', TYPES, 8 * H), null, 'вже цей вид');
   assert.equal(switchTo(s, 'nope', TYPES, 8 * H), null, 'невідомий вид');
   const s2 = { ...s, segs: switchTo(s, 'medical', TYPES, 8 * H) };
-  assert.deepEqual(s2.segs.map((g) => [g.t, g.n, g.at / H]), [['transport', 'Довіз людей', 6], ['medical', 'Бадання', 8]]);
+  assert.deepEqual(s2.segs.map((g) => [g.t, g.n, g.at / H]), [['transport', 'Довіз людей', 6], ['medical', 'Медкомісія', 8]]);
   // за 30 с передумав — повернувся до довозу: відрізок бадання зникає
   assert.deepEqual(switchTo(s2, 'transport', TYPES, 8 * H + 30e3).map((g) => g.t), ['transport']);
   // за 30 с вибрав третій вид — той самий відрізок, інший вид
@@ -107,12 +107,12 @@ test('змінили початок / кінець — перемикання л
 test('колонки звіту: активні види й ті, що мають час; один вид — без розбивки', () => {
   const t = new Map([['medical', H], ['gone', 2 * H]]);
   const shifts = [{ segs: [seg('gone', 0, 'Старий вид')] }];
-  assert.deepEqual(reportTypes(t, TYPES, shifts).map((x) => [x.id, x.name]), [['transport', 'Довіз людей'], ['medical', 'Бадання'], ['gone', 'Старий вид']]);
+  assert.deepEqual(reportTypes(t, TYPES, shifts).map((x) => [x.id, x.name]), [['transport', 'Довіз людей'], ['medical', 'Медкомісія'], ['gone', 'Старий вид']]);
   assert.deepEqual(reportTypes(new Map([['transport', H]]), normTypes([{ id: 'transport', name: 'Довіз' }])), []);
   assert.equal(typeLookup([], [{ segs: [seg('zz', 0)] }]).get('zz').name, 'Інше');
 });
 
-test('табель з видами: «довіз людей» / «бадання», за день і «з них» за місяць', () => {
+test('табель з видами: «довіз людей» / «медкомісія», за день і «з них» за місяць', () => {
   const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
   const sh = [
     { uid: 'k', start: at(9, 6), end: at(9, 12), breaks: [], note: '', segs: [seg('transport', at(9, 6)), seg('medical', at(9, 8))] },
@@ -122,9 +122,9 @@ test('табель з видами: «довіз людей» / «бадання
   const ts = timesheet(sh, at(1, 0), at(31, 0), Date.now(), TYPES);
   assert.equal(timesheetText(ts, 'Микола Хирний'), [
     '08-12-2026', '06:00-14:00 доїзд', '8 годин',
-    '09-12-2026', '06:00-08:00 довіз людей', '08:00-12:00 бадання', '6 годин (довіз людей 2 год, бадання 4 год)',
+    '09-12-2026', '06:00-08:00 довіз людей', '08:00-12:00 медкомісія', '6 годин (довіз людей 2 год, медкомісія 4 год)',
     '10-12-2026', '06:00-12:00 довіз людей, Струмет', '12:30-16:30 довіз людей, Струмет', '10 годин',
-    'Всього: 24 години', 'з них довіз людей: 20 годин', 'з них бадання: 4 години', 'KHYRNYI MYKOLA',
+    'Всього: 24 години', 'з них довіз людей: 20 годин', 'з них медкомісія: 4 години', 'KHYRNYI MYKOLA',
   ].join('\n'));
   // без видів (як раніше) — опис лише з нотатки
   assert.match(timesheetText(timesheet(sh, at(1, 0), at(31, 0)), 'Іван'), /09-12-2026\n06:00-12:00\n6 годин\n/);
@@ -153,6 +153,18 @@ test('порядок видів — як у налаштуваннях; відр
   // почав з бадання, потім довіз; о 14:00 перемкнув на бадання і за 20 с закінчив
   const s = { uid: 'k', start: at(6), end: at(14, 0, 20), breaks: [], note: '', segs: [seg('medical', at(6)), seg('transport', at(8)), seg('medical', at(14))] };
   const txt = timesheetText(timesheet([s], at(0), at(23), Date.now(), TYPES), 'Іван');
-  assert.equal(txt, ['09-12-2026', '06:00-08:00 бадання', '08:00-14:00 довіз людей', '8 годин (довіз людей 6 год, бадання 2 год)',
-    'Всього: 8 годин', 'з них довіз людей: 6 годин', 'з них бадання: 2 години', 'IVAN'].join('\n'));
+  assert.equal(txt, ['09-12-2026', '06:00-08:00 медкомісія', '08:00-14:00 довіз людей', '8 годин (довіз людей 6 год, медкомісія 2 год)',
+    'Всього: 8 годин', 'з них довіз людей: 6 годин', 'з них медкомісія: 2 години', 'IVAN'].join('\n'));
+});
+
+test('історія: під кожною зміною — її вид; коротка (менше хвилини) — вид без часу', () => {
+  // лише довіз — теж показуємо (раніше рядок зникав)
+  assert.deepEqual(shiftKinds({ start: 0, end: 6 * M, breaks: [], segs: [seg('transport', 0)] }, TYPES), [{ id: 'transport', ms: 6 * M }]);
+  // зміна 19:49–19:49 (секунди) — вид без часу
+  assert.deepEqual(shiftKinds({ start: 0, end: 20e3, breaks: [], segs: [seg('medical', 0)] }, TYPES), [{ id: 'medical', ms: 0 }]);
+  // два види — у порядку налаштувань, з часом
+  assert.deepEqual(shiftKinds({ start: 0, end: 3 * H, breaks: [], segs: [seg('medical', 0), seg('transport', H)] }, TYPES), [{ id: 'transport', ms: 2 * H }, { id: 'medical', ms: H }]);
+  // стара зміна без видів: у фірми є вибір — «за замовчуванням»; вибору немає — нічого
+  assert.deepEqual(shiftKinds({ start: 0, end: H, breaks: [] }, TYPES), [{ id: 'transport', ms: H }]);
+  assert.deepEqual(shiftKinds({ start: 0, end: H, breaks: [] }, normTypes([{ id: 'x', name: 'Один' }])), []);
 });

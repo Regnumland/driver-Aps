@@ -4,7 +4,7 @@ import * as cloud from './cloud.js';
 import * as feed from './feed.js';
 import { COLORS } from './calendar-calc.js';
 import { svg } from './icons.js';
-import { ICONS, MAX_TYPES, MAX_ACTIVE, typeName, typeHint, activeTypes, normTypes, defaultType, typeById, typeLookup, workByType, shortHours, sortByType } from './work-calc.js';
+import { ICONS, MAX_TYPES, MAX_ACTIVE, typeName, typeHint, activeTypes, normTypes, typeById, typeLookup, shortHours, shiftKinds } from './work-calc.js';
 import { T } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,16 +24,16 @@ export function typeIcon(t, cls = 'wt-ico') {
   return s;
 }
 
-// Рядок під зміною в історії: «● Довіз людей 2 год ● Бадання 4 год» — якщо в зміні є не лише вид «за замовчуванням»
+// Рядок під зміною в історії: значок і назва виду роботи («Довіз людей»); кілька видів — ще й час кожного
 export function shiftTypesEl(s, types, now = Date.now()) {
-  if (!Array.isArray(s.segs) || !s.segs.length) return null;
-  const per = sortByType([...workByType(s, types, -Infinity, Infinity, now)].filter(([, ms]) => ms >= 60000), types);
-  if (!per.length || (per.length === 1 && per[0][0] === defaultType(types)?.id)) return null;
+  const kinds = shiftKinds(s, types, now);
+  if (!kinds.length) return null;
   const look = typeLookup(types, [s]);
   const box = el('div', 'n wt-line');
-  for (const [id, ms] of per) {
-    const c = paint(el('span', 'wt-chip'), typeById(types, id) || { color: 7 });
-    c.append(el('i', 'wt-dot'), `${look.get(id)?.name || T('Інше')} ${shortHours(ms)}`);
+  for (const k of kinds) {
+    const t = typeById(types, k.id) || { color: 7, icon: look.get(k.id)?.icon || 'clock' };
+    const c = paint(el('span', 'wt-chip'), t);
+    c.append(typeIcon(t, 'wt-mini'), `${look.get(k.id)?.name || T('Інше')}${kinds.length > 1 && k.ms ? ' ' + shortHours(k.ms) : ''}`);
     box.append(c);
   }
   return box;
