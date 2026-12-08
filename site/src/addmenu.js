@@ -9,8 +9,9 @@ const el = (tag, cls, text) => Object.assign(document.createElement(tag), { clas
 
 // Вид запису: значок, колір, назва, підказка, група
 export const ADD_KINDS = [
-  { id: 'event', icon: 'calendar', color: '#60a5fa', label: T('Подія'), hint: T('Медкомісія, інструктаж, нарада'), group: 'work' },
+  // «Потрібен водій» — першим: найчастіше потрібне саме завдання (медкомісія, перевезення людей)
   { id: 'task', icon: 'alarm', color: '#fbbf24', label: T('Потрібен водій'), hint: T('Завдання — водії зможуть узяти'), group: 'work' },
+  { id: 'event', icon: 'calendar', color: '#60a5fa', label: T('Подія'), hint: T('Лише запис у календарі — водії не беруть'), group: 'work' },
   { id: 'monthly', icon: 'repeat', color: '#2dd4bf', label: T('Щомісячне нагадування'), hint: T('Того ж числа щомісяця'), group: 'work' },
   { id: 'off', icon: 'umbrella', color: '#94a3b8', label: T('Мене не буде (вихідний)'), hint: T('Свій вихідний на день чи кілька'), group: 'work' },
   { id: 'holiday', icon: 'party', color: '#f87171', label: T('Свято'), hint: T('Ніхто не працює'), group: 'firm' },

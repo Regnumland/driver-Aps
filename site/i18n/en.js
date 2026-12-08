@@ -857,7 +857,7 @@ export default {
 "Що додаємо":"What are you adding",
 "Для роботи":"For work",
 "Для фірми / проєкту":"For the company / project",
-"Медкомісія, інструктаж, нарада":"Medical check, briefing, meeting",
+"Лише запис у календарі — водії не беруть":"Just a calendar entry — drivers can't take it",
 "Завдання — водії зможуть узяти":"A task drivers can take",
 "Щомісячне нагадування":"Monthly reminder",
 "Того ж числа щомісяця":"Same date every month",

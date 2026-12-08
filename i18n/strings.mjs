@@ -917,7 +917,7 @@ export const STRINGS = [
   ["Що додаємо", "Что добавляем", "Co dodajemy", "What are you adding"],
   ["Для роботи", "Для работы", "Do pracy", "For work"],
   ["Для фірми / проєкту", "Для фирмы / проекта", "Dla firmy / projektu", "For the company / project"],
-  ["Медкомісія, інструктаж, нарада", "Медкомиссия, инструктаж, совещание", "Badania, szkolenie, narada", "Medical check, briefing, meeting"],
+  ["Лише запис у календарі — водії не беруть", "Только запись в календаре — водители не берут", "Tylko wpis w kalendarzu — kierowcy nie biorą", "Just a calendar entry — drivers can't take it"],
   ["Завдання — водії зможуть узяти", "Задание — водители смогут взять", "Zadanie — kierowcy mogą je wziąć", "A task drivers can take"],
   ["Щомісячне нагадування", "Ежемесячное напоминание", "Comiesięczne przypomnienie", "Monthly reminder"],
   ["Того ж числа щомісяця", "Того же числа каждый месяц", "Tego samego dnia co miesiąc", "Same date every month"],

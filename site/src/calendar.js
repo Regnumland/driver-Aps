@@ -352,6 +352,7 @@ function canEditEvent(e) {
 }
 
 // kind — для нового запису з «+ Додати»: 'event' | 'task' | 'monthly' (вид замість галочок «Потрібен водій» / «Щомісяця»)
+let newKind = null; // вид нового запису з «+ Додати» (event | task | monthly)
 function openEvent(e, kind = null) {
   if (!e && !kind) kind = 'event';
   editing = e || null;
@@ -377,7 +378,9 @@ function openEvent(e, kind = null) {
   syncRepeat();
   // Новий запис: вид вибрано в «Що додаємо» — галочки не потрібні
   kindField($('evKindBox'), e ? null : kind, 'evDlg');
-  $('evNeedBox').hidden = !e;
+  // Галочку «Потрібен водій» видно завжди (крім щомісячного нагадування): «Подія» без неї водії не можуть узяти
+  newKind = e ? null : kind;
+  $('evNeedBox').hidden = !e && kind === 'monthly';
   if (!e) $('evRepeatBox').hidden = true;
   if (!e) $('evTitle').textContent = kind === 'task' ? T('Потрібен водій') : kind === 'monthly' ? T('Щомісячне нагадування') : T('Нова подія');
   if (e && statusOf(e) && statusOf(e) !== 'open') $('evNeed').disabled = true; // взяте завдання не перетворити на подію
@@ -399,6 +402,13 @@ function syncRepeat() {
   $('evNeedBox').classList.toggle('off', rep);
 }
 $('evRepeat').addEventListener('change', syncRepeat);
+// Новий запис: галочка «Потрібен водій» перемикає вид «Подія» ↔ «Потрібен водій» (поле «Що додаємо» і заголовок)
+$('evNeed').addEventListener('change', () => {
+  if (!newKind || newKind === 'monthly') return;
+  newKind = $('evNeed').checked ? 'task' : 'event';
+  kindField($('evKindBox'), newKind, 'evDlg');
+  $('evTitle').textContent = newKind === 'task' ? T('Потрібен водій') : T('Нова подія');
+});
 
 $('calAdd').addEventListener('click', () => openAddMenu());
 // «Що додаємо?» → вікно
