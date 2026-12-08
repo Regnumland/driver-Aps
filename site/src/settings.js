@@ -6,6 +6,7 @@ import { driverCarEl, getPersonal } from './cars.js';
 import * as feed from './feed.js';
 import { T, LANG, LANGS, CHOSEN, setLang } from './i18n.js';
 import { passwordProblem } from './password.js';
+import { showWorkTypes } from './worktypes.js';
 
 const $ = (id) => document.getElementById(id);
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
@@ -112,6 +113,7 @@ export function showSettings(p) {
   }
   renderCar();
   $('sBackup').hidden = p?.role !== 'manager';
+  showWorkTypes(p);
   $('sPhotoMsg').textContent = '';
   for (const id of ['sNameMsg', 'sPassMsg']) $(id).textContent = '';
   $('sPassForm').reset();

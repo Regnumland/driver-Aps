@@ -1,6 +1,7 @@
 // Керівник виправляє зміну водія (забув «Почати» / «Закінчити») — чиста логіка без DOM.
 // Виправлена зміна позначається: editedBy, editedByName, editedAt — водій бачить «змінив керівник».
 import { breakMs } from './time.js';
+import { fitSegs } from './work-calc.js';
 import { T } from './i18n.js';
 
 export const LONG_SHIFT = 14 * 3600e3; // довше — схоже, що забули натиснути «Закінчити»
@@ -20,6 +21,7 @@ export function editedShift(s, f, by, now = Date.now()) {
   }
   return {
     ...(s || {}),
+    ...(s?.segs ? { segs: fitSegs(s.segs, f.start, f.end) } : {}), // види роботи — у межах зміни
     start: f.start,
     end: f.end,
     breaks,

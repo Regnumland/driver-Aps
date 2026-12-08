@@ -1,4 +1,4 @@
-import { breakMs, workMs, totalSince, clock, hm, startOfDay, startOfWeek, startOfMonth } from './time.js';
+import { breakMs, workMs, workInRange, totalSince, clock, hm, startOfDay, startOfWeek, startOfMonth } from './time.js';
 import * as cloud from './cloud.js';
 import { startManager, stopManager, setStaff } from './manager.js';
 import { initToday, startToday, stopToday } from './today.js';
@@ -23,6 +23,9 @@ import { initUpdates } from './update.js';
 import { startPush, stopPush, updatePushProfile } from './push.js';
 import { setAvatar } from './photo.js';
 import { checkFirstPass, rememberLoginPass } from './firstpass.js';
+import { choosing, activeTypes, defaultType, typeName, typeHint, typeById, currentOf, switchesOf, switchTo, startSegs, fitSegs,
+  workByType, typeLookup, shortHours, sortByType, STALE_MS, MAX_SEGS } from './work-calc.js';
+import { paint, typeIcon, shiftTypesEl } from './worktypes.js';
 import { T, LOCALE } from './i18n.js';
 
 hydrateIcons();
@@ -158,9 +161,14 @@ $('mainBtn').addEventListener('click', () => {
     s.breaks.forEach((b) => { if (b.end == null) b.end = now; });
     s.end = now;
     store.put(s);
+    picked = null; // наступна зміна — знову з виду «за замовчуванням»
+    hideToast();
   } else {
-    // Час початку — момент натискання (навіть якщо водій ще вписує кілометраж)
-    const begin = () => { if (!active()) store.put({ id: newId(), start: now, end: null, breaks: [], note: '' }); };
+    // Час початку — момент натискання (навіть якщо водій ще вписує кілометраж); вид роботи — вибраний зараз
+    const kind = typesOn(null, now) ? picked : null;
+    const begin = () => {
+      if (!active()) store.put({ id: newId(), start: now, end: null, breaks: [], note: '', ...(kind ? { segs: startSegs(kind, wTypes(), now) } : {}) });
+    };
     const odo = () => (needsOdo() ? askOdo(begin) : begin());
     if (needsMonthly()) askMonthly(odo); else odo(); // спершу щомісячне нагадування, потім кілометраж
   }
@@ -197,8 +205,80 @@ function openEdit(s) {
   $('eBreak').value = Math.round(breakMs(s) / 60000);
   $('eNote').value = s.note || '';
   $('eErr').textContent = '';
+  renderEditWork(s, can);
   $('editDlg').showModal();
 }
+
+// ---------- Види роботи закінченої зміни: «з початку» — вид, далі перемикання (час + вид) ----------
+let eSegs = null, eCan = false;
+function renderEditWork(s, can) {
+  const types = wTypes();
+  const show = !!profile && (choosing(types) || (Array.isArray(s.segs) && s.segs.length > 0));
+  $('eWork').hidden = !show;
+  eSegs = show ? switchesOf(s, types).map((g) => ({ t: g.t, n: g.n, at: g.at })) : null;
+  eCan = can;
+  if (show) drawEditWork();
+}
+function typeOptions(sel) {
+  const types = wTypes();
+  const opts = activeTypes(types).map((t) => [t.id, typeName(t)]);
+  if (sel && !opts.some(([id]) => id === sel)) opts.push([sel, typeName(typeById(types, sel)) || eSegs.find((g) => g.t === sel)?.n || T('Інше')]);
+  return opts;
+}
+function drawEditWork() {
+  $('eWorkList').replaceChildren(...eSegs.map((g, i) => {
+    const row = Object.assign(document.createElement('div'), { className: 'e-work-row' });
+    if (i === 0) row.append(Object.assign(document.createElement('span'), { className: 'e-work-from', textContent: T('з початку') }));
+    else {
+      // Лише година й хвилини: день — той, що в межах зміни (нічна зміна — і наступний)
+      const inp = Object.assign(document.createElement('input'), { type: 'time', className: 'e-work-at', value: toLocal(g.at).slice(11, 16), disabled: !eCan });
+      inp.dataset.i = i;
+      inp.dataset.v = inp.value; // не чіпали — лишаємо точний час (з секундами)
+      inp.setAttribute('aria-label', T('Час перемикання'));
+      row.append(inp);
+    }
+    const sel = Object.assign(document.createElement('select'), { className: 'e-work-t', disabled: !eCan });
+    sel.dataset.i = i;
+    sel.setAttribute('aria-label', T('Вид роботи'));
+    for (const [id, name] of typeOptions(g.t)) sel.append(new Option(name, id, false, id === g.t));
+    row.append(sel);
+    if (i > 0 && eCan) {
+      const x = Object.assign(document.createElement('button'), { type: 'button', className: 'e-work-del', textContent: '×' });
+      x.setAttribute('aria-label', T('Прибрати перемикання'));
+      x.addEventListener('click', () => { readEditWork(); eSegs.splice(i, 1); drawEditWork(); });
+      row.append(x);
+    }
+    return row;
+  }));
+  $('eWorkAdd').hidden = !eCan || eSegs.length >= MAX_SEGS;
+}
+// «09:30» → момент у межах зміни: того ж дня, що початок, або наступного (нічна зміна)
+function atOfTime(hhmm, start) {
+  const [h, m] = (hhmm || '').split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(start)) return NaN;
+  const d = new Date(start);
+  d.setHours(h, m || 0, 0, 0);
+  if (+d < start) d.setDate(d.getDate() + 1);
+  return +d;
+}
+function readEditWork() {
+  const start = new Date($('eStart').value).getTime();
+  for (const sel of $('eWorkList').querySelectorAll('.e-work-t')) eSegs[+sel.dataset.i].t = sel.value;
+  for (const inp of $('eWorkList').querySelectorAll('.e-work-at')) {
+    if (inp.value !== inp.dataset.v) eSegs[+inp.dataset.i].at = atOfTime(inp.value, start);
+  }
+}
+$('eWorkAdd').addEventListener('click', () => {
+  if (!eSegs) return;
+  readEditWork();
+  const start = new Date($('eStart').value).getTime(), end = new Date($('eEnd').value).getTime();
+  const last = eSegs[eSegs.length - 1];
+  const from = Math.max(Number.isFinite(last.at) ? last.at : start, start);
+  const at = Math.round((Number.isFinite(end) && end > from ? from + (end - from) / 2 : from + 3600e3) / 300000) * 300000; // до 5 хв
+  const act = activeTypes(wTypes());
+  eSegs.push({ t: (act.find((t) => t.id !== last.t) || act[0] || last).id || last.t, n: '', at });
+  drawEditWork();
+});
 
 $('editForm').addEventListener('submit', (e) => {
   const action = e.submitter?.value;
@@ -206,20 +286,42 @@ $('editForm').addEventListener('submit', (e) => {
   if (action === 'delete') {
     if (confirm(T('Видалити цю зміну?'))) store.remove(editing.id);
   } else if (action === 'save') {
-    const start = new Date($('eStart').value).getTime();
-    const end = new Date($('eEnd').value).getTime();
-    const brk = Math.max(0, Number($('eBreak').value) || 0) * 60000;
+    // Поле не чіпали — лишаємо точний час (у полі лише хвилини), інакше кожне збереження «змінювало б» зміну
+    const keep = (id, ms) => ($(id).value === toLocal(ms) ? ms : new Date($(id).value).getTime());
+    const start = keep('eStart', editing.start);
+    const end = keep('eEnd', editing.end);
+    const brkMin = Math.max(0, Math.round(Number($('eBreak').value) || 0));
+    const brk = brkMin * 60000;
     if (!(end > start)) { e.preventDefault(); $('eErr').textContent = T('Кінець має бути пізніше за початок.'); return; }
     if (brk >= end - start) { e.preventDefault(); $('eErr').textContent = T('Перерви довші за саму зміну.'); return; }
-    // Перерви зберігаємо як один блок — точні межі після редагування не важливі
-    const breaks = brk ? [{ start: end - brk, end }] : [];
-    const timeChanged = start !== editing.start || end !== editing.end || brk !== Math.round(breakMs(editing) / 60000) * 60000;
+    // Перерви не міняли — лишаємо як були (у межах зміни); змінили — один блок у кінці (точні межі не важливі)
+    const sameBreaks = brkMin === Math.round(breakMs(editing) / 60000);
+    const breaks = sameBreaks
+      ? editing.breaks.filter((b) => b.start < end && (b.end ?? end) > start).map((b) => ({ start: Math.max(b.start, start), end: Math.min(b.end ?? end, end) }))
+      : (brk ? [{ start: end - brk, end }] : []);
+    const timeChanged = start !== editing.start || end !== editing.end || !sameBreaks;
+    // Види роботи: змінили перемикання — нові; змінили лише початок / кінець — перемикання в межах зміни
+    let segs, typesChanged = false;
+    if (eSegs) {
+      readEditWork();
+      const types = wTypes();
+      const sw = eSegs.map((g, i) => ({ t: g.t, n: typeName(typeById(types, g.t)) || g.n || '', at: i === 0 ? start : g.at }));
+      for (let i = 1; i < sw.length; i++) {
+        if (!(sw[i].at > sw[i - 1].at && sw[i].at < end)) { e.preventDefault(); $('eErr').textContent = T('Час перемикання — між початком і кінцем зміни, по порядку.'); return; }
+      }
+      const next = switchesOf({ start, end, segs: sw }, types).map((g) => ({ t: g.t, n: g.n, at: g.at }));
+      const was = switchesOf(editing, types);
+      typesChanged = next.length !== was.length || next.some((g, i) => g.t !== was[i].t || (i > 0 && g.at !== was[i].at));
+      if (typesChanged) segs = next;
+    }
+    if (!segs && Array.isArray(editing.segs) && editing.segs.length && (start !== editing.start || end !== editing.end)) segs = fitSegs(editing.segs, start, end);
     store.put({
       ...editing,
       start, end, breaks,
+      ...(segs ? { segs } : {}),
       note: $('eNote').value.trim(),
-      // Змінив час — позначка «змінено водієм» (бачить керівник); у хмарі без неї база не прийме
-      ...(timeChanged && profile ? { driverEditedAt: Date.now() } : {}),
+      // Змінив час чи вид роботи — позначка «змінено водієм» (бачить керівник); у хмарі без неї база не прийме
+      ...((timeChanged || typesChanged) && profile ? { driverEditedAt: Date.now() } : {}),
     });
   }
   editing = null;
@@ -238,7 +340,8 @@ function renderNow() {
     brk.hidden = true;
   } else {
     const paused = onBreak(s);
-    st.textContent = paused ? T('Перерва') : T('У дорозі');
+    const kind = typesOn(s, now) ? currentOf(s, wTypes()) : null;
+    st.textContent = paused ? T('Перерва') : kind ? T('На зміні · {0}', kindName(kind)) : T('У дорозі');
     st.className = 'status ' + (paused ? 'pause' : 'on');
     $('timer').textContent = clock(workMs(s, now));
     const b = breakMs(s, now);
@@ -248,6 +351,7 @@ function renderNow() {
     if (paused) setIconText(brk, 'play', T('Продовжити')); else setIconText(brk, 'coffee', T('Перерва'));
     brk.classList.toggle('active', paused);
   }
+  renderWork(s, now);
   $('sToday').textContent = hm(totalSince(shifts, startOfDay()));
   $('sWeek').textContent = hm(totalSince(shifts, startOfWeek()));
   $('sMonth').textContent = hm(totalSince(shifts, startOfMonth()));
@@ -280,6 +384,8 @@ function renderHistory() {
       const b = breakMs(s);
       const meta = [b >= 60000 ? T('перерви {0}', hm(b)) : '', s.note].filter(Boolean).join(' · ');
       if (meta) left.append(Object.assign(document.createElement('div'), { className: 'n', textContent: meta }));
+      const kinds = profile ? shiftTypesEl(s, wTypes()) : null; // види роботи (якщо не лише «за замовчуванням»)
+      if (kinds) left.append(kinds);
       if (s.driverEditedAt) left.append(driverMark(s)); // змінив сам водій
       if (s.editedBy && s.editedBy !== profile?.uid) left.append(editedMark(s)); // виправив керівник
       li.append(left, Object.assign(document.createElement('div'), { className: 'd', textContent: hm(workMs(s)) }));
@@ -288,6 +394,115 @@ function renderHistory() {
     }
   }
 }
+
+// ---------- Вид роботи (довіз людей, бадання, …) ----------
+// Перед зміною — плитки «Що робиш?» (вибрано вид «за замовчуванням»); під час зміни — «Зараз»:
+// натиснув інший вид — він почався з цієї хвилини (попередній закрито), кілька секунд можна «Скасувати».
+let workTypes = [];  // види фірми (feed); без входу — немає
+let picked = null;   // вибраний до початку зміни
+const wTypes = () => (profile ? workTypes : []);
+// Вибір видно, коли видів щонайменше два; давню зміну (забули закінчити) не перемикаємо
+const typesOn = (s, now) => choosing(wTypes()) && !(s && now - s.start > STALE_MS);
+const kindName = (g) => typeName(typeById(wTypes(), g.t)) || g.n || T('Інше');
+onFeed((st) => {
+  if (st.workTypes === workTypes) return;
+  workTypes = st.workTypes;
+  if (store) renderNow();
+});
+
+function renderWork(s, now) {
+  const types = wTypes();
+  const on = typesOn(s, now);
+  $('wkBox').hidden = !on;
+  if (!on) { $('wkDay').hidden = true; return; }
+  const act = activeTypes(types);
+  if (!act.some((t) => t.id === picked)) picked = defaultType(types)?.id || null;
+  const cur = s ? currentOf(s, types) : null;
+  const per = s ? workByType(s, types, -Infinity, Infinity, now) : new Map();
+  $('wkLabel').textContent = s ? T('Зараз') : T('Що робиш?');
+  const tiles = act.map((t) => {
+    const sel = s ? t.id === cur.t : t.id === picked;
+    const sub = s
+      ? (sel ? T('з {0}', timeFmt.format(cur.at)) : per.get(t.id) >= 60000 ? shortHours(per.get(t.id)) : typeHint(t))
+      : (t.def ? T('за замовчуванням') : typeHint(t));
+    return { id: t.id, sel, sub, name: typeName(t), look: t.color + t.icon };
+  });
+  const box = $('wkList');
+  const key = JSON.stringify(tiles);
+  if (box.dataset.k !== key) { // плитки перемальовуємо лише коли щось змінилось (renderNow — щосекунди)
+    box.dataset.k = key;
+    box.replaceChildren(...tiles.map((x) => {
+      const t = typeById(types, x.id);
+      const b = paint(Object.assign(document.createElement('button'), { type: 'button', className: 'wk-tile' + (x.sel ? ' on' : '') }), t);
+      b.dataset.id = x.id;
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(x.sel));
+      b.append(typeIcon(t, 'wk-ico'), Object.assign(document.createElement('b'), { textContent: x.name }),
+        Object.assign(document.createElement('small'), { textContent: x.sub || '\u00a0' }));
+      return b;
+    }));
+  }
+  // Зміна — по видах (коли їх щонайменше два)
+  const parts = sortByType([...per].filter(([, ms]) => ms >= 60000), types);
+  const day = $('wkDay');
+  day.hidden = parts.length < 2;
+  const k2 = parts.map(([id, ms]) => id + ':' + Math.floor(ms / 60000)).join();
+  if (parts.length >= 2 && day.dataset.k !== k2) {
+    day.dataset.k = k2;
+    const look = typeLookup(types, [s]);
+    day.replaceChildren(...parts.map(([id, ms]) => {
+      const c = paint(document.createElement('span'), typeById(types, id) || { color: 7 });
+      c.append(`${look.get(id)?.name || T('Інше')} `, Object.assign(document.createElement('b'), { textContent: shortHours(ms) }));
+      return c;
+    }));
+  }
+}
+
+$('wkList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-id]');
+  if (!b || !store) return;
+  const id = b.dataset.id;
+  const s = active();
+  const now = Date.now();
+  if (!s) { picked = id; renderNow(); return; }
+  if (!typesOn(s, now)) return;
+  const segs = switchTo(s, id, wTypes(), now);
+  if (!segs) {
+    if (currentOf(s, wTypes()).t !== id) alert(T('Забагато перемикань за одну зміну. Закінчи зміну й почни нову.'));
+    return;
+  }
+  const before = Array.isArray(s.segs) ? s.segs.map((g) => ({ ...g })) : null;
+  store.put({ ...copy(s), segs });
+  showSwitched(s, before, segs);
+});
+
+// Підказка «Тепер: Бадання · Довіз людей: 2 год» з «Скасувати»
+let undoState = null, toastTimer = null;
+const segsKey = (l) => (Array.isArray(l) ? l.map((g) => `${g.t}@${g.at}`).join() : '');
+function showSwitched(s, before, segs) {
+  const last = segs[segs.length - 1], prev = segs[segs.length - 2];
+  $('wkToastText').textContent = T('Тепер: {0}', kindName(last));
+  $('wkToastSub').textContent = prev && last.at > s.start
+    ? T('{0}: {1} (до {2})', kindName(prev), shortHours(workInRange({ start: prev.at, end: last.at, breaks: s.breaks }, prev.at, last.at)), timeFmt.format(last.at))
+    : '';
+  undoState = { id: s.id, before, segs: segsKey(segs) };
+  $('wkToast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 6000);
+}
+function hideToast() {
+  clearTimeout(toastTimer);
+  $('wkToast').hidden = true;
+  undoState = null;
+}
+$('wkUndo').addEventListener('click', () => {
+  const u = undoState, s = active();
+  hideToast();
+  if (!u || !s || s.id !== u.id || segsKey(s.segs) !== u.segs) return; // зміну вже змінили — нічого не чіпаємо
+  const next = copy(s);
+  if (u.before) next.segs = u.before; else delete next.segs;
+  store.put(next);
+});
 
 function render() {
   renderNow(); renderHistory(); renderMyTabs();

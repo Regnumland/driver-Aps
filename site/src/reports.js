@@ -5,6 +5,7 @@ import * as feed from './feed.js';
 import { startOfDay, startOfWeek, startOfMonth, workInRange } from './time.js';
 import { summarizeByDriver } from './report.js';
 import { dailyReport, timesheet, timesheetText } from './daily-calc.js';
+import { typeLookup, choosing, sortByType } from './work-calc.js';
 import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -107,11 +108,17 @@ function data() {
   const inRange = sh.filter((s) => workInRange(s, range[0], range[1]) > 0 || (s.end == null && s.start < range[1]));
   const people = summarizeByDriver(inRange, sc.users, range[0], range[1]);
   const daily = dailyReport({ people: people.map((r) => ({ uid: r.uid, name: r.name })), shifts: inRange, mileage: km,
-    events: st.events, holidays: st.holidays, projects: sc.projects, from: range[0], to: range[1] });
+    events: st.events, holidays: st.holidays, projects: sc.projects, from: range[0], to: range[1], types: st.workTypes });
   return { ...sc, sh, km, people, daily };
 }
 
 const label = () => (range ? `${dateLong.format(range[0])} – ${dateLong.format(range[1] - 1)}` : '');
+
+// «Довіз людей 22:30 · Бадання 8:00» — коли в людини (чи за день) щонайменше два види роботи
+function kindsText(byType, look) {
+  const parts = sortByType([...(byType || [])].filter(([, ms]) => ms >= 60000), feed.state.workTypes);
+  return parts.length > 1 ? parts.map(([id, ms]) => `${look.get(id)?.name || T('Інше')} ${hhmm(ms)}`).join(' · ') : '';
+}
 
 export function render() {
   if (!running || $('reportsView').hidden) return;
@@ -125,6 +132,7 @@ export function render() {
     : T('Лише твої працівники: {0}.', (d.project ? [d.project] : d.projects).map((p) => p.name).join(', ') || '—');
   // Підсумок по людях
   const t = (uid) => d.daily.totals.get(uid) || { days: 0, work: 0, driven: 0, offDays: 0, holidayDays: 0 };
+  const look = typeLookup(feed.state.workTypes, d.sh);
   const shown = d.people.filter((r) => t(r.uid).days || t(r.uid).driven || t(r.uid).offDays || r.role !== 'disabled');
   body.replaceChildren(...shown.map((r) => {
     const x = t(r.uid), tr = el('tr', (r.role === 'disabled' ? 'off ' : '') + 'link' + (person === r.uid ? ' on' : ''));
@@ -132,7 +140,10 @@ export function render() {
     const pick = () => { person = person === r.uid ? null : r.uid; render(); if (person) $('rpSheet').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     tr.addEventListener('click', pick);
     tr.addEventListener('keydown', (k) => { if (k.key === 'Enter') pick(); });
-    tr.append(el('td', 'nm', r.name), el('td', 'n', x.days ? String(x.days) : '—'), el('td', 'n', x.work ? hhmm(x.work) : '—'),
+    const nm = el('td', 'nm', r.name);
+    const kinds = kindsText(x.byType, look);
+    if (kinds) nm.append(el('small', 'rp-kinds muted', kinds));
+    tr.append(nm, el('td', 'n', x.days ? String(x.days) : '—'), el('td', 'n', x.work ? hhmm(x.work) : '—'),
       el('td', 'n', x.driven ? num.format(x.driven) : '—'), el('td', 'n', x.offDays ? String(x.offDays) : '—'), el('td', 'n', x.holidayDays ? String(x.holidayDays) : '—'));
     return tr;
   }));
@@ -155,6 +166,8 @@ export function render() {
     val.append(el('span', '', r.work ? hhmm(r.work) : '—'), el('small', 'muted', r.driven != null ? `${num.format(r.driven)} км` : ''));
     top.append(who, val);
     li.append(top);
+    const kinds = kindsText(r.byType, look);
+    if (kinds) li.append(el('div', 'rp-d-marks rp-kinds muted', kinds));
     if (r.marks.length) li.append(el('div', 'rp-d-marks muted', r.marks.slice(0, 3).join(' · ')));
     return li;
   }));
@@ -169,7 +182,10 @@ export function render() {
 function sheetOf(d) {
   const r = d.people.find((x) => x.uid === person);
   if (!r) return null;
-  const ts = timesheet(d.sh.filter((s) => s.uid === person), range[0], range[1]);
+  const types = feed.state.workTypes;
+  // Види роботи в табелі — коли у фірми їх кілька або в змінах уже є перемикання
+  const mine = d.sh.filter((s) => s.uid === person);
+  const ts = timesheet(mine, range[0], range[1], Date.now(), choosing(types) || mine.some((s) => s.segs?.length) ? types : null);
   return { r, ts, text: timesheetText(ts, r.name) };
 }
 function renderSheet(d) {
@@ -190,7 +206,7 @@ $('rpOne').addEventListener('click', async () => {
   const d = data();
   const { exportTeam } = await import('./export.js');
   exportTeam(d.sh, d.users, range[0], range[1], label(), d.km,
-    { projects: d.projects, events: feed.state.events, holidays: feed.state.holidays, project: d.project, only: person });
+    { projects: d.projects, events: feed.state.events, holidays: feed.state.holidays, project: d.project, only: person, types: feed.state.workTypes });
 });
 
 for (const b of document.querySelectorAll('#rpPeriod button')) {
@@ -207,5 +223,5 @@ $('rpDownload').addEventListener('click', async () => {
   const d = data();
   const { exportTeam } = await import('./export.js');
   exportTeam(d.sh, d.users, range[0], range[1], label(), d.km,
-    { projects: d.projects, events: feed.state.events, holidays: feed.state.holidays, project: d.project });
+    { projects: d.projects, events: feed.state.events, holidays: feed.state.holidays, project: d.project, types: feed.state.workTypes });
 });

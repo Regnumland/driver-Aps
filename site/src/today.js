@@ -12,6 +12,7 @@ import { openProfile } from './profile.js';
 import { avatarEl } from './photo.js';
 import { svg, iconText } from './icons.js';
 import { statusText } from './tasks.js';
+import { choosing, currentOf, typeById, typeName } from './work-calc.js';
 import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -131,7 +132,9 @@ function attCard(a) {
   return c;
 }
 
-const TL_ICO = { start: ['play', 'g'], end: ['stop', 's'], break: ['coffee', 'a'], task: ['userCheck', 'v'], monthly: ['repeat', 'v'], event: ['calendar', 'b'] };
+const TL_ICO = { start: ['play', 'g'], end: ['stop', 's'], break: ['coffee', 'a'], switch: ['repeat', 'b'], task: ['userCheck', 'v'], monthly: ['repeat', 'v'], event: ['calendar', 'b'] };
+// Назва виду роботи (з налаштувань; видалений — з запису зміни)
+const kindName = (g) => typeName(typeById(feed.state.workTypes, g.t)) || g.n || T('Інше');
 function tlItem(it) {
   const row = el('div', 'td-tl-item' + (it.past ? ' past' : ''));
   row.append(el('div', 'td-tl-time', it.at == null ? '—' : timeFmt.format(it.at)));
@@ -139,10 +142,14 @@ function tlItem(it) {
   const card = el('div', 'td-tl-card');
   let pill = null;
   if (it.type === 'start') {
-    card.append(el('b', '', T('{0} почав(ла) зміну', it.name)), el('small', 'muted', it.plate || ''));
+    card.append(el('b', '', T('{0} почав(ла) зміну', it.name)), el('small', 'muted', [it.plate, it.kind && choosing(feed.state.workTypes) ? kindName(it.kind) : ''].filter(Boolean).join(' · ')));
     if (it.noKm) pill = el('span', 'pill warn', T('км ще не вписано'));
   } else if (it.type === 'end') {
     card.append(el('b', '', T('{0} закінчив(ла) зміну', it.name)), el('small', 'muted', hm(it.ms)));
+  } else if (it.type === 'switch') {
+    const t = typeById(feed.state.workTypes, it.kind.t);
+    if (t?.icon) ico = t.icon;
+    card.append(el('b', '', T('{0} → {1}', it.name, kindName(it.kind))));
   } else if (it.type === 'break') {
     card.append(el('b', '', T('{0} — перерва', it.name)));
     if (it.open) pill = el('span', 'pill warn', T('ще на перерві'));
@@ -177,7 +184,9 @@ function teamRow(t) {
   let sub;
   if (t.active) {
     const from = t.active.start < +startOfDay() ? shortFmt.format(t.active.start) : timeFmt.format(t.active.start);
-    sub = (t.state === 'break' ? T('перерва') : T('з {0}', from)) + (t.plate ? ' · ' + t.plate : '');
+    // Вид роботи, що йде зараз (коли у фірми їх кілька)
+    const kind = choosing(feed.state.workTypes) && t.state !== 'break' ? ' · ' + kindName(currentOf(t.active, feed.state.workTypes)) : '';
+    sub = (t.state === 'break' ? T('перерва') : T('з {0}', from)) + kind + (t.plate ? ' · ' + t.plate : '');
   }
   else if (t.state === 'off') sub = t.off?.title || T('вихідний');
   else if (t.state === 'holiday') sub = t.hol.title;
@@ -203,7 +212,7 @@ export function render() {
   const project = projects.find((p) => p.id === projId) || null;
   const sel = project ? project.id : '';
   const holidays = visibleHolidays(st.holidays, { uid: me.uid, role: me.role, projects });
-  const base = { users: st.users, shifts, mileage, events: st.events, now: Date.now(), holidays, projects };
+  const base = { users: st.users, shifts, mileage, events: st.events, now: Date.now(), holidays, projects, types: st.workTypes };
   const d = buildToday({ ...base, project });
   const view = $('todayView');
   const now = new Date();

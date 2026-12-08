@@ -819,3 +819,57 @@ test('неробочі дні й зарплата: адміністратор �
   await assertFails(setDoc(doc(b, 'holidays/bad6'), hol('alice')), 'автор — той, хто пише');
   await assertFails(setDoc(doc(b, 'holidays/bad7'), hol('boss', { title: '' })));
 });
+
+test('види роботи у зміні: водій перемикає свою свіжу зміну; закінчену — лише з позначкою', async () => {
+  const a = as('alice');
+  const now = Date.now();
+  const seg = (t, at, n = 'Довіз людей') => ({ t, n, at });
+  // почав зміну з видом роботи, перемкнув, скасував перемикання
+  await assertSucceeds(setDoc(doc(a, 'shifts/w'), fresh('alice', { end: null, segs: [seg('transport', now - 3 * H)] })));
+  await assertSucceeds(updateDoc(doc(a, 'shifts/w'), { segs: [seg('transport', now - 3 * H), seg('medical', now, 'Бадання')], updatedAt: now }));
+  await assertSucceeds(updateDoc(doc(a, 'shifts/w'), { segs: [seg('transport', now - 3 * H)], updatedAt: now }));
+  // некоректні відрізки
+  await assertFails(updateDoc(doc(a, 'shifts/w'), { segs: [], updatedAt: now }), 'порожній список');
+  await assertFails(updateDoc(doc(a, 'shifts/w'), { segs: [seg('transport', now - 3 * H), { t: 'medical', at: 'зараз' }] }), 'час — число');
+  await assertFails(updateDoc(doc(a, 'shifts/w'), { segs: [seg('transport', now - 3 * H), { t: '', at: now }] }), 'без виду');
+  await assertFails(updateDoc(doc(a, 'shifts/w'), { segs: [seg('transport', now - 3 * H), { t: 'medical', at: now, hack: 1 }] }), 'зайве поле');
+  await assertFails(updateDoc(doc(a, 'shifts/w'), { segs: [seg('transport', now - 3 * H), seg('medical', now, 'x'.repeat(61))] }), 'довга назва');
+  await assertFails(updateDoc(doc(a, 'shifts/w'), { segs: Array.from({ length: 41 }, (_, i) => seg(i % 2 ? 'medical' : 'transport', now - 3 * H + i)) }), 'понад 40');
+  await assertFails(updateDoc(doc(a, 'shifts/w'), { segs: 'transport' }), 'не список');
+  // закінчив; змінити види роботи закінченої зміни — лише з позначкою «змінено водієм»
+  await assertSucceeds(updateDoc(doc(a, 'shifts/w'), { end: now, updatedAt: now }));
+  await assertFails(updateDoc(doc(a, 'shifts/w'), { segs: [seg('medical', now - 3 * H, 'Бадання')], updatedAt: now }));
+  await assertSucceeds(updateDoc(doc(a, 'shifts/w'), { segs: [seg('medical', now - 3 * H, 'Бадання')], driverEditedAt: now, updatedAt: now }));
+  // давня зміна, що ще йде: закінчити можна, перемкнути вид — ні
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'shifts/old'), shift('alice', { start: now - 4 * 86400000, end: null, updatedAt: now, segs: [seg('transport', now - 4 * 86400000)] })));
+  await assertFails(updateDoc(doc(a, 'shifts/old'), { segs: [seg('transport', now - 4 * 86400000), seg('medical', now)], updatedAt: now }));
+  await assertSucceeds(updateDoc(doc(a, 'shifts/old'), { end: now, updatedAt: now }));
+  // керівник виправляє зміну разом із видами роботи
+  await assertSucceeds(updateDoc(doc(as('boss'), 'shifts/s-alice'), { segs: [seg('transport', 1000), seg('medical', 1500)], editedBy: 'boss', editedByName: 'Шеф', editedAt: now }));
+});
+
+test('налаштування фірми (види роботи): читають усі з доступом, змінює лише адміністратор', async () => {
+  const types = [{ id: 'transport', name: '', preset: 'transport', hint: '', icon: 'users', color: 0, def: true }, { id: 'medical', name: 'Бадання', hint: 'медкомісія', icon: 'pulse', color: 5 }];
+  const company = (by, extra = {}) => ({ workTypes: types, updatedAt: 1, by, ...extra });
+  // документа ще немає — читати можна (типові види)
+  await assertSucceeds(getDoc(doc(as('alice'), 'settings/company')));
+  await assertSucceeds(setDoc(doc(as('boss'), 'settings/company'), company('boss')));
+  await assertSucceeds(getDoc(doc(as('alice'), 'settings/company')));
+  await assertFails(getDoc(doc(as('newbie'), 'settings/company')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'settings/company')));
+  // водій і непідтверджений — не змінюють
+  await assertFails(setDoc(doc(as('alice'), 'settings/company'), company('alice')));
+  await assertFails(updateDoc(doc(as('newbie'), 'settings/company'), { workTypes: [], by: 'newbie' }));
+  // адміністратор: лише документ company, коректні дані, підпис — свій
+  await assertSucceeds(updateDoc(doc(as('boss'), 'settings/company'), { workTypes: types.slice(0, 1), updatedAt: 2, by: 'boss' }));
+  await assertFails(setDoc(doc(as('boss'), 'settings/other'), company('boss')));
+  await assertFails(setDoc(doc(as('boss'), 'settings/company'), company('boss2')), 'підпис — чужий');
+  await assertFails(setDoc(doc(as('boss'), 'settings/company'), company('boss', { workTypes: 'x' })));
+  await assertFails(setDoc(doc(as('boss'), 'settings/company'), company('boss', { workTypes: Array.from({ length: 21 }, (_, i) => ({ id: 'w' + i })) })), 'понад 20');
+  await assertFails(setDoc(doc(as('boss'), 'settings/company'), company('boss', { salary: 1 })), 'зайве поле');
+  await assertFails(deleteDoc(doc(as('boss'), 'settings/company')), 'видаляти не можна');
+  // керівник проєкту — ні
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'users/lena'), { ...profile('Лена', 'lead'), kind: 'lead' }));
+  await assertSucceeds(getDoc(doc(as('lena'), 'settings/company')));
+  await assertFails(setDoc(doc(as('lena'), 'settings/company'), company('lena')));
+});

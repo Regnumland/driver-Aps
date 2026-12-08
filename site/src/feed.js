@@ -1,8 +1,13 @@
 // Спільні дані після входу: проєкти, події календаря, оголошення, (керівнику) користувачі.
 // Один набір підписок на всю апку — їх використовують календар, проєкти і сповіщення.
 import * as cloud from './cloud.js';
+import { normTypes } from './work-calc.js';
 
-export const state = { user: null, projects: [], events: [], users: [], notices: [], cars: [], carKm: [], holidays: [], error: null, loaded: false };
+// Види роботи фірми — копія на телефоні, щоб вибір «Що робиш?» був одразу (ще до відповіді сервера)
+const WT_KEY = 'driver-worktypes';
+const cachedTypes = () => { try { const c = JSON.parse(localStorage.getItem(WT_KEY)); return Array.isArray(c) ? normTypes(c) : normTypes(undefined); } catch { return normTypes(undefined); } };
+
+export const state = { user: null, projects: [], events: [], users: [], notices: [], cars: [], carKm: [], holidays: [], workTypes: cachedTypes(), error: null, loaded: false };
 const subs = new Set();
 let stops = [], stopEvents = null, eventsFor = '', stopCarKm = null, carKmFor = '';
 
@@ -56,6 +61,12 @@ export function startFeed(profile) {
   stops.push(cloud.watchNotices(profile.uid, profile.role, (list) => { state.notices = list; emit(); }, (e) => console.error(e)));
   // Особливі дні (неробочі, зарплата) — усім; помилку (напр., ще не оновлені правила) — лише в консоль
   stops.push(cloud.watchHolidays((list) => { state.holidays = list; emit(); }, (e) => console.warn('holidays', e)));
+  // Налаштування фірми: види роботи (немає документа — типові)
+  stops.push(cloud.watchCompany((c) => {
+    state.workTypes = normTypes(c?.workTypes);
+    try { localStorage.setItem(WT_KEY, JSON.stringify(state.workTypes)); } catch { /* немає місця */ }
+    emit();
+  }, (e) => console.warn('company', e)));
   emit();
 }
 
@@ -64,7 +75,7 @@ export function stopFeed() {
   stopEvents?.();
   stopCarKm?.();
   stops = []; stopEvents = null; eventsFor = ''; stopCarKm = null; carKmFor = '';
-  Object.assign(state, { user: null, projects: [], events: [], users: [], notices: [], cars: [], carKm: [], holidays: [], error: null, loaded: false });
+  Object.assign(state, { user: null, projects: [], events: [], users: [], notices: [], cars: [], carKm: [], holidays: [], workTypes: cachedTypes(), error: null, loaded: false });
   emit();
 }
 

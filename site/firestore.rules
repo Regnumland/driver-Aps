@@ -166,9 +166,23 @@ service cloud.firestore {
         && validName(request.resource.data.name);
     }
 
+    // Вид роботи зміни — момент перемикання { t: id виду, n: назва, at: мс } (див. src/work-calc.js)
+    function validSeg(g) {
+      return g is map && g.keys().hasOnly(['t', 'n', 'at'])
+        && g.t is string && g.t.size() >= 1 && g.t.size() <= 40
+        && g.at is number
+        && (!('n' in g) || (g.n is string && g.n.size() <= 60));
+    }
+    // До 40 перемикань; перевіряємо перше й останнє (нове перемикання завжди останнє)
+    function validSegs(d) {
+      return !('segs' in d) || (d.segs is list && d.segs.size() >= 1 && d.segs.size() <= 40
+        && validSeg(d.segs[0]) && validSeg(d.segs[d.segs.size() - 1]));
+    }
+
     // editedBy / editedByName / editedAt — зміну виправив керівник (водій забув «Почати» / «Закінчити»)
     function validShiftData(d) {
-      return d.keys().hasOnly(['uid', 'driverName', 'start', 'end', 'breaks', 'note', 'updatedAt', 'editedBy', 'editedByName', 'editedAt', 'driverEditedAt'])
+      return d.keys().hasOnly(['uid', 'driverName', 'start', 'end', 'breaks', 'note', 'segs', 'updatedAt', 'editedBy', 'editedByName', 'editedAt', 'driverEditedAt'])
+        && validSegs(d)
         && (!('driverEditedAt' in d) || d.driverEditedAt is number)
         && d.uid is string
         && (!('editedByName' in d) || (d.editedByName is string && d.editedByName.size() <= 60))
@@ -199,12 +213,13 @@ service cloud.firestore {
       return d.start >= freshMs() && d.start <= request.time.toMillis() + 600000
         && (d.end == null || d.end <= request.time.toMillis() + 600000);
     }
-    // Водій змінив початок, або кінець / перерви вже закінченої зміни — має стояти позначка «змінено водієм»
-    // (driverEditedAt), і прибрати її не можна
+    // Водій змінив початок, або кінець / перерви / види роботи вже закінченої зміни — має стояти позначка
+    // «змінено водієм» (driverEditedAt), і прибрати її не можна
     function driverMarkOk() {
       let od = resource.data;
       let nd = request.resource.data;
-      let touched = nd.start != od.start || (od.end != null && (nd.end != od.end || nd.breaks != od.breaks));
+      let touched = nd.start != od.start
+        || (od.end != null && (nd.end != od.end || nd.breaks != od.breaks || nd.get('segs', null) != od.get('segs', null)));
       return (!touched || nd.get('driverEditedAt', null) is number)
         && (od.get('driverEditedAt', null) == null || nd.get('driverEditedAt', null) is number);
     }
@@ -260,6 +275,18 @@ service cloud.firestore {
       allow create: if managerShiftOk(request.resource.data);
       allow update: if managerShiftOk(request.resource.data) && request.resource.data.uid == resource.data.uid;
       allow delete: if isManager() || leadOfUser(resource.data.uid);
+    }
+
+    // ---------- Налаштування фірми ----------
+    // settings/company { workTypes: [{ id, name, hint, color, icon, def, off, preset }], updatedAt, by }
+    // Читають усі з доступом (водію потрібні види роботи); змінює лише адміністратор; видаляти не можна.
+    match /settings/{id} {
+      allow read: if isTeam();
+      allow create, update: if isManager() && id == 'company'
+        && request.resource.data.keys().hasOnly(['workTypes', 'updatedAt', 'by'])
+        && request.resource.data.workTypes is list && request.resource.data.workTypes.size() <= 20
+        && request.resource.data.updatedAt is number
+        && request.resource.data.by == request.auth.uid;
     }
 
     // ---------- Проєкти й календар ----------

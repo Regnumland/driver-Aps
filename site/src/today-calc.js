@@ -9,6 +9,7 @@ import { hasOdoOn, dayKey } from './mileage-calc.js';
 import { occursOn, isOff, isMonthly } from './calendar-calc.js';
 import { LONG_SHIFT } from './shift-edit.js';
 import { holidaysByDate, appliesTo, isNoWork } from './holiday-calc.js';
+import { switchesOf } from './work-calc.js';
 
 const minutes = (hhmm) => { const [h, m] = (hhmm || '').split(':').map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
 
@@ -16,7 +17,8 @@ const minutes = (hhmm) => { const [h, m] = (hhmm || '').split(':').map(Number); 
 // project: вибраний проєкт (null — усі): лише його водії й працівники та його події
 export const inProject = (p, uid) => !!p && ((p.members || []).includes(uid) || (p.emps || []).includes(uid));
 // holidays — особливі дні, які бачить цей користувач; projects — його проєкти (кого стосується день)
-export function buildToday({ users = [], shifts = [], mileage = [], events: allEvents = [], now = Date.now(), project = null, holidays = [], projects = [] }) {
+// types — види роботи фірми (work-calc.js): перемикання видно в стрічці дня
+export function buildToday({ users = [], shifts = [], mileage = [], events: allEvents = [], now = Date.now(), project = null, holidays = [], projects = [], types = [] }) {
   const today0 = +startOfDay(new Date(now));
   const todayKey = dayKey(now);
   // Команда: водії й працівники з доступом (без кадрів, керівників і адміністраторів)
@@ -83,7 +85,10 @@ export function buildToday({ users = [], shifts = [], mileage = [], events: allE
   const timeline = [];
   for (const t of team) {
     for (const s of mine(t.uid)) {
-      if (s.start >= today0 && s.start <= now) timeline.push({ at: s.start, type: 'start', uid: t.uid, name: t.name, plate: t.plate, noKm: t.noKm && s === t.active });
+      const sw = Array.isArray(s.segs) && s.segs.length ? switchesOf(s, types) : null;
+      if (s.start >= today0 && s.start <= now) timeline.push({ at: s.start, type: 'start', uid: t.uid, name: t.name, plate: t.plate, noKm: t.noKm && s === t.active, ...(sw ? { kind: sw[0] } : {}) });
+      // перемкнув вид роботи (напр., довіз → бадання)
+      for (const g of sw ? sw.slice(1) : []) if (g.at >= today0 && g.at <= now) timeline.push({ at: g.at, type: 'switch', uid: t.uid, name: t.name, kind: g });
       if (s.end != null && s.end >= today0 && s.end <= now) timeline.push({ at: s.end, type: 'end', uid: t.uid, name: t.name, ms: workInRange(s, 0, s.end + 1, now) });
       for (const b of s.breaks || []) if (b.start >= today0 && b.start <= now) timeline.push({ at: b.start, type: 'break', uid: t.uid, name: t.name, open: b.end == null });
     }

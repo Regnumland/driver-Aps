@@ -2,7 +2,8 @@
 //
 // Колекції:
 //   users/{uid}   { name, email, role: 'pending' | 'driver' | 'disabled' | 'manager', createdAt }
-//   shifts/{id}   { uid, driverName, start, end|null, breaks: [{start, end|null}], note, updatedAt }
+//   shifts/{id}   { uid, driverName, start, end|null, breaks: [{start, end|null}], note, segs?, updatedAt }
+//                 segs — види роботи зміни (моменти перемикання), див. work-calc.js
 // Час — у мілісекундах. Реєстрації немає: водіїв додає керівник (createDriver).
 // Хто увійшов без профілю, отримує роль 'pending' і чекає підтвердження керівника.
 // Першу роль 'manager' призначають вручну в Firebase Console.
@@ -422,6 +423,19 @@ export async function removeEvent(id) {
   return fb.deleteDoc(fb.doc(db, 'events', id));
 }
 
+// ---------- Налаштування фірми ----------
+// settings/company { workTypes: [вид роботи — див. work-calc.js], updatedAt, by }
+// Читають усі з доступом (водію потрібні види роботи); змінює лише адміністратор.
+// cb(дані | null) — null, якщо документа ще немає (нічого не налаштовано)
+export function watchCompany(cb, onError) {
+  return watchWhenReady(() => fb.onSnapshot(fb.doc(db, 'settings', 'company'), (snap) => cb(snap.exists() ? snap.data() : null), onError));
+}
+// Не чекаємо сервера: onSnapshot покаже зміну одразу (без інтернету — збережеться пізніше)
+export async function putWorkTypes(list, uid) {
+  await ready;
+  return fb.setDoc(fb.doc(db, 'settings', 'company'), { workTypes: list, updatedAt: Date.now(), by: uid }, { merge: true });
+}
+
 // ---------- Особливі дні (неробочі, зарплата) ----------
 // holidays/{id} — див. holiday-calc.js. Їх мало (десятки на рік) — підписка на всі.
 export function watchHolidays(cb, onError) {
@@ -621,7 +635,7 @@ export async function setPushPrefs(uid, prefs) {
 export async function exportAll() {
   await ready;
   const out = {};
-  for (const c of ['users', 'shifts', 'mileage', 'projects', 'events', 'notices', 'cars']) {
+  for (const c of ['users', 'shifts', 'mileage', 'projects', 'events', 'notices', 'cars', 'holidays', 'monthlyDone', 'settings']) {
     const snap = await fb.getDocs(fb.collection(db, c));
     out[c] = snap.docs.map(fromDoc);
   }

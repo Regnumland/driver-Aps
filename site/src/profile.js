@@ -10,6 +10,8 @@ import { odoRows, summary, drivenText, kmForDriver } from './mileage-calc.js';
 import { editedShift, checkShift, LONG_SHIFT } from './shift-edit.js';
 import { photoFromFile, setAvatar } from './photo.js';
 import { driverCarEl, personalCar, plate, canUse } from './cars.js';
+import { shiftTypesEl } from './worktypes.js';
+import { choosing, currentOf, typeById, typeName } from './work-calc.js';
 import { T, LOCALE } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -256,7 +258,11 @@ function renderLive() {
     $('pTimer').textContent = clock(workMs(s, now));
     $('pFixActive').classList.toggle('warn', now - s.start > LONG_SHIFT);
     const b = breakMs(s, now);
-    $('pTimerSub').textContent = T('зміна з {0}', timeFmt.format(s.start)) + (b >= 60000 ? T(' · перерви {0}', hm(b)) : '') + (s.note ? ` · ${s.note}` : '');
+    // Вид роботи, що йде зараз (коли у фірми їх кілька)
+    const types = feed.state.workTypes;
+    const cur = choosing(types) ? currentOf(s, types) : null;
+    const kind = cur ? ' · ' + T('зараз: {0}', typeName(typeById(types, cur.t)) || cur.n || T('Інше')) + (cur.at > s.start ? ' ' + T('з {0}', timeFmt.format(cur.at)) : '') : '';
+    $('pTimerSub').textContent = T('зміна з {0}', timeFmt.format(s.start)) + kind + (b >= 60000 ? T(' · перерви {0}', hm(b)) : '') + (s.note ? ` · ${s.note}` : '');
   } else {
     const last = shifts.filter((x) => x.end != null).sort((a, b2) => b2.start - a.start)[0];
     $('pTimer').textContent = '—';
@@ -379,6 +385,8 @@ function renderHistory() {
       const b = breakMs(s, now);
       const meta = [b >= 60000 ? T('перерви {0}', hm(b)) : '', s.note].filter(Boolean).join(' · ');
       if (meta) left.append(el('div', 'n', meta));
+      const kinds = shiftTypesEl(s, feed.state.workTypes, now); // види роботи (якщо не лише «за замовчуванням»)
+      if (kinds) left.append(kinds);
       if (s.driverEditedAt) left.append(driverMark(s));
       if (s.editedBy) left.append(editedMark(s));
       li.append(left, el('div', 'd', hm(workMs(s, now))));

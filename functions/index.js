@@ -168,7 +168,7 @@ export const remindKm = onSchedule({ schedule: 'every 30 minutes', timeZone: TZ 
 });
 
 // Щонеділі о 03:00 — резервна копія всієї бази (JSON) у Cloud Storage: backups/РРРР-ММ-ДД.json, останні 12
-const BACKUP = ['users', 'shifts', 'mileage', 'projects', 'events', 'notices', 'cars', 'holidays'];
+const BACKUP = ['users', 'shifts', 'mileage', 'projects', 'events', 'notices', 'cars', 'holidays', 'monthlyDone', 'settings'];
 export const weeklyBackup = onSchedule({ schedule: '0 3 * * 0', timeZone: TZ, memory: '512MiB', timeoutSeconds: 300 }, async () => {
   const data = {};
   for (const c of BACKUP) data[c] = await all(c);

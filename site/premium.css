@@ -400,3 +400,76 @@ dialog.add-sheet { margin: auto 0 0 0; width: 100%; max-width: 560px; margin-inl
 /* Версія — під кнопкою «Вийти» */
 .side-foot .ver { order: 5; margin: 8px 0 0; }
 .side-foot #logoutBtn { margin-top: 12px; }
+
+/* ---------- Види роботи (довіз людей, бадання, …) ---------- */
+/* Екран водія: «Що робиш?» / «Зараз» — плитки над кнопкою «Почати роботу»; колір виду — --c / --c2 */
+.wk-box { margin: 2px 0 14px; }
+.wk-label { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.wk { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.wk-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0;
+  padding: 12px 8px 10px; border-radius: 16px; cursor: pointer; font: inherit; color: var(--text);
+  background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .1);
+  transition: transform .12s, background .2s, box-shadow .2s;
+}
+.wk-tile:active { transform: scale(.97); }
+.wk-tile:focus-visible { outline: 2px solid var(--accent-on); outline-offset: 2px; }
+.wk-tile b, .wk-tile small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-tile b { font-size: 15px; line-height: 1.25; }
+.wk-tile small { font-size: 12px; color: var(--muted); }
+.wk-ico { display: inline-flex; color: var(--c); }
+.wk-ico svg.i { width: 24px; height: 24px; }
+.wk-tile.on { background: linear-gradient(135deg, var(--c), var(--c2)); border-color: transparent; color: #fff;
+  box-shadow: 0 8px 20px -10px var(--c2); text-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.wk-tile.on small, .wk-tile.on .wk-ico { color: rgba(255, 255, 255, .9); }
+html.theme-light .wk-tile:not(.on) { background: #fff; border-color: rgba(15, 23, 42, .12); }
+/* Зміна по видах: «Довіз людей 2 год · Бадання 45 хв» */
+.wk-day { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.wk-day[hidden] { display: none; }
+.wk-day span { font-size: 13px; padding: 5px 10px 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, .06); box-shadow: inset 3px 0 0 var(--c); }
+html.theme-light .wk-day span { background: rgba(15, 23, 42, .05); }
+/* «Тепер: Бадання» з «Скасувати» */
+.wk-toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 60;
+  width: min(440px, calc(100% - 32px)); display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px;
+  border-radius: 16px; background: #0f1a33; color: #fff; border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: 0 20px 40px -12px rgba(0, 0, 0, .7); animation: wk-in .2s ease-out;
+}
+.wk-toast[hidden] { display: none; }
+.wk-toast-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wk-toast-txt small { color: #a9b8dc; font-size: 13px; }
+.wk-toast .btn { flex: none; }
+@keyframes wk-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+/* Історія: види роботи зміни */
+.wt-line { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.wt-chip { display: inline-flex; align-items: center; gap: 6px; }
+.wt-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); display: inline-block; flex: none; }
+/* Вікно зміни: перемикання (час + вид) */
+.e-work { margin: 2px 0 10px; }
+.e-work[hidden] { display: none; }
+.e-work-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.e-work-row input, .e-work-row select { width: auto; min-width: 0; margin: 0; }
+.e-work-row input { flex: 0 0 104px; }
+.e-work-row select { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+.e-work-from { flex: 0 0 104px; font-size: 14px; color: var(--muted); }
+.e-work-del { flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
+/* Налаштування → «Види роботи» */
+.wt-list { list-style: none; margin: 8px 0 12px; padding: 0; }
+.wt-row { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--line); cursor: pointer; }
+.wt-row:first-child { border-top: 0; }
+.wt-row.off { cursor: default; }
+.wt-row.off .wt-ico { filter: grayscale(.7); opacity: .7; }
+.wt-ico { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--c), var(--c2)); }
+.wt-ico svg.i { width: 20px; height: 20px; }
+.wt-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wt-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-txt small { font-size: 13px; }
+.wt-btn { flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 17px; cursor: pointer; display: grid; place-items: center; }
+.wt-btn svg.i { width: 18px; height: 18px; }
+.wt-off summary { cursor: pointer; color: var(--muted); font-size: 14px; margin: 6px 0; }
+.wt-icons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.wt-icopick { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--c); display: grid; place-items: center; cursor: pointer; }
+.wt-icopick svg.i { width: 22px; height: 22px; }
+.wt-icopick.on { background: linear-gradient(135deg, var(--c), var(--c2)); color: #fff; border-color: transparent; }
+/* Вкладка Excel: види роботи під іменем і в рядку дня */
+.rp-kinds { display: block; font-size: 12px; font-weight: 500; margin-top: 2px; }

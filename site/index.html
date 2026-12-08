@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#050b1f">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.2.7">
+  <meta name="app-version" content="0.2.8">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -210,8 +210,14 @@
         <div class="status" id="status">Не на зміні</div>
         <div class="timer" id="timer">00:00:00</div>
         <div class="sub" id="sub">&nbsp;</div>
+        <!-- Вид роботи: вибір перед «Почати роботу», під час зміни — перемикання одним натиском -->
+        <div id="wkBox" class="wk-box" hidden>
+          <div id="wkLabel" class="wk-label">Що робиш?</div>
+          <div id="wkList" class="wk" role="radiogroup" aria-label="Вид роботи"></div>
+        </div>
         <button id="mainBtn" class="btn big start"><i data-i="play"></i> Почати роботу</button>
         <button id="breakBtn" class="btn secondary" hidden><i data-i="coffee"></i> Перерва</button>
+        <div id="wkDay" class="wk-day" hidden></div>
         <div id="monthRemind" class="month-remind" aria-live="polite" hidden></div>
         <button id="odoRemind" class="odo-remind" type="button" hidden><i data-i="gauge"></i><span>Впиши кілометраж за сьогодні</span><b>Вписати ›</b></button>
       </section>
@@ -657,6 +663,20 @@
         </label>
       </section>
 
+      <!-- Адміністратор: види роботи (що водій вибирає перед «Почати роботу») -->
+      <section class="card acc" id="sWork" hidden>
+        <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="users"></i><span>Види роботи</span><span id="sWorkCur" class="acc-val"></span><span class="acc-chev">›</span></h2>
+        <p class="muted small-text">Що водій вибирає над кнопкою «Почати роботу» (напр., довіз людей чи бадання) і перемикає під час зміни. Години кожного виду — окремо в Excel.</p>
+        <p id="sWorkNote" class="ms-note" hidden>Зараз вид роботи лише один — водії нічого не вибирають. Додай ще один, щоб з'явився вибір.</p>
+        <ul id="sWorkList" class="wt-list"></ul>
+        <button id="sWorkAdd" class="btn small" type="button"><i data-i="plus"></i> Додати вид роботи</button>
+        <details id="sWorkOffBox" class="wt-off" hidden>
+          <summary id="sWorkOffTitle"></summary>
+          <ul id="sWorkOff" class="wt-list"></ul>
+        </details>
+        <p id="sWorkMsg" class="msg"></p>
+      </section>
+
       <section class="card acc">
         <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="checkCircle"></i><span>Про апку</span><span class="acc-chev">›</span></h2>
         <p class="about">Driver-Aps · версія <span id="sVer"></span> <span class="tag-alpha">ALPHA</span></p>
@@ -687,6 +707,12 @@
       <label>Кінець <input type="datetime-local" id="eEnd" required></label>
       <label>Перерви, хв <input type="number" id="eBreak" min="0" step="1"></label>
       <label>Нотатка <input type="text" id="eNote" maxlength="200" placeholder="Маршрут, авто…"></label>
+      <!-- Види роботи зміни: з початку — один вид, далі перемикання (час + вид) -->
+      <div id="eWork" class="e-work" hidden>
+        <div class="field-label">Вид роботи</div>
+        <div id="eWorkList" class="e-work-list"></div>
+        <button id="eWorkAdd" class="btn small" type="button" formnovalidate><i data-i="plus"></i> Перемикання</button>
+      </div>
       <p id="eRo" class="ms-note" hidden>Старіші зміни виправляє керівник. Якщо тут помилка — напиши йому.</p>
       <p id="eHint" class="muted small-text">Якщо змінити час, біля зміни буде позначка «змінено водієм» — її бачить керівник.</p>
       <p id="eErr" class="err"></p>
@@ -695,6 +721,30 @@
         <span>
           <button value="cancel" class="btn small" formnovalidate>Скасувати</button>
           <button id="eSave" value="save" class="btn small start">Зберегти</button>
+        </span>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="wtDlg">
+    <form id="wtForm" novalidate>
+      <h3 id="wtTitle">Вид роботи</h3>
+      <label>Назва <input id="wtName" type="text" maxlength="40" placeholder="напр. Довіз людей" autocomplete="off"></label>
+      <label>Підпис під назвою (необов'язково) <input id="wtHint" type="text" maxlength="40" placeholder="напр. медкомісія" autocomplete="off"></label>
+      <div class="field-label">Колір</div>
+      <div id="wtColors" class="swatches" role="radiogroup" aria-label="Колір"></div>
+      <div class="field-label">Значок</div>
+      <div id="wtIcons" class="wt-icons" role="radiogroup" aria-label="Значок"></div>
+      <label class="toggle">
+        <span><b>За замовчуванням</b><small>Вибрано, коли водій починає зміну</small></span>
+        <input type="checkbox" id="wtDef">
+      </label>
+      <p id="wtErr" class="err"></p>
+      <div class="row">
+        <button id="wtHide" class="btn danger small" type="button">Сховати</button>
+        <span>
+          <button id="wtCancel" class="btn small" type="button">Скасувати</button>
+          <button class="btn small start" type="submit">Зберегти</button>
         </span>
       </div>
     </form>
@@ -1104,6 +1154,12 @@
       </span>
     </div>
   </dialog>
+
+  <!-- Перемкнув вид роботи — підказка з «Скасувати» (кілька секунд) -->
+  <div id="wkToast" class="wk-toast" role="status" hidden>
+    <div class="wk-toast-txt"><b id="wkToastText"></b><small id="wkToastSub"></small></div>
+    <button id="wkUndo" class="btn small" type="button"><i data-i="undo"></i> Скасувати</button>
+  </div>
 
   <script type="module" src="src/app.js"></script>
 </body>
