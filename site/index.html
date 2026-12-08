@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#050b1f">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.2.1">
+  <meta name="app-version" content="0.2.2">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
@@ -46,6 +46,7 @@
       <button type="button" data-tab="mileage"><span class="ico"><i data-i="gauge"></i></span>Кілометраж</button>
       <button type="button" data-tab="calendar"><span class="ico"><i data-i="calendar"></i></span>Календар</button>
       <button type="button" data-tab="manager" id="navManager" hidden><span class="ico"><i data-i="users"></i></span>Персонал</button>
+      <button type="button" data-tab="reports" id="navReports" hidden><span class="ico"><i data-i="sheet"></i></span>Excel</button>
       <button type="button" data-tab="cars" id="navCars" hidden><span class="ico"><i data-i="car"></i></span>Машини</button>
       <button type="button" data-tab="projects" id="navProjects" hidden><span class="ico"><i data-i="folder"></i></span>Проєкти</button>
       <button type="button" data-tab="settings"><span class="ico"><i data-i="sliders"></i></span>Налаштування</button>
@@ -258,6 +259,42 @@
 
     <!-- Сьогодні (адміністратор, керівник проєкту): хто на зміні, що потребує уваги, стрічка дня -->
     <div id="todayView" hidden></div>
+
+    <!-- Excel: звіт за період (адміністратор, керівник проєкту — лише свої люди) -->
+    <div id="reportsView" hidden>
+      <section class="card rp-card">
+        <div class="seg small" id="rpPeriod">
+          <button type="button" data-p="month" class="on">Цей місяць</button>
+          <button type="button" data-p="last">Минулий місяць</button>
+          <button type="button" data-p="week">Тиждень</button>
+          <button type="button" data-p="custom">Період</button>
+        </div>
+        <div id="rpRange" class="range" hidden>
+          <label>Від <input type="date" id="rpFrom"></label>
+          <label>До <input type="date" id="rpTo"></label>
+        </div>
+        <label id="rpProjBox" class="rp-proj">Проєкт <select id="rpProject"></select></label>
+        <p id="rpScope" class="muted small-text"></p>
+        <button id="rpDownload" class="btn big start" type="button"><i data-i="download"></i> Завантажити Excel</button>
+        <p class="muted small-text rp-inside">У файлі: Підсумок · Щоденний звіт (кожен день: години, кілометраж, машина, вихідні, свята) · Табель годин · Пробіг по днях · Кілометраж зранку · Усі зміни</p>
+      </section>
+      <section class="card">
+        <h2 class="rp-h">Підсумок <small id="rpLabel" class="muted"></small></h2>
+        <div class="rp-scroll">
+          <table class="rp-table">
+            <thead><tr><th class="nm">Працівник</th><th>Днів</th><th>Годин</th><th>Км</th><th>Вихідних</th><th>У свята</th></tr></thead>
+            <tbody id="rpBody"></tbody>
+            <tfoot id="rpFoot"></tfoot>
+          </table>
+        </div>
+        <p id="rpEmpty" class="muted center" hidden></p>
+      </section>
+      <section id="rpDaysBox" class="card" hidden>
+        <h2 class="rp-h">По днях</h2>
+        <ul id="rpDays" class="rp-days"></ul>
+        <p id="rpMore" class="muted small-text center" hidden></p>
+      </section>
+    </div>
 
     <div id="managerView" data-staff="drivers" hidden>
       <!-- Персонал: перемикач «Водії / Кадри» -->

@@ -3,6 +3,7 @@ import { breakMs, workMs, workInRange, startOfDay } from './time.js';
 import { driverStats, summarizeByDriver } from './report.js';
 import { buildXlsx, downloadXlsx } from './xlsx.js';
 import { odoRows, byMonth, drivenByDay, kmForDriver } from './mileage-calc.js';
+import { dailyReport, projectsOf } from './daily-calc.js';
 import { T, LOCALE } from './i18n.js';
 
 const wdFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' });
@@ -126,31 +127,69 @@ export function exportDriver(shifts, name) {
   downloadXlsx(bytes, `Driver-Aps_${slug(name)}_${today()}.xlsx`);
 }
 
-// Усі водії за період [from, to): підсумок, табель по днях, усі зміни
-export function exportTeam(shifts, users, from, to, periodLabel, mileage = []) {
+// Усі водії за період [from, to): підсумок, щоденний звіт, табель по днях, кілометраж, усі зміни.
+// extra = { projects, events, holidays, project } — project (необов'язково) — лише люди цього проєкту
+export function exportTeam(shifts, users, from, to, periodLabel, mileage = [], extra = {}) {
   const now = Date.now();
+  const { projects = [], events = [], holidays = [], project = null } = extra;
+  if (project) {
+    const ids = new Set([...(project.members || []), ...(project.emps || [])]);
+    users = users.filter((u) => ids.has(u.id ?? u.uid));
+    shifts = shifts.filter((s) => ids.has(s.uid));
+    mileage = mileage.filter((e) => ids.has(e.uid));
+  }
   const inRange = shifts.filter((s) => workInRange(s, from, to, now) > 0 || (s.end == null && s.start < to));
   const rowsAll = summarizeByDriver(inRange, users, from, to, now);
   const names = new Map(rowsAll.map((r) => [r.uid, r.name]));
+  const daily = dailyReport({ people: rowsAll.map((r) => ({ uid: r.uid, name: r.name })), shifts: inRange, mileage, events, holidays, projects, from, to, now });
+  const tot = (uid) => daily.totals.get(uid) || { days: 0, driven: 0, offDays: 0, holidayDays: 0 };
   const statusOf = (r) => r.role === 'disabled' ? T('Доступ закрито') : r.active ? (r.onBreak ? T('Перерва') : T('У дорозі')) : T('Не на зміні');
 
   const summary = {
     name: T('Підсумок'),
     columns: [
       { header: T('Водій'), width: 24, type: 'text' },
+      { header: T('Проєкт'), width: 18, type: 'text' },
       { header: 'Email', width: 26, type: 'text' },
       { header: T('Статус зараз'), width: 15, type: 'text' },
+      { header: T('Днів роботи'), width: 10, type: 'int' },
       { header: T('Змін'), width: 8, type: 'int' },
       { header: T('Робочий час'), width: 13, type: 'duration' },
       { header: T('Годин (число)'), width: 13, type: 'hours' },
       { header: T('Перерви'), width: 11, type: 'duration' },
+      { header: T('Проїхано, км'), width: 12, type: 'int' },
+      { header: T('Вихідних днів'), width: 11, type: 'int' },
+      { header: T('Робота у свята, днів'), width: 13, type: 'int' },
     ],
-    rows: rowsAll.map((r) => [r.name, r.email, statusOf(r), r.count, r.total, r.total,
-      r.shifts.reduce((a, s) => a + breakMs(s, now), 0)]),
-    total: { label: T('Разом ({0})', periodLabel), sum: [3, 4, 5, 6] },
+    rows: rowsAll.map((r) => [r.name, projectsOf(r.uid, projects), r.email, statusOf(r), tot(r.uid).days, r.count, r.total, r.total,
+      r.shifts.reduce((a, s) => a + breakMs(s, now), 0), kmForDriver(mileage, r.uid, from, to) || null, tot(r.uid).offDays || null, tot(r.uid).holidayDays || null]),
+    total: { label: T('Разом ({0})', periodLabel), sum: [4, 5, 6, 7, 8, 9, 10, 11] },
   };
 
-  const sheets = [summary];
+  // Щоденний звіт: один рядок — один день одного водія
+  const dailySheet = {
+    name: T('Щоденний звіт'),
+    columns: [
+      { header: T('Дата'), width: 12, type: 'date' },
+      { header: T('День тижня'), width: 13, type: 'text' },
+      { header: T('Водій'), width: 24, type: 'text' },
+      { header: T('Проєкт'), width: 18, type: 'text' },
+      { header: T('Машина'), width: 11, type: 'text' },
+      { header: T('Початок'), width: 9, type: 'time' },
+      { header: T('Кінець'), width: 9, type: 'time' },
+      { header: T('Перерви'), width: 10, type: 'duration' },
+      { header: T('Робочий час'), width: 12, type: 'duration' },
+      { header: T('Годин (число)'), width: 12, type: 'hours' },
+      { header: T('Кілометраж (зранку), км'), width: 15, type: 'int' },
+      { header: T('Проїхано за день, км'), width: 14, type: 'int' },
+      { header: T('Позначки'), width: 46, type: 'wrap' },
+    ],
+    rows: daily.rows.map((r) => [r.day, cap(wdFmt.format(r.day)), r.name, r.projects, r.car, r.start, r.end,
+      r.breaks || null, r.work || null, r.work || null, r.km, r.driven, r.marks.join(' · ')]),
+    total: { label: T('Разом'), sum: [7, 8, 9, 11] },
+  };
+
+  const sheets = [summary, dailySheet];
   // Табель: водії × дні (години числом), якщо період не довший за 62 дні
   const days = [];
   for (let d = from; d < to && days.length <= 62; d = +startOfDay(new Date(d + 36 * 3600e3))) days.push(d);
@@ -195,7 +234,7 @@ export function exportTeam(shifts, users, from, to, periodLabel, mileage = []) {
     });
   }
   sheets.push(shiftsSheet(inRange, names, now, [from, to]));
-  downloadXlsx(buildXlsx(sheets), `Driver-Aps_vodii_${isoDay(from)}_${isoDay(to - 1)}.xlsx`);
+  downloadXlsx(buildXlsx(sheets), `Driver-Aps_${project ? slug(project.name) : 'vodii'}_${isoDay(from)}_${isoDay(to - 1)}.xlsx`);
 }
 
 // ---------- Кілометраж і заправки ----------

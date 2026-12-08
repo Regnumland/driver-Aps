@@ -2,6 +2,7 @@ import { breakMs, workMs, totalSince, clock, hm, startOfDay, startOfWeek, startO
 import * as cloud from './cloud.js';
 import { startManager, stopManager, setStaff } from './manager.js';
 import { initToday, startToday, stopToday } from './today.js';
+import { startReports, stopReports } from './reports.js';
 import { closeProfile, editedMark, driverMark } from './profile.js';
 import { startMileage, stopMileage } from './mileage.js';
 import { startCalendar, stopCalendar, showDate } from './calendar.js';
@@ -357,10 +358,11 @@ function show(view) {
 
 function setTab(tab) {
   for (const b of document.querySelectorAll('.side-nav button')) b.classList.toggle('on', b.dataset.tab === tab);
-  $('pageTitle').textContent = { today: T('Сьогодні'), cars: T('Машини'), manager: T('Персонал'), settings: T('Налаштування'), mileage: T('Кілометраж'), calendar: T('Календар'), projects: T('Проєкти') }[tab] || T('Мій час');
+  $('pageTitle').textContent = { today: T('Сьогодні'), reports: T('Звіт Excel'), cars: T('Машини'), manager: T('Персонал'), settings: T('Налаштування'), mileage: T('Кілометраж'), calendar: T('Календар'), projects: T('Проєкти') }[tab] || T('Мій час');
   closeMenu();
   closeProfile();
   $('todayView').hidden = tab !== 'today';
+  $('reportsView').hidden = tab !== 'reports';
   $('driverView').hidden = tab !== 'driver';
   $('managerView').hidden = tab !== 'manager';
   $('settingsView').hidden = tab !== 'settings';
@@ -371,6 +373,8 @@ function setTab(tab) {
   const boss = profile?.role === 'manager' || profile?.role === 'lead'; // адміністратор або керівник проєкту
   if (tab === 'today' && boss) cloud.whenReady().then(() => { if (!$('todayView').hidden) startToday(profile); });
   else stopToday();
+  if (tab === 'reports' && boss) cloud.whenReady().then(() => { if (!$('reportsView').hidden) startReports(profile); });
+  else stopReports();
   if (tab === 'cars' && boss) startCars(profile); else stopCars();
   if (tab === 'calendar') startCalendar(profile); else stopCalendar();
   if (tab === 'projects' && (boss || profile?.role === 'hr')) startProjects(profile); else stopProjects();
@@ -401,6 +405,7 @@ function roleNav(role, kind) {
   nav('mileage').hidden = role === 'hr';
   const boss = role === 'manager' || role === 'lead';
   $('navToday').hidden = !boss;
+  $('navReports').hidden = !boss; // Excel: адміністратор — усі, керівник проєкту — лише свої люди
   $('navManager').hidden = !boss;
   $('navProjects').hidden = !boss && role !== 'hr';
   $('navCars').hidden = !boss;
@@ -509,7 +514,7 @@ function onProfile(p) {
 
   const pending = sameUser ? (store?.queued || []) : [];
   store?.stop();
-  if (!sameUser) { stopToday(); stopManager(); stopCalendar(); stopProjects(); stopCars(); stopInbox(); stopMyTasks(); stopNotices(); stopOdo(); stopMonthly(); stopPush(); stopFeed(); }
+  if (!sameUser) { stopToday(); stopReports(); stopManager(); stopCalendar(); stopProjects(); stopCars(); stopInbox(); stopMyTasks(); stopNotices(); stopOdo(); stopMonthly(); stopPush(); stopFeed(); }
   profile = p;
   if (!p) {
     store = null;

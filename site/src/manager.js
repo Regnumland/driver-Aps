@@ -106,7 +106,8 @@ $('mExportBtn').addEventListener('click', async () => {
   const label = period === 'custom'
     ? `${dateLong.format(range[0])} – ${dateLong.format(range[1] - 1)}`
     : { day: T('сьогодні'), week: T('цей тиждень'), month: T('цей місяць') }[period];
-  exportTeam(shifts, users, range[0], range[1], label, mileage);
+  const st = feed.state;
+  exportTeam(shifts, users, range[0], range[1], label, mileage, { projects: st.projects, events: st.events, holidays: st.holidays });
 });
 
 // ---------- Додати водія ----------
