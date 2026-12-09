@@ -1,0 +1,10 @@
+# Однакові кінці рядків у всіх (Windows і Linux): у репозиторії — LF.
+# На Windows git сам віддає файли з CRLF (core.autocrlf), а зберігає з LF — без «змін» на весь файл.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.woff2 binary
+*.xlsx binary
+*.zip binary
