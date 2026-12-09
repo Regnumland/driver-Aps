@@ -11,6 +11,8 @@ import { avatarEl } from './photo.js';
 import * as feed from './feed.js';
 import { T, LOCALE } from './i18n.js';
 import { showInvite, inviteBox, loginOf } from './invite-ui.js';
+import { changeKind, askRemove, restorePerson } from './people-ui.js';
+import { isGone, removeState, restoreState, goneOf } from './people-calc.js';
 
 const $ = (id) => document.getElementById(id);
 const DAY = 24 * 3600e3;
@@ -106,22 +108,43 @@ let onDriverCreated = null;
 // onCreated(uid, name) — напр., щоб одразу додати нового водія до проєкту
 // role: 'driver', 'emp' (працівник), 'hr' (кадровик), 'lead' (керівник проєкту)
 let newRole = 'driver';
-// Керівник проєкту додає людину одразу у свій проєкт (вибір проєкту, якщо їх кілька)
+// Одразу в проєкт: керівник проєкту — у свій (вибір, якщо їх кілька); адміністратор — за бажанням
 let toProject = false;
+// «Хто це: водій / працівник» — коли людину додають із «Персоналу»
+let pickKind = false;
 export function openAddDriver(onCreated = null, title = T('Новий водій'), role = 'driver') {
   onDriverCreated = onCreated;
   newRole = role;
   const projs = feed.state.projects;
-  toProject = isLeadUser() && !onCreated;
-  $('dProjLabel').hidden = !toProject || projs.length < 2;
-  $('dProject').replaceChildren(...projs.map((p) => Object.assign(el('option', '', p.name), { value: p.id })));
+  const lead = isLeadUser();
+  toProject = !onCreated && (lead || projs.length > 0);
+  $('dProjLabel').hidden = !toProject || (lead && projs.length < 2);
+  const opts = projs.map((p) => Object.assign(el('option', '', p.name), { value: p.id }));
+  if (!lead) opts.unshift(Object.assign(el('option', '', T('— без проєкту —')), { value: '' }));
+  $('dProject').replaceChildren(...opts);
+  pickKind = !onCreated && (role === 'driver' || role === 'emp');
+  $('dKindBox').hidden = !pickKind;
   $('dTitle').textContent = title;
   $('driverForm').reset();
+  if (pickKind) setKind(role);
   $('dSubmit').disabled = false;
   $('dErr').textContent = '';
   $('driverDlg').showModal();
   $('dName').focus();
 }
+
+function setKind(k) {
+  newRole = k;
+  for (const b of $('dKind').querySelectorAll('button')) {
+    b.classList.toggle('on', b.dataset.k === k);
+    b.setAttribute('aria-checked', String(b.dataset.k === k));
+  }
+  $('dKindHint').textContent = k === 'emp'
+    ? T('Працівник бачить лише «Мій час», «Кілометраж» і «Налаштування».')
+    : T('Водій бачить календар, завдання й оголошення свого проєкту.');
+  $('dTitle').textContent = k === 'emp' ? T('Новий працівник') : T('Новий водій');
+}
+$('dKind').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b && pickKind) setKind(b.dataset.k); });
 
 $('addDriverBtn').addEventListener('click', () => (staff() === 'emp' ? openAddDriver(null, T('Новий працівник'), 'emp') : openAddDriver()));
 $('addHrBtn').addEventListener('click', () => openAddDriver(null, T('Новий кадровик'), 'hr'));
@@ -134,16 +157,19 @@ $('driverForm').addEventListener('submit', async (e) => {
   const email = $('dEmail').value.trim().toLowerCase();
   if (!name) { $('dErr').textContent = T('Введи ім\'я та прізвище.'); return; }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('dErr').textContent = T('Перевір email.'); return; }
-  const proj = toProject ? feed.state.projects.find((p) => p.id === $('dProject').value) || feed.state.projects[0] : null;
-  if (toProject && !proj) { $('dErr').textContent = T('Тебе ще не призначили на жоден проєкт. Попроси адміністратора.'); return; }
+  const lead = isLeadUser();
+  const picked = feed.state.projects.find((p) => p.id === $('dProject').value);
+  // Керівник проєкту — завжди у свій проєкт; адміністратор — у вибраний («без проєкту» — нікуди)
+  const proj = !toProject ? null : lead ? picked || feed.state.projects[0] : picked || null;
+  if (toProject && lead && !proj) { $('dErr').textContent = T('Тебе ще не призначили на жоден проєкт. Попроси адміністратора.'); return; }
   $('dSubmit').disabled = true;
   $('dErr').textContent = T('Створюю запрошення…');
   try {
     const r = await cloud.createPerson(name, email, newRole);
     onDriverCreated?.(r.uid, name);
-    // Керівник проєкту: людина одразу в його проєкті (водій — у members, працівник — у emps)
+    // Одразу в проєкті: водій — у members, працівник — у emps, кадри — у hr, керівник — у leads
     if (proj) {
-      const key = { emp: 'emps', hr: 'hr' }[newRole] || 'members';
+      const key = { emp: 'emps', hr: 'hr', lead: 'leads' }[newRole] || 'members';
       await cloud.putProject({ ...proj, [key]: [...new Set([...(proj[key] || []), r.uid])], names: { ...(proj.names || {}), [r.uid]: name.slice(0, 60) } });
     }
     $('dErr').textContent = '';
@@ -155,25 +181,6 @@ $('driverForm').addEventListener('submit', async (e) => {
     $('dSubmit').disabled = false;
   }
 });
-
-// Змінити тип: водій ↔ працівник. Проєкти переносимо: водій — у members (календар, оголошення),
-// працівник — у emps (лише у списку проєкту)
-async function changeKind(uid, name, kind) {
-  const text = kind === 'emp'
-    ? T('Зробити «{0}» працівником? Бачитиме лише «Мій час», «Кілометраж» і «Налаштування»; календаря й оголошень проєктів не буде. У проєктах — у списку «Працівники».', name)
-    : T('Зробити «{0}» водієм? Бачитиме календар, завдання й оголошення своїх проєктів.', name);
-  if (!confirm(text)) return;
-  try {
-    await cloud.setUserKind(uid, kind);
-    for (const p of feed.state.projects) {
-      const inM = (p.members || []).includes(uid), inE = (p.emps || []).includes(uid);
-      if (kind === 'emp' && inM) await cloud.putProject({ ...p, members: p.members.filter((x) => x !== uid), emps: [...new Set([...(p.emps || []), uid])] });
-      if (!kind && inE) await cloud.putProject({ ...p, emps: p.emps.filter((x) => x !== uid), members: [...new Set([...(p.members || []), uid])] });
-    }
-  } catch (e) {
-    showError(e);
-  }
-}
 
 // Адміністратор: водія (працівника) — у керівники проєкту. У проєктах, де людина працює,
 // вона переходить зі списку водіїв / працівників у керівники цих проєктів.
@@ -223,7 +230,7 @@ const el = (tag, cls, text) => Object.assign(document.createElement(tag), { clas
 
 // Кадри: список, проєкти, доступ
 function renderHr() {
-  const hr = users.filter((u) => u.kind === 'hr').sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
+  const hr = users.filter((u) => u.kind === 'hr' && !isGone(u)).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
   $('hrEmpty').hidden = hr.length > 0;
   $('hrList').replaceChildren(...hr.map((u) => {
     const off = u.role === 'disabled';
@@ -239,14 +246,14 @@ function renderHr() {
     const b = el('button', 'btn small ' + (off ? 'start' : 'danger'), off ? T('Відкрити доступ') : T('Закрити доступ'));
     b.type = 'button';
     b.addEventListener('click', () => (off ? setRole(u.id, 'hr') : setRole(u.id, 'disabled', T('Закрити доступ для «{0}»?', u.name))));
-    li.append(l, b);
+    li.append(l, actsWithDelete(u, b));
     return li;
   }));
 }
 
 // Керівники проєктів (бачить адміністратор): список, їхні проєкти, доступ
 function renderLeads() {
-  const ls = users.filter((u) => u.kind === 'lead').sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
+  const ls = users.filter((u) => u.kind === 'lead' && !isGone(u)).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
   $('leadEmpty').hidden = ls.length > 0;
   $('leadList').replaceChildren(...ls.map((u) => {
     const off = u.role === 'disabled';
@@ -262,10 +269,73 @@ function renderLeads() {
     const b = el('button', 'btn small ' + (off ? 'start' : 'danger'), off ? T('Відкрити доступ') : T('Закрити доступ'));
     b.type = 'button';
     b.addEventListener('click', () => (off ? setRole(u.id, 'lead') : setRole(u.id, 'disabled', T('Закрити доступ для «{0}»?', u.name))));
-    li.append(l, b);
+    li.append(l, actsWithDelete(u, b));
     return li;
   }));
 }
+
+// «Закрити доступ» + «Видалити» (кадри, керівники проєктів)
+function actsWithDelete(u, accessBtn) {
+  const acts = el('span', 'actions');
+  acts.append(accessBtn);
+  const st = removeState(feed.state.user, u);
+  if (st) {
+    const d = iconText(el('button', 'btn small danger del-btn'), 'trash', T('Видалити'));
+    d.type = 'button';
+    if (st === 'other-lead') { d.disabled = true; d.title = T('Людина працює й у проєкті іншого керівника — видалити її може адміністратор.'); }
+    d.addEventListener('click', () => askRemove(u));
+    acts.append(d);
+  }
+  return acts;
+}
+
+// Сторінка людини (і видаленої — історія лишається)
+function openPerson(id, fallback = {}) {
+  $('managerView').hidden = true;
+  openProfile(
+    id,
+    (x) => users.find((u) => u.id === x) || fallback,
+    setRole,
+    () => { $('managerView').hidden = false; $('pageTitle').textContent = T('Персонал'); render(); },
+  );
+}
+
+// «Видалені · N» унизу вкладки: хто, коли, хто видалив; натиснув — історія; «Повернути»
+let goneOpen = false;
+const goneDay = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
+const goneDayY = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+const goneDate = (t) => (new Date(t).getFullYear() === new Date().getFullYear() ? goneDay : goneDayY).format(t);
+const goneWhen = (u) => [u.deletedAt ? T('видалено {0}', goneDate(u.deletedAt)) : '', u.deletedByName || ''].filter(Boolean).join(' · ');
+function renderGone() {
+  const list = goneOf(users, staff());
+  $('goneBox').hidden = !list.length;
+  if (!list.length) return;
+  $('goneTitle').textContent = T('Видалені · {0}', list.length);
+  $('goneSub').textContent = goneOpen ? T('Їхні зміни й кілометраж — у звітах і Excel') : `${list[0].name || ''} · ${goneWhen(list[0])}`;
+  $('goneHead').setAttribute('aria-expanded', String(goneOpen));
+  $('goneBox').classList.toggle('open', goneOpen);
+  $('goneList').hidden = !goneOpen;
+  if (!goneOpen) return;
+  $('goneList').replaceChildren(...list.map((u) => {
+    const li = el('li', 'gone-row');
+    const who = el('button', 'gone-who');
+    who.type = 'button';
+    const txt = el('span', 'gone-name');
+    txt.append(el('b', '', u.name || T('Без імені')), el('small', '', goneWhen(u)));
+    who.append(avatarEl(u.name, null, 'sm'), txt);
+    who.title = T('Історія змін');
+    who.addEventListener('click', () => openPerson(u.id, u));
+    li.append(who);
+    if (restoreState(feed.state.user, u) === 'ok') {
+      const r = iconText(el('button', 'btn small'), 'undo', T('Повернути в апку'));
+      r.type = 'button';
+      r.addEventListener('click', () => restorePerson(u));
+      li.append(r);
+    }
+    return li;
+  }));
+}
+$('goneHead').addEventListener('click', () => { goneOpen = !goneOpen; renderGone(); });
 
 // Персонал: «Водії» або «Кадри» (вибір пам'ятає цей пристрій)
 const STAFF_KEY = 'driver-staff-tab';
@@ -286,14 +356,17 @@ function render() {
   renderPending();
   renderHr();
   renderLeads();
-  $('cntDrivers').textContent = users.filter((u) => (u.role === 'driver' || u.role === 'disabled') && !u.kind).length || '';
-  $('cntEmp').textContent = users.filter((u) => u.kind === 'emp').length || '';
-  $('cntHr').textContent = users.filter((u) => u.kind === 'hr').length || '';
-  $('cntLead').textContent = users.filter((u) => u.kind === 'lead').length || '';
+  renderGone();
+  const live = users.filter((u) => !isGone(u));
+  $('cntDrivers').textContent = live.filter((u) => (u.role === 'driver' || u.role === 'disabled') && !u.kind).length || '';
+  $('cntEmp').textContent = live.filter((u) => u.kind === 'emp').length || '';
+  $('cntHr').textContent = live.filter((u) => u.kind === 'hr').length || '';
+  $('cntLead').textContent = live.filter((u) => u.kind === 'lead').length || '';
   const now = Date.now();
   // «Водії» — водії фірми (і хто має зміни без профілю); «Працівники» — на своїх авто
   const emp = staff() === 'emp';
-  const rows = summarizeByDriver(shifts, users, range[0], range[1], now).filter((r) => (r.kind === 'emp') === emp);
+  // Видалені — лише в «Видалених» унизу (їхні зміни — у звітах)
+  const rows = summarizeByDriver(shifts, users, range[0], range[1], now).filter((r) => r.role !== 'deleted' && (r.kind === 'emp') === emp);
   const list = $('drivers');
   list.replaceChildren();
   $('mEmpty').hidden = rows.length > 0;
@@ -370,15 +443,7 @@ function render() {
     li.tabIndex = 0;
     li.setAttribute('role', 'button');
     li.setAttribute('aria-label', T('Відкрити сторінку водія {0}', r.name));
-    const openIt = () => {
-      $('managerView').hidden = true;
-      openProfile(
-        r.uid,
-        (id) => users.find((u) => u.id === id) || { name: r.name, email: r.email, role: r.role },
-        setRole,
-        () => { $('managerView').hidden = false; $('pageTitle').textContent = T('Персонал'); render(); },
-      );
-    };
+    const openIt = () => openPerson(r.uid, { name: r.name, email: r.email, role: r.role });
     li.addEventListener('click', openIt);
     li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openIt(); } });
     list.append(li);

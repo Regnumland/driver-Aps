@@ -918,6 +918,8 @@ function offerMigration() {
 }
 
 function onProfile(p) {
+  // Людину видалили з апки: вийти й стерти її дані з телефона (далі — екран входу, де пароль уже не підійде)
+  if (p?.role === 'deleted') { cloud.secureLogout(); return; }
   saveSession(p);
   syncLang(p);
   const wasOptimistic = !!profile?.optimistic;

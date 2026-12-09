@@ -12,6 +12,8 @@ import { photoFromFile, setAvatar } from './photo.js';
 import { driverCarEl, personalCar, plate, canUse } from './cars.js';
 import { shiftTypesEl } from './worktypes.js';
 import { inviteBox, loginOf, renewFor } from './invite-ui.js';
+import { changeKind, askRemove, restorePerson } from './people-ui.js';
+import { isGone, removeState, restoreState, kindSwitchable } from './people-calc.js';
 import { choosing, currentOf, typeById, typeName } from './work-calc.js';
 import { T, LOCALE } from './i18n.js';
 
@@ -78,7 +80,7 @@ export function openProfile(id, userGetter, roleSetter, back) {
     $('pMeta').textContent = T('⚠ Не вдалося завантажити зміни: ') + (e?.message || e);
   });
   tick = setInterval(renderLive, 1000);
-  unsubFeed = feed.subscribe((st) => { renderTasks(st); renderCar(); });
+  unsubFeed = feed.subscribe((st) => { renderTasks(st); renderCar(); renderHead(); });
 }
 
 export function closeProfile() {
@@ -124,6 +126,15 @@ $('pBack').addEventListener('click', () => { closeProfile(); onBack(); });
 $('pPrev').addEventListener('click', () => { weekOffset -= 1; renderWeek(); });
 $('pNext').addEventListener('click', () => { if (weekOffset < 0) { weekOffset += 1; renderWeek(); } });
 $('pMore').addEventListener('click', () => { shown += 1000; renderHistory(); });
+// Тип: водій ↔ працівник (сервер переносить людину в усіх її проєктах)
+$('pKind').addEventListener('click', () => { const u = user(); changeKind(uid, u.name, u.kind === 'emp' ? '' : 'emp'); });
+// Видалити з апки: вхід стирається, людина зникає зі списків; історія лишається
+$('pRemove').addEventListener('click', async () => {
+  const id = uid;
+  if (await askRemove({ ...user(), id }, { onShift: !!active() }) && uid === id) { closeProfile(); onBack(); }
+});
+$('pRestore').addEventListener('click', () => restorePerson({ ...user(), id: uid }));
+
 $('pAccess').addEventListener('click', () => {
   const u = user();
   if (u.role === 'disabled') setRole(uid, 'driver');
@@ -134,7 +145,8 @@ function user() {
   const u = getUser(uid) || {};
   const fromShift = shifts.find((s) => s.driverName)?.driverName;
   return { name: u.name || fromShift || T('Без імені'), email: u.email || '', role: u.role || '', kind: u.kind || '', photo: u.photo || null,
-    inviteAt: u.inviteAt || null, inviteExp: u.inviteExp || null, joinedAt: u.joinedAt || null }; // запрошення посиланням
+    inviteAt: u.inviteAt || null, inviteExp: u.inviteExp || null, joinedAt: u.joinedAt || null, // запрошення посиланням
+    leads: u.leads || [], deletedAt: u.deletedAt || null, deletedByName: u.deletedByName || '' }; // видалення з апки
 }
 
 const active = () => shifts.find((s) => s.end == null);
@@ -201,13 +213,32 @@ function renderHead() {
   // Запрошено, але ще не увійшов; «Нове посилання для входу» — і тим, хто забув пароль
   const inv = inviteBox({ ...u, id: uid });
   $('pInvite').replaceChildren(...(inv ? [inv] : []));
-  $('pNewLink').hidden = !!inv || u.role === 'manager' || !u.role;
+  const gone = isGone(u);
+  $('pNewLink').hidden = gone || !!inv || u.role === 'manager' || !u.role;
   setAvatar($('pAvatar'), u.name, u.photo);
+  $('pAvatar').disabled = gone;
   const off = u.role === 'disabled';
-  $('pAccess').hidden = !(u.role === 'driver' || off);
+  $('pAccess').hidden = gone || !(u.role === 'driver' || off);
   $('pAccess').textContent = off ? T('Відкрити доступ') : T('Закрити доступ');
   $('pAccess').className = 'btn small ' + (off ? 'start' : 'danger');
-  $('profileView').classList.toggle('off', off);
+  // Водій ↔ працівник — адміністратор будь-кому, керівник проєкту — своїм
+  const me = feed.state.user;
+  const ks = !gone && kindSwitchable(u) && (me?.role === 'manager' || u.leads.includes(me?.uid));
+  $('pKind').hidden = !ks;
+  if (ks) iconText($('pKind'), u.kind === 'emp' ? 'users' : 'car', u.kind === 'emp' ? T('→ у водії') : T('→ у працівники'));
+  // Видалити з апки / повернути
+  const target = { ...u, id: uid };
+  const rs = removeState(me, target);
+  $('pRemove').hidden = !rs;
+  $('pRemove').disabled = rs === 'other-lead';
+  $('pRestore').hidden = restoreState(me, target) !== 'ok';
+  const note = gone
+    ? T('Видалено з апки {0}{1}. Історія — нижче; зміни й кілометраж — у звітах і Excel.', u.deletedAt ? longDate.format(u.deletedAt) : '', u.deletedByName ? ' · ' + u.deletedByName : '')
+    : rs === 'other-lead' ? T('Людина працює й у проєкті іншого керівника — видалити її може адміністратор.')
+      : rs && !$('pAccess').hidden ? T('«Закрити доступ» — тимчасово, потім можна відкрити. «Видалити з апки» — назавжди: людина зникне зі списків і проєктів, а її зміни й кілометраж залишаться у звітах.') : '';
+  $('pRemoveNote').textContent = note;
+  $('pRemoveNote').hidden = !note;
+  $('profileView').classList.toggle('off', off || gone);
   renderCar();
 }
 
@@ -251,7 +282,9 @@ function renderLive() {
   const s = active();
   const now = Date.now();
   const st = $('pStatus');
-  if (u.role === 'disabled') {
+  if (isGone(u)) {
+    st.textContent = T('Видалено з апки'); st.className = 'badge off';
+  } else if (u.role === 'disabled') {
     st.textContent = T('Доступ закрито'); st.className = 'badge off';
   } else if (s) {
     const paused = s.breaks.some((b) => b.end == null);

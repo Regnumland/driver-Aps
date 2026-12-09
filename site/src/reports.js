@@ -92,9 +92,13 @@ function scope() {
   sel.value = projects.some((p) => p.id === cur) ? cur : '';
   $('rpProjBox').hidden = projects.length < 2;
   const project = projects.find((p) => p.id === sel.value) || (projects.length === 1 && me.role !== 'manager' ? projects[0] : null);
-  // Керівник проєкту: лише люди його проєктів (навіть якщо вибрано «усі»)
+  // Керівник проєкту: лише люди його проєктів (навіть якщо вибрано «усі»); видалені з апки —
+  // за проєктами, де вони працювали (їхні години лишаються у звітах)
+  const ps = project ? [project] : projects;
+  const ids = new Set(ps.map((p) => p.id));
   const allowed = me.role === 'manager' && !project ? null
-    : new Set((project ? [project] : projects).flatMap((p) => [...(p.members || []), ...(p.emps || [])]));
+    : new Set([...ps.flatMap((p) => [...(p.members || []), ...(p.emps || [])]),
+      ...st.users.filter((u) => u.role === 'deleted' && (u.goneProjects || []).some((id) => ids.has(id))).map((u) => u.id)]);
   const users = allowed ? st.users.filter((u) => allowed.has(u.id)) : st.users;
   return { projects, project, allowed, users };
 }
@@ -133,14 +137,16 @@ export function render() {
   // Підсумок по людях
   const t = (uid) => d.daily.totals.get(uid) || { days: 0, work: 0, driven: 0, offDays: 0, holidayDays: 0 };
   const look = typeLookup(feed.state.workTypes, d.sh);
-  const shown = d.people.filter((r) => t(r.uid).days || t(r.uid).driven || t(r.uid).offDays || r.role !== 'disabled');
+  const gone = (r) => r.role === 'disabled' || r.role === 'deleted';
+  const shown = d.people.filter((r) => t(r.uid).days || t(r.uid).driven || t(r.uid).offDays || !gone(r));
   body.replaceChildren(...shown.map((r) => {
-    const x = t(r.uid), tr = el('tr', (r.role === 'disabled' ? 'off ' : '') + 'link' + (person === r.uid ? ' on' : ''));
+    const x = t(r.uid), tr = el('tr', (gone(r) ? 'off ' : '') + 'link' + (person === r.uid ? ' on' : ''));
     tr.tabIndex = 0;
     const pick = () => { person = person === r.uid ? null : r.uid; render(); if (person) $('rpSheet').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     tr.addEventListener('click', pick);
     tr.addEventListener('keydown', (k) => { if (k.key === 'Enter') pick(); });
     const nm = el('td', 'nm', r.name);
+    if (r.role === 'deleted') nm.append(el('span', 'rp-gone', T('видалено')));
     const kinds = kindsText(x.byType, look);
     if (kinds) nm.append(el('small', 'rp-kinds muted', kinds));
     tr.append(nm, el('td', 'n', x.days ? String(x.days) : '—'), el('td', 'n', x.work ? hhmm(x.work) : '—'),

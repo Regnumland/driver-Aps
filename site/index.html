@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#03120a">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.2.19">
+  <meta name="app-version" content="0.2.20">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=3" type="image/svg+xml">
@@ -478,6 +478,15 @@
         <ul id="leadList" class="hr-list"></ul>
         <p id="leadEmpty" class="muted small-text">Ще немає керівників проєктів.</p>
       </section>
+      <!-- Видалені з апки (цієї вкладки): історія лишається у звітах; «Повернути» — нове посилання для входу -->
+      <section id="goneBox" class="card gone-box" hidden>
+        <button id="goneHead" class="gone-head" type="button" aria-expanded="false">
+          <span class="gone-ico"><i data-i="trash"></i></span>
+          <span class="gone-txt"><b id="goneTitle"></b><small id="goneSub"></small></span>
+          <span class="gone-chev">›</span>
+        </button>
+        <ul id="goneList" class="gone-list" hidden></ul>
+      </section>
       <p id="mErr" class="err center"></p>
     </div>
 
@@ -617,7 +626,11 @@
         </div>
         <div class="p-actions">
           <button id="pNewLink" class="btn small" type="button" hidden><i data-i="share"></i> Нове посилання для входу</button>
+          <button id="pKind" class="btn small" type="button" hidden></button>
           <button id="pAccess" class="btn small danger" type="button" hidden></button>
+          <button id="pRemove" class="btn small danger del-btn" type="button" hidden><i data-i="trash"></i> Видалити з апки</button>
+          <button id="pRestore" class="btn small start" type="button" hidden><i data-i="undo"></i> Повернути в апку</button>
+          <p id="pRemoveNote" class="muted small-text p-remove-note" hidden></p>
         </div>
       </section>
 
@@ -1055,6 +1068,14 @@
       <div id="dFields">
         <label>Ім'я та прізвище <input id="dName" maxlength="60" autocomplete="off" required></label>
         <label>Email <input id="dEmail" type="email" autocomplete="off" required></label>
+        <div id="dKindBox" hidden>
+          <div class="field-label">Хто це</div>
+          <div id="dKind" class="seg small d-kind" role="radiogroup" aria-label="Хто це">
+            <button type="button" data-k="driver" role="radio"><i data-i="users"></i> Водій</button>
+            <button type="button" data-k="emp" role="radio"><i data-i="car"></i> Працівник</button>
+          </div>
+          <p id="dKindHint" class="muted small-text"></p>
+        </div>
         <label id="dProjLabel" hidden>Проєкт <select id="dProject"></select></label>
         <p class="muted small-text">Пароль вписувати не треба: людина отримає посилання й придумає свій.</p>
       </div>
@@ -1407,6 +1428,30 @@
       <button id="confirmOk" class="btn" type="button">Підтвердити</button>
     </div>
   </dialog>
+
+  <!-- Видалити людину з апки (адміністратор / керівник проєкту) -->
+  <dialog id="delDlg" class="confirm-dlg del-dlg">
+    <div class="add-grip"></div>
+    <div class="del-ico"><i data-i="trash"></i></div>
+    <h3 id="delTitle">Видалити з апки?</h3>
+    <p id="delWho" class="del-who"></p>
+    <ul class="del-list">
+      <li><i data-i="lock"></i><span>Не зможе увійти<small>Побачить «Невірний email або пароль». Якщо апка відкрита — вона одразу перейде на екран входу.</small></span></li>
+      <li><i data-i="users"></i><span>Зникне з «Персоналу», проєктів, «Сьогодні» і календаря</span></li>
+      <li class="keep"><i data-i="sheet"></i><span>Зміни й кілометраж залишаться<small>У звітах і Excel — за ті місяці, коли людина працювала</small></span></li>
+      <li class="keep"><i data-i="undo"></i><span>Можна повернути<small>У «Видалених» унизу «Персоналу» — з новим посиланням для входу</small></span></li>
+    </ul>
+    <div id="delWarn" class="del-warn" hidden><i data-i="warn"></i><span>Людина зараз на зміні — зміну буде закінчено в момент видалення.</span></div>
+    <p id="delErr" class="err"></p>
+    <div class="del-acts">
+      <button id="delCancel" class="btn secondary" type="button">Скасувати</button>
+      <button id="delGo" class="btn danger del-go" type="button"><i data-i="trash"></i> Видалити</button>
+    </div>
+  </dialog>
+  <div id="peopleToast" class="people-toast" role="status" hidden>
+    <span class="pt-ico"><i data-i="check"></i></span>
+    <span class="pt-txt"><b id="peopleToastTitle"></b><small id="peopleToastSub"></small></span>
+  </div>
 
   <!-- Здача фото спідометра (водій) -->
   <dialog id="odoPhotoDlg" class="odo-photo-dlg">

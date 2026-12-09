@@ -133,7 +133,7 @@ function openCar(c) {
   ps.value = c ? (c.project || '') : (filter && filter !== '-' ? filter : lead ? st.projects[0]?.id || '' : '');
   $('carNote').value = c?.note || '';
   // Працівники, яким можна їздити на цій машині
-  const emps = st.users.filter((u) => u.kind === 'emp' && u.role !== 'disabled').sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
+  const emps = st.users.filter((u) => u.kind === 'emp' && u.role === 'driver').sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
   $('carAccessBox').hidden = !emps.length;
   $('carAccess').replaceChildren(...emps.map((u) => {
     const lab = el('label', 'check');

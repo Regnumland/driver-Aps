@@ -173,6 +173,12 @@ export const cancelInvite = (uid) => call('cancelInvite', { uid });
 export const inviteInfo = (token) => call('inviteInfo', { token });
 // Придумала пароль і ознайомилась із «Твої дані» → { login } (email для входу)
 export const acceptInvite = (token, password, privacy) => call('acceptInvite', { token, password, privacy });
+// Видалити людину з апки: вхід стирається, зі списків і проєктів зникає, зміни й кілометраж лишаються → { ok, ended }
+export const deletePerson = (uid) => call('deletePerson', { uid });
+// Повернути видалену: той самий запис (історія на місці), нове посилання для входу → { token, login, name }
+export const restorePerson = (uid) => call('restorePerson', { uid });
+// Тип людини: '' — водій, 'emp' — працівник; сервер переносить її в усіх проєктах одразу
+export const setPersonKind = (uid, kind) => call('setPersonKind', { uid, kind });
 
 // Помилки запрошень — зрозумілим текстом
 export function inviteError(e) {
@@ -186,12 +192,18 @@ export function inviteError(e) {
     'functions/deadline-exceeded': T('Немає зв\'язку з сервером. Спробуй пізніше.'),
     'functions/internal': T('Сервер зараз недоступний. Спробуй трохи пізніше.'),
   };
+  if (e?.code === 'functions/permission-denied') {
+    return { 'other-lead': T('Людина працює й у проєкті іншого керівника — видалити її може адміністратор.'),
+      'lead-only-by-admin': T('Керівника проєкту видаляє адміністратор.') }[r] || map[e.code];
+  }
   if (e?.code === 'functions/invalid-argument') {
     return { email: T('Перевір email.'), name: T('Введи ім\'я та прізвище.'), 'weak-password': T('Пароль — щонайменше 8 символів, з літерами й цифрами.') }[r] || T('Перевір дані.');
   }
   if (e?.code === 'functions/failed-precondition') {
     return { 'already-joined': T('Людина вже увійшла в апку — запрошення не скасувати.'), 'has-shifts': T('У людини вже є зміни — закрий їй доступ замість скасування.'),
-      used: T('Посилання вже використано.'), expired: T('Посилання прострочене. Попроси керівника надіслати нове.') }[r] || T('Не вдалося.');
+      used: T('Посилання вже використано.'), expired: T('Посилання прострочене. Попроси керівника надіслати нове.'),
+      'already-deleted': T('Людину вже видалено.'), 'not-deleted': T('Людину вже повернуто.'),
+      'no-email': T('У записі немає email — запроси людину заново.') }[r] || T('Не вдалося.');
   }
   return map[e?.code] || T('Помилка: ') + (r || e);
 }
@@ -597,12 +609,6 @@ export async function patchCar(id, patch) {
 export async function makeLead(uid) {
   await ready;
   return fb.updateDoc(fb.doc(db, 'users', uid), { role: 'lead', kind: 'lead' });
-}
-
-// Тип людини: '' — водій, 'emp' — працівник (role лишається 'driver')
-export async function setUserKind(uid, kind) {
-  await ready;
-  return fb.updateDoc(fb.doc(db, 'users', uid), { kind: kind || fb.deleteField() });
 }
 
 // ---------- Пуш-сповіщення ----------

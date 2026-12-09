@@ -7,6 +7,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getAuth } from 'firebase-admin/auth';
 import { checkAccount, weakPassword } from './accounts.js';
 import { newToken, tokenHash, tokenOk, inviteState, inviteExpiry, canInvite, privacyOk } from './invites.js';
+import { canRemove, closedShift, gonePatch, backPatch, canSetKind, kindMoves } from './people.js';
 import { getStorage } from 'firebase-admin/storage';
 import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
@@ -90,7 +91,8 @@ export const syncLeads = onDocumentWritten('projects/{pid}', async (e) => {
   for (const uid of uids) {
     const ref = db.collection('users').doc(uid);
     const snap = await ref.get();
-    if (!snap.exists) continue;
+    // Видалена людина: керівники, що були, лишаються — щоб і далі бачили її історію у звітах
+    if (!snap.exists || snap.get('role') === 'deleted') continue;
     const want = leadsFor(uid, projects);
     if (JSON.stringify(snap.get('leads') || []) !== JSON.stringify(want)) await ref.update({ leads: want });
   }
@@ -260,6 +262,90 @@ export const cancelInvite = onCall({ maxInstances: 3 }, async (req) => {
   await batch.commit();
   await getAuth().deleteUser(uid).catch((e) => { if (e?.code !== 'auth/user-not-found') throw e; });
   logger.info('cancelInvite', { by: req.auth.uid, uid });
+  return { ok: true };
+});
+
+// ---------- Видалити людину з апки (зміни й кілометраж лишаються у звітах) ----------
+// Вхід стирається — при вході «Невірний email або пароль»; людина зникає зі списків, проєктів, машин
+// і завдань; у users/{uid} лишається запис role: 'deleted' з іменем (див. functions/people.js).
+// Запис лишаємо завжди: відкрита в людини апка бачить 'deleted' і виходить (а не створює собі профіль знову).
+async function removeAllowed(req, wantDeleted) {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'login');
+  const uid = req.data?.uid;
+  if (typeof uid !== 'string' || !uid || uid.length > 128) throw new HttpsError('invalid-argument', 'uid');
+  const [c, t] = await Promise.all([db.collection('users').doc(req.auth.uid).get(), db.collection('users').doc(uid).get()]);
+  const why = canRemove(c.data(), req.auth.uid, t.data(), uid);
+  if (why === 'not-found') throw new HttpsError('not-found', 'user');
+  if (why) throw new HttpsError('permission-denied', why);
+  if ((t.get('role') === 'deleted') !== wantDeleted) throw new HttpsError('failed-precondition', wantDeleted ? 'not-deleted' : 'already-deleted');
+  return { caller: c.data(), uid, target: t.data(), ref: t.ref };
+}
+
+export const deletePerson = onCall({ maxInstances: 3 }, async (req) => {
+  const { caller, uid, ref } = await removeAllowed(req, false);
+  const now = Date.now();
+  const by = { uid: req.auth.uid, name: caller.name };
+  const del = FieldValue.delete();
+  const open = await db.collection('shifts').where('uid', '==', uid).where('end', '==', null).get();
+  const batch = db.batch();
+  // Зміна ще йде — закінчити зараз (з позначкою, хто)
+  for (const s of open.docs) batch.update(s.ref, closedShift(s.data(), now, by));
+  const was = []; // проєкти, де людина працювала (для звітів проєкту)
+  for (const f of ['members', 'emps', 'hr', 'leads']) {
+    for (const p of (await db.collection('projects').where(f, 'array-contains', uid).get()).docs) {
+      batch.update(p.ref, { [f]: FieldValue.arrayRemove(uid), [`names.${uid}`]: del, updatedAt: now });
+      was.push(p.id);
+    }
+  }
+  for (const c of (await db.collection('cars').where('driver', '==', uid).get()).docs) batch.update(c.ref, { driver: null, driverName: '', updatedAt: now });
+  for (const c of (await db.collection('cars').where('access', 'array-contains', uid).get()).docs) batch.update(c.ref, { access: FieldValue.arrayRemove(uid), updatedAt: now });
+  // Узяті ним і ще не виконані завдання — знову вільні
+  for (const e of (await db.collection('events').where('driver', '==', uid).get()).docs) {
+    if (['taken', 'onway'].includes(e.get('status'))) batch.update(e.ref, { status: 'open', driver: null, driverName: del, takenAt: del, startedAt: del, updatedAt: now });
+  }
+  for (const d of (await ref.collection('push').get()).docs) batch.delete(d.ref); // сповіщень більше не буде
+  for (const d of (await db.collection('invites').where('uid', '==', uid).get()).docs) batch.delete(d.ref);
+  batch.update(ref, gonePatch(now, by, del, was));
+  await batch.commit();
+  await getAuth().deleteUser(uid).catch((e) => { if (e?.code !== 'auth/user-not-found') throw e; });
+  logger.info('deletePerson', { by: req.auth.uid, uid, ended: open.size });
+  return { ok: true, ended: open.size };
+});
+
+// Повернути видалену людину: той самий запис (історія на місці), новий вхід — за новим посиланням
+export const restorePerson = onCall({ maxInstances: 3 }, async (req) => {
+  const { caller, uid, target, ref } = await removeAllowed(req, true);
+  if (!target.email) throw new HttpsError('failed-precondition', 'no-email');
+  try {
+    await getAuth().createUser({ uid, email: target.email, ...(target.name ? { displayName: target.name } : {}) });
+  } catch (e) {
+    if (e?.code === 'auth/email-already-exists') throw new HttpsError('already-exists', 'email-already-in-use');
+    if (e?.code !== 'auth/uid-already-exists') throw e;
+  }
+  await ref.update(backPatch(target, FieldValue.delete()));
+  const token = await makeInvite(uid, req.auth.uid, caller.name);
+  logger.info('restorePerson', { by: req.auth.uid, uid });
+  return { token, login: target.email, name: target.name || '' };
+});
+
+// Тип людини: водій ↔ працівник — і одразу в усіх проєктах (водій — у members, працівник — у emps)
+export const setPersonKind = onCall({ maxInstances: 3 }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'login');
+  const { uid, kind } = req.data || {};
+  if (typeof uid !== 'string' || !uid || uid.length > 128) throw new HttpsError('invalid-argument', 'uid');
+  const [c, t] = await Promise.all([db.collection('users').doc(req.auth.uid).get(), db.collection('users').doc(uid).get()]);
+  const why = canSetKind(c.data(), req.auth.uid, t.data(), uid, kind);
+  if (why === 'not-found') throw new HttpsError('not-found', 'user');
+  if (why === 'kind') throw new HttpsError('invalid-argument', 'kind');
+  if (why) throw new HttpsError('permission-denied', why);
+  const now = Date.now();
+  const batch = db.batch();
+  batch.update(t.ref, { kind: kind === 'emp' ? 'emp' : FieldValue.delete() });
+  for (const m of kindMoves(await all('projects'), uid, kind)) {
+    batch.update(db.collection('projects').doc(m.id), { members: m.members, emps: m.emps, updatedAt: now });
+  }
+  await batch.commit();
+  logger.info('setPersonKind', { by: req.auth.uid, uid, kind });
   return { ok: true };
 });
 

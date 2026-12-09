@@ -895,3 +895,30 @@ test('запрошення: лише сервер; дані фірми для «
   await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { joinedAt: 6 }));
   await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { privacyVer: 'x' }));
 });
+
+test('видалена людина (role deleted): нічого не пише; видаляє й повертає лише сервер; історію бачать і далі', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'users/lead1'), { ...profile('Лена', 'lead'), kind: 'lead' });
+    await setDoc(doc(db, 'users/del'), { ...profile('Видалений', 'deleted'), leads: ['lead1'], deletedAt: 5, deletedBy: 'boss', deletedByName: 'Шеф' });
+    await setDoc(doc(db, 'shifts/s-del'), shift('del'));
+  });
+  // сам видалений (поки його старий вхід ще діє) — нічого не змінить
+  const me = as('del');
+  await assertFails(updateDoc(doc(me, 'users/del'), { name: 'Повернувся' }));
+  await assertFails(setDoc(doc(me, 'shifts/new-del'), fresh('del', { end: null })));
+  // адміністратор сам не ставить і не знімає «видалено» — лише через сервер
+  const boss = as('boss');
+  await assertFails(updateDoc(doc(boss, 'users/alice'), { role: 'deleted' }));
+  await assertFails(updateDoc(doc(boss, 'users/del'), { role: 'driver' }));
+  await assertFails(updateDoc(doc(boss, 'users/del'), { name: 'Інше ім\'я' }));
+  await assertSucceeds(getDoc(doc(boss, 'users/del')));
+  await assertSucceeds(getDoc(doc(boss, 'shifts/s-del')));
+  // керівник проєкту, що вів людину, і далі бачить її запис і зміни (звіти), але не повертає сам
+  const lead = as('lead1');
+  await assertSucceeds(getDoc(doc(lead, 'users/del')));
+  await assertSucceeds(getDoc(doc(lead, 'shifts/s-del')));
+  await assertFails(updateDoc(doc(lead, 'users/del'), { role: 'driver' }));
+  // інший водій — не бачить
+  await assertFails(getDoc(doc(as('alice'), 'users/del')));
+});

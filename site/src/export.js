@@ -87,7 +87,8 @@ export function exportTeam(shifts, users, from, to, periodLabel, mileage = [], e
   const k = tcols.length;
   const typeHead = (type) => tcols.map((c) => ({ header: c.name, width: 13, type }));
   const seq = (a, n) => Array.from({ length: n }, (_, i) => a + i);
-  const statusOf = (r) => r.role === 'disabled' ? T('Доступ закрито') : r.active ? (r.onBreak ? T('Перерва') : T('У дорозі')) : T('Не на зміні');
+  const statusOf = (r) => r.role === 'deleted' ? T('Видалено з апки') : r.role === 'disabled' ? T('Доступ закрито')
+    : r.active ? (r.onBreak ? T('Перерва') : T('У дорозі')) : T('Не на зміні');
 
   const summary = {
     name: T('Підсумок'),

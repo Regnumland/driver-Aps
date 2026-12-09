@@ -23,12 +23,12 @@ let extra = new Map(); // нові водії, створені з діалог�
 const nameOf = (uid, p) => users.find((u) => u.id === uid)?.name || extra.get(uid) || p?.names?.[uid] || '';
 const byName = (a, b) => (a.role === 'disabled') - (b.role === 'disabled') || (a.name || '').localeCompare(b.name || '', 'uk');
 const drivers = () => users.filter((u) => (u.role === 'driver' || u.role === 'disabled') && !u.kind).sort(byName);
-const hrStaff = () => users.filter((u) => u.kind === 'hr').sort(byName);
-const empStaff = () => users.filter((u) => u.kind === 'emp').sort(byName);
+const hrStaff = () => users.filter((u) => u.kind === 'hr' && u.role !== 'deleted').sort(byName);
+const empStaff = () => users.filter((u) => u.kind === 'emp' && u.role !== 'deleted').sort(byName);
 // Працівники проєкту — окремо (emps): лише у списку проєкту, без календаря й оголошень проєкту
 // (календар, завдання й оголошення проєкту — лише для водіїв і кадрів у members / hr)
 const empIds = (p) => new Set(p.emps || []);
-const leadStaff = () => users.filter((u) => u.kind === 'lead').sort(byName);
+const leadStaff = () => users.filter((u) => u.kind === 'lead' && u.role !== 'deleted').sort(byName);
 const isManager = () => role === 'manager';
 // Керівник проєкту: свої проєкти — склад водіїв і працівників (назву, кадри й керівників змінює адміністратор)
 const isLead = () => role === 'lead';
