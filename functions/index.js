@@ -303,6 +303,14 @@ export const deletePerson = onCall({ maxInstances: 3 }, async (req) => {
   for (const e of (await db.collection('events').where('driver', '==', uid).get()).docs) {
     if (['taken', 'onway'].includes(e.get('status'))) batch.update(e.ref, { status: 'open', driver: null, driverName: del, takenAt: del, startedAt: del, updatedAt: now });
   }
+  // Її вихідні в майбутньому — прибрати з календаря (минулі лишаються в історії)
+  const today = warsawKey(now), yesterday = warsawKey(now - 24 * 3600e3);
+  for (const e of (await db.collection('events').where('by', '==', uid).get()).docs) {
+    const d = e.data();
+    if (!d.off) continue;
+    if (d.date >= today) batch.delete(e.ref);
+    else if ((d.dateTo || '') >= today) batch.update(e.ref, yesterday > d.date ? { dateTo: yesterday, updatedAt: now } : { dateTo: del, updatedAt: now });
+  }
   for (const d of (await ref.collection('push').get()).docs) batch.delete(d.ref); // сповіщень більше не буде
   for (const d of (await db.collection('invites').where('uid', '==', uid).get()).docs) batch.delete(d.ref);
   batch.update(ref, gonePatch(now, by, del, was));

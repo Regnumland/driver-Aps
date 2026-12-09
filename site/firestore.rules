@@ -267,12 +267,29 @@ service cloud.firestore {
       allow delete: if isActive() && resource.data.uid == request.auth.uid;
     }
 
-    // Фото одометра наприкінці місяця (1 документ на машину на місяць: РРРР-ММ_carId)
+    // Фото одометра наприкінці місяця (1 документ на машину на місяць: РРРР-ММ_carId).
+    // project — проєкт машини (з 0.2.21): фото бачать і замінюють люди цього проєкту (водії, працівники,
+    // керівник проєкту — лише свого); машина без проєкту чи власна працівника — усі з доступом;
+    // адміністратор — усе. Старі фото без project бачать лише автор і адміністратор.
+    // Увага: d.project, а не d.get('project', null) — у запиті без умови на project get() дав би null,
+    // і правило пропустило б фото всіх проєктів. Тому водій шукає фото з умовою project == … (див. cloud.js).
+    function carProject(car) {
+      return exists(/databases/$(database)/documents/cars/$(car))
+        ? get(/databases/$(database)/documents/cars/$(car)).data.get('project', null) : null;
+    }
+    function inOdoProject(pid) {
+      let p = get(/databases/$(database)/documents/projects/$(pid)).data;
+      return request.auth.uid in p.get('members', []) || request.auth.uid in p.get('emps', []) || request.auth.uid in p.get('leads', []);
+    }
+    function odoOpen(d) {
+      return isActive() && (d.project == null || inOdoProject(d.project));
+    }
     function validOdoPhoto(d) {
-      return d.keys().hasOnly(['month', 'car', 'plate', 'uid', 'driverName', 'km', 'photo', 'at', 'updatedAt'])
+      return d.keys().hasOnly(['month', 'car', 'plate', 'project', 'uid', 'driverName', 'km', 'photo', 'at', 'updatedAt'])
         && d.month is string && d.month.matches('^[0-9]{4}-[0-9]{2}$')
         && d.car is string && d.car.size() > 0 && d.car.size() <= 64
         && d.plate is string && d.plate.size() > 0 && d.plate.size() <= 16
+        && 'project' in d && d.project == carProject(d.car)
         && d.uid == request.auth.uid
         && d.driverName is string && d.driverName.size() <= 80
         && (d.km == null || (d.km is number && d.km >= 0 && d.km < 10000000))
@@ -282,11 +299,13 @@ service cloud.firestore {
     }
 
     match /odoPhotos/{id} {
-      allow read: if isActive();
-      allow create: if isActive() && validOdoPhoto(request.resource.data);
-      allow update: if isActive() && validOdoPhoto(request.resource.data)
-        && (resource.data.uid == request.auth.uid || isManager() || isLead());
-      allow delete: if isManager() || (isActive() && resource.data.uid == request.auth.uid);
+      allow read: if isManager() || (isActive() && resource.data.uid == request.auth.uid) || odoOpen(resource.data);
+      allow create: if validOdoPhoto(request.resource.data) && (isManager() || odoOpen(request.resource.data));
+      // Замінити фото (нове — від імені того, хто замінив): хто бачить цю машину; керівник проєкту — лише свого
+      allow update: if validOdoPhoto(request.resource.data)
+        && (isManager() || (odoOpen(resource.data) && odoOpen(request.resource.data)));
+      allow delete: if isManager() || (isActive() && resource.data.uid == request.auth.uid)
+        || (resource.data.get('project', null) != null && leadOfProject(resource.data.project));
     }
 
     match /shifts/{id} {

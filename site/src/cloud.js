@@ -364,11 +364,20 @@ export function watchAllMileage(from, to, cb, onError) {
 }
 
 // ---------- Фото одометра наприкінці місяця ----------
-// odoPhotos/{РРРР-ММ_carId} { month, car, plate, uid, driverName, km, photo, at, updatedAt }
-export function watchOdoPhotos(month, cb, onError) {
+// odoPhotos/{РРРР-ММ_carId} { month, car, plate, project, uid, driverName, km, photo, at, updatedAt }
+// project — проєкт машини: адміністратор бачить усі фото, інші — лише проєктів, де вони є (projectIds),
+// машин без проєкту і свої (правила бази пускають лише такі запити — див. site/firestore.rules)
+export function watchOdoPhotos(month, cb, onError, projectIds = []) {
   return watchWhenReady(() => {
-    const q = fb.query(fb.collection(db, 'odoPhotos'), fb.where('month', '==', month));
-    return fb.onSnapshot(q, (snap) => cb(snap.docs.map(fromDoc)), onError);
+    const col = fb.collection(db, 'odoPhotos');
+    const by = (...w) => fb.query(col, fb.where('month', '==', month), ...w);
+    if (scope.role === 'manager') return fb.onSnapshot(by(), (snap) => cb(snap.docs.map(fromDoc)), onError);
+    const qs = [by(fb.where('project', '==', null)), by(fb.where('uid', '==', scope.uid)),
+      ...[...new Set(projectIds)].map((pid) => by(fb.where('project', '==', pid)))];
+    const parts = qs.map(() => []);
+    const emit = () => cb([...new Map(parts.flat().map((x) => [x.id, x])).values()]);
+    const stops = qs.map((q, i) => fb.onSnapshot(q, (snap) => { parts[i] = snap.docs.map(fromDoc); emit(); }, onError));
+    return () => stops.forEach((s) => s());
   });
 }
 export async function putOdoPhoto(entry) {

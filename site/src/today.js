@@ -6,11 +6,10 @@ import { buildToday } from './today-calc.js';
 import { COLORS } from './calendar-calc.js';
 import { visibleHolidays, KINDS } from './holiday-calc.js';
 import { headText, scopeText, kindIcon } from './holidays.js';
-import { startOfDay, hm, breakMs } from './time.js';
-import { editedShift } from './shift-edit.js';
+import { startOfDay, hm } from './time.js';
 import { openProfile } from './profile.js';
 import { avatarEl } from './photo.js';
-import { svg, iconText } from './icons.js';
+import { svg } from './icons.js';
 import { statusText } from './tasks.js';
 import { choosing, currentOf, typeById, typeName } from './work-calc.js';
 import { T, LOCALE } from './i18n.js';
@@ -87,49 +86,6 @@ function openPerson(uid) {
   openProfile(uid, (id) => feed.state.users.find((x) => x.id === id) || { name: u.name },
     (id, role, ask) => { if (!ask || confirm(ask)) cloud.setUserRole(id, role).catch((e) => console.error(e)); },
     () => { $('todayView').hidden = false; $('pageTitle').textContent = T('Сьогодні'); render(); });
-}
-
-// Закінчити зміну за людину, яка забула натиснути «Закінчити» (з позначкою «виправив керівник»)
-function finishFor(a) {
-  if (!confirm(T('Закінчити зміну «{0}» зараз? Біля зміни буде позначка «виправив керівник».', a.name))) return;
-  const s = a.shift, now = Date.now();
-  const f = { start: s.start, end: now, breakMin: Math.round(breakMs(s, now) / 60000), note: s.note || '' };
-  cloud.putShift(editedShift(s, f, { uid: me.uid, name: me.name }, now)).catch((e) => alert(T('Не вдалося: ') + (e?.message || e)));
-}
-
-function attCard(a) {
-  const c = el('div', 'td-att-card ' + a.level);
-  const head = el('div', 'td-att-head');
-  if (a.type === 'task') {
-    const ico = el('span', 'td-ico');
-    ico.innerHTML = svg('alarm');
-    head.append(ico, el('div', '', ''));
-    head.lastChild.append(el('b', '', `${a.event.title}${a.event.time ? ' · ' + a.event.time : ''}`),
-      el('small', 'muted', feed.state.projects.find((p) => p.id === a.event.project)?.name || ''));
-    c.append(head, el('p', '', T('Ще ніхто не взяв завдання')));
-    const b = el('button', 'pill warn', T('Потрібен водій'));
-    b.type = 'button';
-    b.addEventListener('click', () => openTab('calendar', a.event.date, a.event.project));
-    c.append(b);
-    return c;
-  }
-  head.append(av(a.name, a.photo, a.type === 'long' ? 'bad' : 'on'), el('div', ''));
-  head.lastChild.append(el('b', '', a.name), el('small', 'muted', a.type === 'long' ? T('на зміні {0} год', a.hours) : T('на зміні')));
-  c.append(head);
-  if (a.type === 'long') {
-    c.append(el('p', '', T('Мабуть, забув натиснути «Закінчити»')));
-    const b = iconText(el('button', 'pill red'), 'stop', T('Закінчити за нього'));
-    b.type = 'button';
-    b.addEventListener('click', () => finishFor(a));
-    c.append(b);
-  } else {
-    c.append(el('p', '', T('Км за сьогодні не вписано')));
-    const b = el('button', 'pill warn', T('Відкрити'));
-    b.type = 'button';
-    b.addEventListener('click', () => openPerson(a.uid));
-    c.append(b);
-  }
-  return c;
 }
 
 const TL_ICO = { start: ['play', 'g'], end: ['stop', 's'], break: ['coffee', 'a'], switch: ['repeat', 'b'], task: ['userCheck', 'v'], monthly: ['repeat', 'v'], event: ['calendar', 'b'] };
@@ -231,16 +187,9 @@ export function render() {
   facts.append(fact(T('Завдання'), d.stats.tasksDone + d.stats.tasksOpen ? T('{0} виконано · {1} вільне', d.stats.tasksDone, d.stats.tasksOpen) : T('немає'), d.stats.tasksOpen > 0));
   facts.append(fact(T('Вихідний'), d.stats.off.length ? d.stats.off.join(', ') : T('ніхто')));
   hero.append(facts);
-  // Потребує уваги
+  // «Потребує уваги» прибрано (0.2.21): забув закінчити / км — видно в «Команді», завдання — у «Стрічці дня»
   const left = el('div', 'td-left'), rightCol = el('div', 'td-right');
   left.append(hero);
-  if (d.attention.length) {
-    const h = el('h2', 'td-h');
-    h.append(el('span', '', T('Потребує уваги')), el('span', 'warn', String(d.attention.length)));
-    const att = el('div', 'td-att');
-    att.append(...d.attention.map(attCard));
-    left.append(h, att);
-  }
   // Команда
   const th = el('h2', 'td-h');
   th.append(el('span', '', T('Команда')), el('span', '', String(d.team.length)));

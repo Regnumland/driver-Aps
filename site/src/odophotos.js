@@ -21,23 +21,35 @@ const fmtMonthLabel = (ym) => {
 };
 
 // ---------- Водій: нагадування в останній день місяця + вікно здачі фото ----------
-let dUser = null, dSub = null, dStop = null, dPhotos = [], dCarSel = null, dPhotoData = null;
+let dUser = null, dSub = null, dStop = null, dPhotos = [], dCarSel = null, dPhotoData = null, dProj = null;
+// Проєкти цієї людини: фото бачимо лише їхніх машин (і без проєкту) — змінились проєкти, слухаємо заново
+const projIds = () => (feed.state.projects || []).map((p) => p.id).sort();
+// Машини, фото яких ця людина здає: власна, без проєкту і машини її проєктів (інші — не її справа)
+const photoCars = () => {
+  const ids = new Set(projIds());
+  return myCars().filter((c) => c.personal || !c.project || ids.has(c.project));
+};
+function watchDriver() {
+  const ids = projIds(), key = ids.join(',');
+  if (!cloud.cloudEnabled || key === dProj) return;
+  dProj = key;
+  dStop?.();
+  dStop = cloud.watchOdoPhotos(monthKey(), (list) => { dPhotos = list; renderDriverRemind(); }, (e) => console.warn(e), ids);
+}
 
 export function startOdoPhotosDriver(profile) {
   stopOdoPhotosDriver();
   if (!profile || profile.role === 'hr') return;
   dUser = { uid: profile.uid, name: profile.name || '' };
-  dSub = feed.subscribe(() => renderDriverRemind());
-  if (cloud.cloudEnabled) {
-    dStop = cloud.watchOdoPhotos(monthKey(), (list) => { dPhotos = list; renderDriverRemind(); }, (e) => console.warn(e));
-  }
+  dSub = feed.subscribe(() => { watchDriver(); renderDriverRemind(); });
+  watchDriver();
   renderDriverRemind();
 }
 
 export function stopOdoPhotosDriver() {
   dSub?.(); dSub = null;
   dStop?.(); dStop = null;
-  dUser = null; dPhotos = []; dCarSel = null; dPhotoData = null;
+  dUser = null; dPhotos = []; dCarSel = null; dPhotoData = null; dProj = null;
   if ($('odoPhotoRemind')) $('odoPhotoRemind').hidden = true;
   if ($('odoPhotoDlg')?.open) $('odoPhotoDlg').close();
 }
@@ -45,21 +57,21 @@ export function stopOdoPhotosDriver() {
 function renderDriverRemind() {
   const btn = $('odoPhotoRemind');
   if (!btn) return;
-  const cars = myCars();
+  const cars = photoCars();
   const have = new Set(dPhotos.map((p) => p.car));
   const missing = cars.filter((c) => !have.has(c.id));
   btn.hidden = !(dUser && isLastDayOfMonth() && missing.length > 0);
 }
 
 function renderDlgCars() {
-  const cars = myCars();
+  const cars = photoCars();
   $('odoPhotoCarBox').hidden = !cars.length;
   if (cars.length && !carById(dCarSel)) {
     const have = new Set(dPhotos.map((p) => p.car));
     const missing = cars.find((c) => !have.has(c.id));
     dCarSel = (missing || cars.find((c) => c.driver === dUser?.uid) || cars[0]).id;
   }
-  if (cars.length) carChips($('odoPhotoCars'), dCarSel, dUser?.uid, (id) => { dCarSel = id; renderDlgCars(); });
+  if (cars.length) carChips($('odoPhotoCars'), dCarSel, dUser?.uid, (id) => { dCarSel = id; renderDlgCars(); }, cars);
   const existing = dPhotos.find((p) => p.car === dCarSel);
   const badge = $('odoPhotoDoneBadge');
   badge.hidden = !existing;
@@ -116,7 +128,7 @@ $('odoPhotoFile')?.addEventListener('change', async (e) => {
 $('odoPhotoForm')?.addEventListener('submit', (e) => {
   e.preventDefault();
   if (!dUser) return;
-  const cars = myCars();
+  const cars = photoCars();
   const car = carById(dCarSel) || (cars.length === 1 ? cars[0] : null);
   if (!car) { $('odoPhotoErr').textContent = T('Вибери машину.'); return; }
   if (!isOdoPhoto(dPhotoData)) { $('odoPhotoErr').textContent = T('Спочатку зроби фото спідометра.'); return; }
@@ -137,6 +149,7 @@ $('odoPhotoForm')?.addEventListener('submit', (e) => {
     month,
     car: car.id,
     plate: String(car.plate || car.id).slice(0, 16),
+    project: (!car.personal && car.project) || null, // проєкт машини: хто бачить фото (правила бази)
     uid: dUser.uid,
     driverName: String(dUser.name || '').slice(0, 80),
     km: kmVal,
@@ -155,7 +168,7 @@ $('odoPhotoForm')?.addEventListener('submit', (e) => {
 });
 
 // ---------- Керівник: вкладка «Фото одометрів» у «Машинах» ----------
-let cProfile = null, cLead = false, cSub = null, cStop = null, cMonth = monthKey(), cPhotos = [], cTab = 'list', cViewing = null;
+let cProfile = null, cLead = false, cSub = null, cStop = null, cMonth = monthKey(), cPhotos = [], cTab = 'list', cViewing = null, cProj = '';
 
 function setCarsSubTab(tab) {
   cTab = tab;
@@ -179,6 +192,7 @@ function setCarsSubTab(tab) {
 function watchMonth(ym) {
   cStop?.(); cStop = null;
   cMonth = ym;
+  cProj = projIds().join(',');
   if (!cProfile || !cloud.cloudEnabled) return;
   if ($('cpErr')) $('cpErr').textContent = '';
   cStop = cloud.watchOdoPhotos(
@@ -188,6 +202,7 @@ function watchMonth(ym) {
       console.error(e);
       if ($('cpErr')) $('cpErr').textContent = T('⚠ Не вдалося завантажити фото: ') + (e?.message || e);
     },
+    projIds(),
   );
 }
 
@@ -262,7 +277,8 @@ export function startCarPhotos(profile) {
   cProfile = profile;
   cLead = profile?.role === 'lead';
   cMonth = monthKey();
-  cSub = feed.subscribe(() => renderCarPhotos());
+  // Керівник проєкту: проєкти завантажились чи змінились — слухаємо фото заново
+  cSub = feed.subscribe(() => { if (cTab === 'photos' && cStop && projIds().join(',') !== cProj) watchMonth(cMonth); renderCarPhotos(); });
   setCarsSubTab(cTab);
 }
 

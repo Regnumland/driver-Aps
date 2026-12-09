@@ -58,12 +58,18 @@ html:not(.theme-dark):not(.theme-light) {
   --accent-on: #1fc76a;
   --side-bg: #07160e;
   --km-line: rgba(52, 211, 153, .14);
+  --aur-base: linear-gradient(165deg, #03190e 0%, #05120c 44%, #020806 68%, #072817 100%);
+  background: #03190e;
+  min-height: 100%;
+}
+/* Фон-«аврора» — окремим шаром на весь екран, і під рядком годинника iPhone. Раніше він був на <html>
+   з background-attachment: fixed — такий фон iPhone під годинником не малює, там лишалась чорна смуга */
+html:not(.theme-dark):not(.theme-light) body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(660px 380px at 56% 0%, var(--glow-a) 0%, var(--glow-b) 54%, transparent 82%),
     radial-gradient(ellipse 110% 58% at 54% 96%, var(--glow-bottom) 0%, var(--glow-bottom-mid) 52%, transparent 84%),
-    linear-gradient(165deg, #03190e 0%, #05120c 44%, #020806 68%, #072817 100%);
-  background-attachment: fixed;
-  min-height: 100%;
+    var(--aur-base);
 }
 html:not(.theme-dark):not(.theme-light) select,
 html:not(.theme-dark):not(.theme-light) option,
@@ -1275,11 +1281,8 @@ html.theme-navy:not(.theme-dark):not(.theme-light) {
   --glow-b: rgba(30, 58, 138, .28);
   --glow-bottom: rgba(79, 70, 229, .30);
   --glow-bottom-mid: rgba(30, 41, 110, .20);
-  background:
-    radial-gradient(660px 380px at 56% 0%, var(--glow-a) 0%, var(--glow-b) 54%, transparent 82%),
-    radial-gradient(ellipse 110% 58% at 54% 96%, var(--glow-bottom) 0%, var(--glow-bottom-mid) 52%, transparent 84%),
-    linear-gradient(165deg, #071433 0%, #050b1f 44%, #030714 68%, #0c1740 100%);
-  background-attachment: fixed;
+  --aur-base: linear-gradient(165deg, #071433 0%, #050b1f 44%, #030714 68%, #0c1740 100%);
+  background: #071433;
 }
 html.theme-navy:not(.theme-dark):not(.theme-light) select,
 html.theme-navy:not(.theme-dark):not(.theme-light) option,

@@ -208,8 +208,9 @@ export const myCars = () => (emp
 
 // ---------- Вибір машини, на якій водій їде (кілометраж зранку) ----------
 // Свої (закріплені) і звична — першими. onPick(id) — натиснув номер.
-export function carChips(box, selected, uid, onPick) {
-  const cars = [...myCars()].sort((a, b) => (b.id === selected) - (a.id === selected)
+// list — з яких машин вибирати (усталено — усі доступні цій людині)
+export function carChips(box, selected, uid, onPick, list = myCars()) {
+  const cars = [...list].sort((a, b) => (b.id === selected) - (a.id === selected)
     || !!b.personal - !!a.personal || (b.driver === uid) - (a.driver === uid) || a.plate.localeCompare(b.plate));
   box.hidden = !cars.length;
   box.replaceChildren(...cars.map((c) => {

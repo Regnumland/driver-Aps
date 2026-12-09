@@ -922,3 +922,53 @@ test('видалена людина (role deleted): нічого не пише; 
   // інший водій — не бачить
   await assertFails(getDoc(doc(as('alice'), 'users/del')));
 });
+
+test('фото спідометра: бачать і замінюють люди проєкту машини; керівник проєкту — лише свого', async () => {
+  const jpg = 'data:image/jpeg;base64,AAAA';
+  const odo = (uid, car, project, extra = {}) => ({ month: '2026-12', car, plate: car.toUpperCase(), ...(project !== undefined ? { project } : {}),
+    uid, driverName: 'Т', km: 1000, photo: jpg, at: 1, updatedAt: 1, ...extra });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'users/leadA'), { ...profile('Ліда', 'lead'), kind: 'lead' });
+    await setDoc(doc(db, 'users/leadB'), { ...profile('Бен', 'lead'), kind: 'lead' });
+    await setDoc(doc(db, 'users/hr1'), { ...profile('Кадри', 'hr'), kind: 'hr' });
+    await setDoc(doc(db, 'projects/A'), { name: 'A', members: ['alice', 'hr1'], emps: [], hr: ['hr1'], leads: ['leadA'], names: {}, color: 0, createdAt: 1, updatedAt: 1 });
+    await setDoc(doc(db, 'projects/B'), { name: 'B', members: ['bob'], emps: [], leads: ['leadB'], names: {}, color: 1, createdAt: 1, updatedAt: 1 });
+    const car = (project) => ({ plate: 'X', model: '', driver: null, driverName: '', project, note: '', createdAt: 1, updatedAt: 1 });
+    await setDoc(doc(db, 'cars/ca'), car('A'));
+    await setDoc(doc(db, 'cars/cb'), car('B'));
+    await setDoc(doc(db, 'cars/cfree'), car(null));
+    await setDoc(doc(db, 'odoPhotos/2026-12_cb'), odo('bob', 'cb', 'B'));
+    await setDoc(doc(db, 'odoPhotos/2026-12_cfree'), odo('bob', 'cfree', null));
+    await setDoc(doc(db, 'odoPhotos/2026-12_old'), odo('bob', 'old')); // старе, без project
+  });
+  const q = (db, ...w) => getDocs(query(collection(db, 'odoPhotos'), where('month', '==', '2026-12'), ...w));
+  const alice = as('alice');
+  // водій проєкту A: фото проєкту A, без проєкту і свої — так; проєкту B — ні
+  await assertSucceeds(setDoc(doc(alice, 'odoPhotos/2026-12_ca'), odo('alice', 'ca', 'A')));
+  await assertSucceeds(q(alice, where('project', '==', 'A')));
+  await assertSucceeds(q(alice, where('project', '==', null)));
+  await assertSucceeds(q(alice, where('uid', '==', 'alice')));
+  await assertFails(q(alice, where('project', '==', 'B')));
+  await assertFails(q(alice));
+  await assertFails(getDoc(doc(alice, 'odoPhotos/2026-12_cb')));
+  await assertFails(getDoc(doc(alice, 'odoPhotos/2026-12_old'))); // старе без project — лише автор і адміністратор
+  await assertSucceeds(getDoc(doc(as('bob'), 'odoPhotos/2026-12_old')));
+  // проєкт фото має збігатися з проєктом машини
+  await assertFails(setDoc(doc(alice, 'odoPhotos/2026-12_cb'), odo('alice', 'cb', 'A')));
+  await assertFails(setDoc(doc(alice, 'odoPhotos/x_ca'), odo('alice', 'ca', null)));
+  // водій B замінює фото колеги свого проєкту — так; A — ні
+  await assertSucceeds(setDoc(doc(as('bob'), 'odoPhotos/2026-12_cb'), odo('bob', 'cb', 'B', { km: 1200 })));
+  await assertFails(setDoc(doc(as('bob'), 'odoPhotos/2026-12_ca'), odo('bob', 'ca', 'A')));
+  // керівник проєкту A: бачить і видаляє фото A; фото B — ні
+  const la = as('leadA');
+  await assertSucceeds(q(la, where('project', '==', 'A')));
+  await assertFails(q(la, where('project', '==', 'B')));
+  await assertFails(setDoc(doc(la, 'odoPhotos/2026-12_cb'), odo('leadA', 'cb', 'B')));
+  await assertFails(deleteDoc(doc(la, 'odoPhotos/2026-12_cb')));
+  await assertSucceeds(deleteDoc(doc(la, 'odoPhotos/2026-12_ca')));
+  // кадри — ні; адміністратор — усе
+  await assertFails(q(as('hr1'), where('project', '==', 'A')));
+  await assertSucceeds(q(as('boss')));
+  await assertSucceeds(deleteDoc(doc(as('boss'), 'odoPhotos/2026-12_cb')));
+});
