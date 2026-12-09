@@ -588,6 +588,7 @@ export default {
 "Підтвердження для «Закінчити» і «Перерва»":"Potwierdzenie dla „Zakończ” i „Przerwa”",
 "Захист від випадкового натискання":"Ochrona przed przypadkowym kliknięciem",
 "Тема":"Motyw",
+"Смарагдова":"Szmaragdowy",
 "Темно-синя":"Granatowy",
 "Чорна":"Czarny",
 "Світла":"Jasny",

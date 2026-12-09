@@ -808,11 +808,11 @@ html.theme-light .ob-note { color: #92400e; }
    One UI 7/8 Emerald Aurora + Galaxy AI — Картка зміни, Нижній док, Now Bar
    ========================================================================= */
 
-/* Попередній вигляд теми «Аврора» в Налаштуваннях */
-.theme-btn[data-theme=blue] { background: #000; color: #fff; border-color: rgba(52, 211, 153, .45); }
-.theme-btn[data-theme=blue] .th-prev { background: radial-gradient(circle at 70% 0%, rgba(18, 128, 76, .55), #17171b 70%); }
-.theme-btn[data-theme=blue] .th-prev i:first-child { background: rgba(255, 255, 255, .2); }
-.theme-btn[data-theme=blue] .th-prev i:last-child { background: linear-gradient(135deg, #5ba8ff, #34d399); }
+/* Попередній вигляд теми «Смарагдова» (Аврора) в Налаштуваннях */
+.theme-btn[data-theme=emerald] { background: #000; color: #fff; border-color: rgba(52, 211, 153, .45); }
+.theme-btn[data-theme=emerald] .th-prev { background: radial-gradient(circle at 70% 0%, rgba(18, 128, 76, .55), #17171b 70%); }
+.theme-btn[data-theme=emerald] .th-prev i:first-child { background: rgba(255, 255, 255, .2); }
+.theme-btn[data-theme=emerald] .th-prev i:last-child { background: linear-gradient(135deg, #5ba8ff, #34d399); }
 
 /* Тумблери One UI */
 .toggle input:checked { background: #387aff; }
@@ -1252,3 +1252,168 @@ html.theme-light .cp-badge.wait { color: #b45309; background: rgba(245, 158, 11,
   border-radius: 18px; margin: 10px 0; background: rgba(0, 0, 0, .4);
 }
 .opv-meta { margin: 0 0 12px; }
+
+/* =========================================================================
+   Тема «Темно-синя» (html.theme-navy): той самий вигляд, що й «Смарагдова», але синя.
+   Правила смарагдової (html:not(.theme-dark):not(.theme-light) …) діють і тут — нижче лише кольори.
+   Префікс з :not(…) — щоб важити більше за смарагдові правила, де б вони не стояли у файлі.
+   ========================================================================= */
+html.theme-navy:not(.theme-dark):not(.theme-light) {
+  --bg: #050b1f;
+  --card: #0b1430;
+  --galaxy-ai: linear-gradient(135deg, #5ba8ff 0%, #34d399 100%);
+  --grad-accent: linear-gradient(135deg, #60a5fa, #2563eb);
+  --glass: linear-gradient(155deg, rgba(23, 38, 86, .84) 0%, rgba(12, 20, 46, .92) 52%, rgba(7, 10, 24, .96) 100%);
+  --glass-line: rgba(96, 165, 250, .18);
+  --glass-shadow: 0 18px 44px -24px rgba(0, 0, 0, .92), inset 0 1px 0 rgba(147, 197, 253, .11);
+  --line: rgba(96, 165, 250, .14);
+  --muted: #93a4c8;
+  --accent: #3b82f6;
+  --side-bg: #070f26;
+  --km-line: rgba(96, 165, 250, .14);
+  --glow-a: rgba(37, 99, 235, .45);
+  --glow-b: rgba(30, 58, 138, .28);
+  --glow-bottom: rgba(79, 70, 229, .30);
+  --glow-bottom-mid: rgba(30, 41, 110, .20);
+  background:
+    radial-gradient(660px 380px at 56% 0%, var(--glow-a) 0%, var(--glow-b) 54%, transparent 82%),
+    radial-gradient(ellipse 110% 58% at 54% 96%, var(--glow-bottom) 0%, var(--glow-bottom-mid) 52%, transparent 84%),
+    linear-gradient(165deg, #071433 0%, #050b1f 44%, #030714 68%, #0c1740 100%);
+  background-attachment: fixed;
+}
+html.theme-navy:not(.theme-dark):not(.theme-light) select,
+html.theme-navy:not(.theme-dark):not(.theme-light) option,
+html.theme-navy:not(.theme-dark):not(.theme-light) optgroup { background-color: #0b1430; color: #eef2ff; }
+html.theme-navy:not(.theme-dark):not(.theme-light) .btn:not(.start):not(.stop):not(.danger):not(.link) {
+  background: linear-gradient(160deg, rgba(28, 44, 96, .88), rgba(13, 20, 44, .96));
+  border-color: rgba(96, 165, 250, .2);
+}
+html.theme-navy:not(.theme-dark):not(.theme-light) .btn.start { color: #031b21; box-shadow: 0 12px 28px -10px rgba(59, 130, 246, .6); }
+html.theme-navy:not(.theme-dark):not(.theme-light) .seg {
+  background: linear-gradient(160deg, rgba(14, 24, 58, .9), rgba(6, 10, 24, .96));
+  border-color: rgba(96, 165, 250, .14);
+}
+html.theme-navy:not(.theme-dark):not(.theme-light) .seg button.on {
+  background: linear-gradient(135deg, rgba(59, 130, 246, .32), rgba(96, 165, 250, .18));
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, .48);
+}
+html.theme-navy:not(.theme-dark):not(.theme-light) dialog input,
+html.theme-navy:not(.theme-dark):not(.theme-light) dialog select,
+html.theme-navy:not(.theme-dark):not(.theme-light) dialog textarea,
+html.theme-navy:not(.theme-dark):not(.theme-light) .sform input,
+html.theme-navy:not(.theme-dark):not(.theme-light) #authView input:not([type=checkbox]),
+html.theme-navy:not(.theme-dark):not(.theme-light) .odo-field,
+html.theme-navy:not(.theme-dark):not(.theme-light) .range input,
+html.theme-navy:not(.theme-dark):not(.theme-light) #settingsView input:not([type=checkbox]),
+html.theme-navy:not(.theme-dark):not(.theme-light) #loginLang {
+  background: rgba(6, 12, 30, .88);
+  border-color: rgba(96, 165, 250, .22);
+}
+html.theme-navy:not(.theme-dark):not(.theme-light) #authView input:not([type=checkbox]):focus,
+html.theme-navy:not(.theme-dark):not(.theme-light) dialog input:focus,
+html.theme-navy:not(.theme-dark):not(.theme-light) dialog select:focus,
+html.theme-navy:not(.theme-dark):not(.theme-light) .sform input:focus,
+html.theme-navy:not(.theme-dark):not(.theme-light) .range input:focus {
+  border-color: rgba(96, 165, 250, .65);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, .18);
+}
+html.theme-navy:not(.theme-dark):not(.theme-light) #authView label.check input,
+html.theme-navy:not(.theme-dark):not(.theme-light) .checks input[type=checkbox],
+html.theme-navy:not(.theme-dark):not(.theme-light) .ev-need input,
+html.theme-navy:not(.theme-dark):not(.theme-light) .ob-check input { accent-color: #3b82f6; }
+html.theme-navy:not(.theme-dark):not(.theme-light) dialog:not(.ph-dlg) {
+  background: linear-gradient(155deg, rgba(22, 36, 84, .94) 0%, rgba(11, 18, 44, .97) 55%, rgba(6, 9, 22, .99) 100%);
+  border-color: rgba(96, 165, 250, .2);
+}
+html.theme-navy:not(.theme-dark):not(.theme-light) .sidebar {
+  background: linear-gradient(180deg, rgba(14, 26, 64, .95) 0%, rgba(7, 13, 34, .98) 55%, rgba(4, 7, 18, .99) 100%);
+  border-right-color: rgba(96, 165, 250, .18);
+}
+html.theme-navy:not(.theme-dark):not(.theme-light) .side-brand { border-bottom-color: rgba(96, 165, 250, .12); }
+html.theme-navy:not(.theme-dark):not(.theme-light) .side-nav button:hover { background: rgba(96, 165, 250, .10); color: #eef2ff; }
+html.theme-navy:not(.theme-dark):not(.theme-light) .side-nav button.on {
+  background: linear-gradient(135deg, rgba(59, 130, 246, .30), rgba(129, 140, 248, .16));
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, .46), 0 8px 20px -12px rgba(59, 130, 246, .55);
+}
+html.theme-navy:not(.theme-dark):not(.theme-light) .side-foot {
+  background: linear-gradient(155deg, rgba(22, 36, 84, .55), rgba(8, 12, 28, .82));
+  border-color: rgba(96, 165, 250, .16);
+}
+html.theme-navy:not(.theme-dark):not(.theme-light) .menu-btn,
+html.theme-navy:not(.theme-dark):not(.theme-light) .inbox-btn,
+html.theme-navy:not(.theme-dark):not(.theme-light) .lang-quick-btn { background: rgba(16, 26, 62, .88); border-color: rgba(96, 165, 250, .2); }
+html.theme-navy:not(.theme-dark):not(.theme-light) #authView.card,
+html.theme-navy:not(.theme-dark):not(.theme-light) .card.now {
+  background: linear-gradient(155deg, rgba(24, 40, 94, .9) 0%, rgba(11, 18, 44, .95) 54%, rgba(6, 9, 22, .98) 100%);
+  border-color: rgba(96, 165, 250, .22);
+  box-shadow: 0 18px 44px -24px rgba(0, 0, 0, .92), inset 0 1px 0 rgba(147, 197, 253, .14);
+}
+html.theme-navy:not(.theme-dark):not(.theme-light) .hero img { filter: drop-shadow(0 16px 32px rgba(59, 130, 246, .3)); }
+html.theme-navy:not(.theme-dark):not(.theme-light) .toggle input:checked { background: #387aff; }
+html.theme-navy:not(.theme-dark):not(.theme-light) .now-stats .stat {
+  background: linear-gradient(160deg, rgba(28, 44, 98, .72) 0%, rgba(12, 18, 40, .92) 100%);
+  border-color: rgba(96, 165, 250, .16);
+}
+html.theme-navy:not(.theme-dark):not(.theme-light) .now-bar { background: rgba(16, 26, 60, .92); border-color: rgba(96, 165, 250, .2); }
+html.theme-navy:not(.theme-dark):not(.theme-light) .bottom-dock { background: rgba(14, 24, 58, .86); border-color: rgba(96, 165, 250, .22); }
+html.theme-navy .bottom-dock button.on {
+  background: linear-gradient(135deg, rgba(59, 130, 246, .34), rgba(129, 140, 248, .2));
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, .38);
+}
+html.theme-navy .dock-badge { background: #387aff; color: #fff; }
+html.theme-navy .login-lang-btn { background: rgba(16, 26, 62, .88); border-color: rgba(96, 165, 250, .24); }
+html.theme-navy .login-lang-btn svg.i, html.theme-navy .login-lang-wrap.open .ll-chev, html.theme-navy .ll-chk { color: #60a5fa; }
+html.theme-navy .login-lang-menu {
+  background: linear-gradient(155deg, rgba(22, 36, 84, .97) 0%, rgba(8, 13, 30, .99) 100%);
+  border-color: rgba(96, 165, 250, .28);
+  box-shadow: 0 20px 44px -10px rgba(0, 0, 0, .92), inset 0 1px 0 rgba(147, 197, 253, .14);
+}
+html.theme-navy .ll-opt:hover { background: rgba(96, 165, 250, .12); }
+html.theme-navy .ll-opt.on { background: linear-gradient(135deg, rgba(59, 130, 246, .3), rgba(96, 165, 250, .16)); color: #eff6ff; }
+html.theme-navy .cal-chips .chip.on, html.theme-navy .car-chip.on {
+  border-color: rgba(96, 165, 250, .65);
+  background: linear-gradient(135deg, rgba(59, 130, 246, .28), rgba(96, 165, 250, .14));
+}
+html.theme-navy .driver:hover { box-shadow: var(--glass-shadow), 0 0 0 1px rgba(96, 165, 250, .45); }
+
+html.theme-navy .more-item.on { color: #60a5fa; }
+/* Нижня пігулка зміни на телефоні (Morph Pill) — синя */
+@keyframes morphGlowNavy {
+  0%, 100% {
+    border-color: rgba(96, 165, 250, .30);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .78), 0 0 0 0 rgba(59, 130, 246, .30), inset 0 1px 0 rgba(147, 197, 253, .16);
+  }
+  50% {
+    border-color: rgba(147, 197, 253, .72);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, .82), 0 0 18px 2px rgba(59, 130, 246, .38), inset 0 1px 0 rgba(191, 219, 254, .28);
+  }
+}
+@media (max-width: 899px) {
+  html.theme-navy #driverView:not([hidden]) .now-scrim { background: rgba(2, 6, 18, .62); }
+  html.theme-navy .now-morph-hint { background: rgba(10, 18, 44, .88); border-color: rgba(96, 165, 250, .26); color: #bfdbfe; }
+  html.theme-navy .now-morph-box {
+    background: linear-gradient(155deg, rgba(20, 34, 80, .95) 0%, rgba(9, 14, 32, .98) 100%);
+    border-color: rgba(96, 165, 250, .30);
+    animation-name: morphGlowNavy;
+  }
+  html.theme-navy #driverView:not([hidden]) .now-controls.open .now-morph-box {
+    border-color: rgba(96, 165, 250, .28);
+    box-shadow: 0 16px 38px rgba(0, 0, 0, .82), inset 0 1px 0 rgba(147, 197, 253, .14);
+  }
+  html.theme-navy #driverView:not([hidden]) .now-controls.open .now-morph-btn { color: #bfdbfe; }
+  html.theme-navy .now-morph-chev { color: #93c5fd; }
+  html.theme-navy #driverView:not([hidden]) .now-controls .wk {
+    background: linear-gradient(160deg, rgba(14, 24, 58, .9), rgba(6, 10, 24, .96));
+    border-color: rgba(96, 165, 250, .14);
+  }
+  html.theme-navy #driverView:not([hidden]) .now-controls .wk-tile.on {
+    background: linear-gradient(135deg, rgba(59, 130, 246, .32), rgba(96, 165, 250, .18));
+    box-shadow: inset 0 0 0 1px rgba(96, 165, 250, .48);
+  }
+}
+
+/* Попередній вигляд теми «Темно-синя» в Налаштуваннях */
+.theme-btn[data-theme=navy] { background: #050b1f; color: #fff; border-color: rgba(96, 165, 250, .45); }
+.theme-btn[data-theme=navy] .th-prev { background: radial-gradient(circle at 70% 0%, rgba(37, 99, 235, .6), #0b1430 70%); }
+.theme-btn[data-theme=navy] .th-prev i:first-child { background: rgba(255, 255, 255, .2); }
+.theme-btn[data-theme=navy] .th-prev i:last-child { background: linear-gradient(135deg, #60a5fa, #2563eb); }

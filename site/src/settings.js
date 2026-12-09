@@ -14,17 +14,20 @@ const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
 
 // ---------- Налаштування на цьому пристрої (localStorage) ----------
 const PREFS_KEY = 'driver-prefs';
-const DEFAULTS = { confirmEnd: true, bigText: false, theme: 'blue' };
-// Теми: аврора (темна з підсвіткою), чорна, світла. Колір смужки браузера/телефона для кожної
-const THEMES = { blue: '#03120a', dark: '#000000', light: '#f2f4f8' };
+const BASE_THEME = 'emerald';
+const DEFAULTS = { confirmEnd: true, bigText: false, theme: BASE_THEME };
+// Теми: смарагдова (основна — темна із зеленою підсвіткою), темно-синя, чорна, світла.
+// Колір смужки браузера/телефона для кожної. Основна — без класу на <html>, решта — html.theme-<назва>
+const THEMES = { emerald: '#03120a', navy: '#050b1f', dark: '#000000', light: '#f2f4f8' };
 
 export const prefs = (() => {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch { /* сховище недоступне */ }
   const p = { ...DEFAULTS, ...saved };
   if (saved.dark && !saved.theme) p.theme = 'dark'; // у 0.1.21 був перемикач «Темна тема»
+  if (p.theme === 'blue') p.theme = BASE_THEME; // до 0.2.19 основна тема звалась 'blue' (з 0.2.18 вона вже смарагдова)
   delete p.dark;
-  if (!THEMES[p.theme]) p.theme = 'blue';
+  if (!THEMES[p.theme]) p.theme = BASE_THEME;
   return p;
 })();
 
@@ -35,7 +38,7 @@ function savePrefs() {
 
 export function applyPrefs() {
   document.documentElement.classList.toggle('big-text', !!prefs.bigText);
-  for (const t of Object.keys(THEMES)) document.documentElement.classList.toggle('theme-' + t, t !== 'blue' && prefs.theme === t);
+  for (const t of Object.keys(THEMES)) document.documentElement.classList.toggle('theme-' + t, t !== BASE_THEME && prefs.theme === t);
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEMES[prefs.theme]);
   for (const b of document.querySelectorAll('#sTheme .theme-btn')) {
     b.classList.toggle('on', b.dataset.theme === prefs.theme);

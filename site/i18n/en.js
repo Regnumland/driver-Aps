@@ -588,6 +588,7 @@ export default {
 "Підтвердження для «Закінчити» і «Перерва»":"Confirm before \"Finish\" & \"Break\"",
 "Захист від випадкового натискання":"Protects against accidental taps",
 "Тема":"Theme",
+"Смарагдова":"Emerald",
 "Темно-синя":"Dark blue",
 "Чорна":"Black",
 "Світла":"Light",

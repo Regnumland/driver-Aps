@@ -624,6 +624,7 @@ export const STRINGS = [
   ["Підтвердження для «Закінчити» і «Перерва»", "Подтверждение для «Закончить» и «Перерыв»", "Potwierdzenie dla „Zakończ” i „Przerwa”", "Confirm before \"Finish\" & \"Break\""],
   ["Захист від випадкового натискання", "Защита от случайного нажатия", "Ochrona przed przypadkowym kliknięciem", "Protects against accidental taps"],
   ["Тема", "Тема", "Motyw", "Theme"],
+  ["Смарагдова", "Изумрудная", "Szmaragdowy", "Emerald"],
   ["Темно-синя", "Тёмно-синяя", "Granatowy", "Dark blue"],
   ["Чорна", "Чёрная", "Czarny", "Black"],
   ["Світла", "Светлая", "Jasny", "Light"],
