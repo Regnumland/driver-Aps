@@ -15,8 +15,8 @@ const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
 // ---------- Налаштування на цьому пристрої (localStorage) ----------
 const PREFS_KEY = 'driver-prefs';
 const DEFAULTS = { confirmEnd: true, bigText: false, theme: 'blue' };
-// Теми: темно-синя (звичайна), чорна, світла. Колір смужки браузера/телефона для кожної
-const THEMES = { blue: '#050b1f', dark: '#000000', light: '#eef2f8' };
+// Теми: аврора (темна з підсвіткою), чорна, світла. Колір смужки браузера/телефона для кожної
+const THEMES = { blue: '#03120a', dark: '#000000', light: '#f2f4f8' };
 
 export const prefs = (() => {
   let saved = {};
@@ -58,27 +58,67 @@ function chooseLang(id) {
   if (langUid) cloud.setUserLang(langUid, id).catch((e) => console.error(e));
   setTimeout(() => location.reload(), 150);
 }
+function makeLangBtn(l) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'lang-btn' + (l.id === LANG ? ' on' : '');
+  b.setAttribute('role', 'radio');
+  b.setAttribute('aria-checked', String(l.id === LANG));
+  b.lang = l.id;
+  const code = Object.assign(document.createElement('span'), { className: 'lang-code', textContent: l.id });
+  const txt = document.createElement('span');
+  txt.append(l.name, Object.assign(document.createElement('small'), { textContent: LANG_UK[l.id] }));
+  b.append(code, txt);
+  b.addEventListener('click', () => chooseLang(l.id));
+  return b;
+}
 function renderLangs() {
   $('sLangCur').textContent = LANGS.find((l) => l.id === LANG).name;
-  $('sLangList').replaceChildren(...LANGS.map((l) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'lang-btn' + (l.id === LANG ? ' on' : '');
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(l.id === LANG));
-    b.lang = l.id;
-    const code = Object.assign(document.createElement('span'), { className: 'lang-code', textContent: l.id });
-    const txt = document.createElement('span');
-    txt.append(l.name, Object.assign(document.createElement('small'), { textContent: LANG_UK[l.id] }));
-    b.append(code, txt);
-    b.addEventListener('click', () => chooseLang(l.id));
-    return b;
-  }));
+  const quickCode = $('langQuickCode');
+  if (quickCode) quickCode.textContent = LANG.toUpperCase();
+  $('sLangList').replaceChildren(...LANGS.map(makeLangBtn));
+  $('langSheetList')?.replaceChildren(...LANGS.map(makeLangBtn));
 }
+export function openLangSheet() {
+  $('langSheet')?.showModal();
+}
+$('langQuickBtn')?.addEventListener('click', openLangSheet);
+$('langSheetClose')?.addEventListener('click', () => $('langSheet')?.close());
+$('langSheet')?.addEventListener('click', (e) => { if (e.target === $('langSheet')) $('langSheet').close(); });
 renderLangs();
-// Екран входу: короткий вибір мови
-$('loginLang').replaceChildren(...LANGS.map((l) => Object.assign(document.createElement('option'), { value: l.id, textContent: l.name, selected: l.id === LANG })));
-$('loginLang').addEventListener('change', (e) => chooseLang(e.target.value));
+// Екран входу: кастомний смарагдовий вибір мови
+const setLoginMenuOpen = (open) => {
+  const menu = $('loginLangMenu'), btn = $('loginLangBtn');
+  if (!menu || !btn) return;
+  menu.hidden = !open;
+  btn.setAttribute('aria-expanded', String(!!open));
+  $('loginLangBox')?.classList.toggle('open', !!open);
+};
+if ($('loginLangText')) $('loginLangText').textContent = LANGS.find((l) => l.id === LANG)?.name || LANG;
+$('loginLangMenu')?.replaceChildren(...LANGS.map((l) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'll-opt' + (l.id === LANG ? ' on' : '');
+  b.setAttribute('role', 'option');
+  b.setAttribute('aria-selected', String(l.id === LANG));
+  b.lang = l.id;
+  b.append(
+    Object.assign(document.createElement('span'), { textContent: l.name }),
+    Object.assign(document.createElement('span'), { className: 'll-chk', textContent: l.id === LANG ? '✓' : '' }),
+  );
+  b.addEventListener('click', () => { setLoginMenuOpen(false); chooseLang(l.id); });
+  return b;
+}));
+$('loginLangBtn')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setLoginMenuOpen($('loginLangMenu')?.hidden);
+});
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('#loginLangBox')) setLoginMenuOpen(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') setLoginMenuOpen(false);
+});
 
 // Після входу: мова пристрою ↔ мова в профілі (для пуш-сповіщень).
 // Новий телефон без вибраної мови — береться з профілю; інакше профіль оновлюється за телефоном.

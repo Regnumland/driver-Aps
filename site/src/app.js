@@ -12,10 +12,11 @@ import { initInbox, startInbox, stopInbox } from './inbox.js';
 import { startMyTasks, stopMyTasks } from './mytasks.js';
 import { startProjects, stopProjects } from './projects.js';
 import { startCars, stopCars } from './cars.js';
-import { prefs, applyPrefs, showSettings, onProfileName, syncLang } from './settings.js';
+import { startOdoPhotosDriver, stopOdoPhotosDriver, startCarPhotos, stopCarPhotos } from './odophotos.js';
+import { prefs, applyPrefs, showSettings, onProfileName, syncLang, openLangSheet } from './settings.js';
 import { refresh as refreshInstall, isInstalled } from './install.js';
 import { VERSION, VERSION_LABEL } from './version.js';
-import { hydrateIcons, setIconText } from './icons.js';
+import { hydrateIcons, setIconText, iconEl } from './icons.js';
 import { initOdo, startOdo, stopOdo, needsOdo, askOdo, renderRemind } from './odo.js';
 import { startMonthly, stopMonthly, needsMonthly, askMonthly } from './monthly.js';
 import { startNotices, stopNotices, openNotice } from './notices.js';
@@ -152,37 +153,101 @@ const copy = (s) => ({ ...s, breaks: s.breaks.map((b) => ({ ...b })) });
 const timeFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' });
 const dayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
 
+function askConfirm({ title, msg, okText, okClass }) {
+  const dlg = $('confirmDlg');
+  if (!dlg || dlg.open) return Promise.resolve(false);
+  $('confirmTitle').textContent = title;
+  $('confirmMsg').textContent = msg;
+  const okBtn = $('confirmOk');
+  const cancelBtn = $('confirmCancel');
+  okBtn.textContent = okText;
+  okBtn.className = 'btn ' + (okClass || 'start');
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ans) => {
+      if (settled) return;
+      settled = true;
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      dlg.removeEventListener('click', onBackdrop);
+      dlg.removeEventListener('close', onClose);
+      if (dlg.open) dlg.close();
+      resolve(ans);
+    };
+    const onOk = () => finish(true);
+    const onCancel = () => finish(false);
+    const onBackdrop = (e) => { if (e.target === dlg) finish(false); };
+    const onClose = () => finish(false);
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+    dlg.addEventListener('click', onBackdrop);
+    dlg.addEventListener('close', onClose);
+    dlg.showModal();
+  });
+}
+
+function setMorphOpen(open) {
+  const ctrl = $('nowControls');
+  if (!ctrl) return;
+  ctrl.classList.toggle('open', !!open);
+  if ($('nowScrim')) $('nowScrim').hidden = !open;
+  $('nowMorphBtn')?.setAttribute('aria-expanded', String(!!open));
+}
+$('nowMorphBtn')?.addEventListener('click', () => setMorphOpen(!$('nowControls')?.classList.contains('open')));
+$('nowMorphHint')?.addEventListener('click', () => setMorphOpen(true));
+$('nowScrim')?.addEventListener('click', () => setMorphOpen(false));
+
 // ---------- Дії водія ----------
-$('mainBtn').addEventListener('click', () => {
+$('mainBtn').addEventListener('click', async () => {
   const cur = active();
   const now = Date.now();
   if (cur) {
-    if (prefs.confirmEnd && !confirm(T('Закінчити роботу?'))) return;
-    const s = copy(cur);
-    s.breaks.forEach((b) => { if (b.end == null) b.end = now; });
-    s.end = now;
+    if (prefs.confirmEnd && !(await askConfirm({
+      title: T('Ви впевнені?'),
+      msg: T('Закінчити роботу?'),
+      okText: T('Закінчити роботу'),
+      okClass: 'stop',
+    }))) return;
+    const curNow = active();
+    if (!curNow) return;
+    const endAt = Date.now();
+    const s = copy(curNow);
+    s.breaks.forEach((b) => { if (b.end == null) b.end = endAt; });
+    s.end = endAt;
     store.put(s);
     picked = null; // наступна зміна — знову з виду «за замовчуванням»
     hideToast();
+    setMorphOpen(false);
   } else {
     // Час початку — момент натискання (навіть якщо водій ще вписує кілометраж); вид роботи — вибраний зараз
     const kind = typesOn(null, now) ? picked : null;
     const begin = () => {
       if (!active()) store.put({ id: newId(), start: now, end: null, breaks: [], note: '', ...(kind ? { segs: startSegs(kind, wTypes(), now) } : {}) });
+      setMorphOpen(false);
     };
     const odo = () => (needsOdo() ? askOdo(begin) : begin());
     if (needsMonthly()) askMonthly(odo); else odo(); // спершу щомісячне нагадування, потім кілометраж
   }
 });
 
-$('breakBtn').addEventListener('click', () => {
+$('breakBtn').addEventListener('click', async () => {
   const cur = active();
   if (!cur) return;
-  const s = copy(cur);
+  const openBefore = cur.breaks.some((b) => b.end == null);
+  if (prefs.confirmEnd && !(await askConfirm({
+    title: T('Ви впевнені?'),
+    msg: openBefore ? T('Закінчити перерву й продовжити роботу?') : T('Почати перерву?'),
+    okText: openBefore ? T('Продовжити') : T('Перерва'),
+    okClass: openBefore ? 'start' : 'confirm-brk',
+  }))) return;
+  const curNow = active();
+  if (!curNow) return;
+  const s = copy(curNow);
   const open = s.breaks.find((b) => b.end == null);
   if (open) open.end = Date.now();
   else s.breaks.push({ start: Date.now(), end: null });
   store.put(s);
+  setMorphOpen(false);
 });
 
 // ---------- Редагування ----------
@@ -353,10 +418,59 @@ function renderNow() {
     brk.classList.toggle('active', paused);
   }
   renderWork(s, now);
+  renderLiveBars(s, now);
   $('sToday').textContent = hm(totalSince(shifts, startOfDay()));
   $('sWeek').textContent = hm(totalSince(shifts, startOfWeek()));
   $('sMonth').textContent = hm(totalSince(shifts, startOfMonth()));
   renderRemind();
+}
+
+function renderMorphPill(s, now = Date.now()) {
+  const dot = $('nowMorphDot'), txt = $('nowMorphText'), hint = $('nowMorphHint');
+  if (!dot || !txt || !hint) return;
+  if (!s) {
+    dot.className = 'now-morph-dot ready';
+    txt.textContent = T('Почати роботу');
+    hint.textContent = typesOn(null, now) ? T('Натисни, щоб почати зміну або вибрати вид роботи') : T('Натисни, щоб почати зміну');
+    return;
+  }
+  const paused = onBreak(s);
+  const kind = typesOn(s, now) ? currentOf(s, wTypes()) : null;
+  dot.className = 'now-morph-dot ' + (paused ? 'brk' : 'on');
+  txt.textContent = `${paused ? T('Перерва') : kind ? kindName(kind) : T('У дорозі')} · ${clock(workMs(s, now))}`;
+  hint.textContent = T('Натисни: зміна, перерва або вид роботи');
+}
+
+function renderLiveBars(s = active(), now = Date.now()) {
+  renderMorphPill(s, now);
+  const mainVisible = !$('mainView').hidden;
+  const pill = $('topLivePill');
+  const bar = $('nowBar');
+  if (!s || !mainVisible) {
+    if (pill) pill.hidden = true;
+    if (bar) bar.hidden = true;
+    document.body.classList.remove('has-nowbar');
+    return;
+  }
+  const paused = onBreak(s);
+  const txt = clock(workMs(s, now));
+  if (pill) {
+    pill.hidden = false;
+    pill.classList.toggle('pause', paused);
+    $('topLiveTime').textContent = txt;
+  }
+  const showBar = currentTab !== 'driver';
+  if (bar) {
+    bar.hidden = !showBar;
+    document.body.classList.toggle('has-nowbar', showBar);
+    if (showBar) {
+      $('nowBarTime').textContent = txt;
+      const kind = typesOn(s, now) ? currentOf(s, wTypes()) : null;
+      $('nowBarSub').textContent = paused ? T('Перерва') : kind ? kindName(kind) : T('У дорозі');
+      $('nowBarDisc').classList.toggle('brk', paused);
+      setIconText($('nowBarBreak'), paused ? 'play' : 'pause', '');
+    }
+  }
 }
 
 function renderHistory() {
@@ -543,6 +657,13 @@ function renderMyTabs() {
   }
   const last = shifts.filter((s) => s.end != null).sort((a, b) => b.start - a.start)[0];
   $('mtHist').textContent = last ? T('Остання: {0} · {1}', dayFmt.format(last.start).replace(/^\S+,\s*/, ''), hm(workMs(last))) : T('Ще немає змін');
+  const badge = $('dockTaskBadge');
+  if (badge) {
+    const cnt = (taskSum?.active || 0) + (taskSum?.free || 0);
+    badge.textContent = String(cnt);
+    badge.hidden = !cnt;
+  }
+  syncDockActive();
 }
 
 function setShifts(list) {
@@ -551,6 +672,15 @@ function setShifts(list) {
 }
 
 // ---------- Екрани ----------
+let currentTab = 'driver';
+function syncDockActive() {
+  const tasksBtn = document.querySelector('#bottomDock [data-dock=tasks]');
+  const activeDock = currentTab === 'driver' && mySec === 'tasks' && tasksBtn && !tasksBtn.hidden ? 'tasks' : currentTab;
+  for (const b of document.querySelectorAll('#bottomDock button[data-dock]')) {
+    b.classList.toggle('on', b.dataset.dock === activeDock);
+  }
+}
+
 function show(view) {
   if (view !== 'loading') window.bootStarted?.(); // апка стартувала — сторож завантаження більше не потрібен
   document.body.classList.toggle('app-on', view === 'main');
@@ -564,13 +694,19 @@ function show(view) {
   document.body.classList.toggle('auth', view === 'auth');
   $('waitView').hidden = view !== 'wait';
   $('mainView').hidden = view !== 'main';
+  if ($('langQuickBtn')) $('langQuickBtn').hidden = view !== 'main';
+  if ($('bottomDock')) $('bottomDock').hidden = view !== 'main';
+  if (view !== 'main') renderLiveBars(null);
 }
 
 function setTab(tab) {
+  currentTab = tab;
   for (const b of document.querySelectorAll('.side-nav button')) b.classList.toggle('on', b.dataset.tab === tab);
+  syncDockActive();
   $('pageTitle').textContent = { today: T('Сьогодні'), reports: T('Звіт Excel'), cars: T('Машини'), manager: T('Персонал'), settings: T('Налаштування'), mileage: T('Кілометраж'), calendar: T('Календар'), projects: T('Проєкти') }[tab] || T('Мій час');
   closeMenu();
   closeProfile();
+  setMorphOpen(false);
   $('todayView').hidden = tab !== 'today';
   $('reportsView').hidden = tab !== 'reports';
   $('driverView').hidden = tab !== 'driver';
@@ -580,12 +716,13 @@ function setTab(tab) {
   $('calendarView').hidden = tab !== 'calendar';
   $('projectsView').hidden = tab !== 'projects';
   $('carsView').hidden = tab !== 'cars';
+  renderLiveBars();
   const boss = profile?.role === 'manager' || profile?.role === 'lead'; // адміністратор або керівник проєкту
   if (tab === 'today' && boss) cloud.whenReady().then(() => { if (!$('todayView').hidden) startToday(profile); });
   else stopToday();
   if (tab === 'reports' && boss) cloud.whenReady().then(() => { if (!$('reportsView').hidden) startReports(profile); });
   else stopReports();
-  if (tab === 'cars' && boss) startCars(profile); else stopCars();
+  if (tab === 'cars' && boss) { startCars(profile); startCarPhotos(profile); } else { stopCars(); stopCarPhotos(); }
   if (tab === 'calendar') startCalendar(profile); else stopCalendar();
   if (tab === 'projects' && (boss || profile?.role === 'hr')) startProjects(profile); else stopProjects();
   if (tab === 'mileage') startMileage(profile); else stopMileage();
@@ -595,6 +732,88 @@ function setTab(tab) {
   } else stopManager();
 }
 for (const b of document.querySelectorAll('.side-nav button')) b.addEventListener('click', () => setTab(b.dataset.tab));
+
+// ---------- Нижня панель One UI і шторка «Меню» (телефон) ----------
+const DOCK_TABS = {
+  boss: ['today', 'manager', 'calendar', 'reports', 'more'],
+  driver: ['driver', 'tasks', 'mileage', 'calendar', 'more'],
+  emp: ['driver', 'mileage', 'settings', 'more'],
+  hr: ['calendar', 'projects', 'settings', 'more'],
+  local: ['driver', 'mileage', 'settings', 'more'],
+};
+function updateBottomDock(role, kind) {
+  const key = !role ? 'local' : role === 'hr' ? 'hr' : kind === 'emp' ? 'emp' : (role === 'manager' || role === 'lead') ? 'boss' : 'driver';
+  const showTabs = DOCK_TABS[key];
+  for (const b of document.querySelectorAll('#bottomDock button[data-dock]')) {
+    b.hidden = !showTabs.includes(b.dataset.dock);
+  }
+  syncDockActive();
+}
+
+const TAB_ICONS = { today: 'pulse', driver: 'clock', mileage: 'gauge', calendar: 'calendar', manager: 'users', reports: 'sheet', cars: 'car', projects: 'folder', settings: 'sliders' };
+function openMoreSheet() {
+  const dlg = $('moreSheet');
+  if (!dlg) return;
+  const p = profile;
+  setAvatar($('moreAvatar'), p?.name, p?.photo);
+  $('moreName').textContent = p ? p.name : T('Цей пристрій');
+  $('moreRole').textContent = p ? (ROLE_NAMES[p.role] || '') : T('Без входу');
+  $('moreEmail').textContent = p?.email || '';
+  $('moreLogout').hidden = !p;
+
+  const list = $('moreList');
+  list.replaceChildren();
+  const inDock = new Set([...document.querySelectorAll('#bottomDock button[data-dock]')].filter((b) => !b.hidden).map((b) => b.dataset.dock));
+  for (const sb of document.querySelectorAll('.side-nav button[data-tab]')) {
+    if (sb.hidden) continue;
+    const tab = sb.dataset.tab;
+    if (inDock.has(tab) && tab !== 'settings') continue;
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'more-item' + (currentTab === tab ? ' on' : '');
+    const ico = Object.assign(document.createElement('span'), { className: 'more-ico' });
+    ico.append(iconEl(TAB_ICONS[tab] || 'folder'));
+    item.append(ico, Object.assign(document.createElement('span'), { textContent: sb.textContent.trim() }), Object.assign(document.createElement('span'), { className: 'more-chev', textContent: '›' }));
+    item.addEventListener('click', () => { dlg.close(); setTab(tab); });
+    list.append(item);
+  }
+  const langItem = document.createElement('button');
+  langItem.type = 'button';
+  langItem.className = 'more-item';
+  const lIco = Object.assign(document.createElement('span'), { className: 'more-ico' });
+  lIco.append(iconEl('globe'));
+  langItem.append(lIco, Object.assign(document.createElement('span'), { textContent: T('Мова') }), Object.assign(document.createElement('span'), { className: 'more-chev', textContent: ($('langQuickCode')?.textContent || 'UK') + ' ›' }));
+  langItem.addEventListener('click', () => { dlg.close(); openLangSheet(); });
+  list.append(langItem);
+  dlg.showModal();
+}
+
+$('bottomDock')?.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-dock]');
+  if (!b) return;
+  const d = b.dataset.dock;
+  if (d === 'more') { openMoreSheet(); return; }
+  if (d === 'tasks') {
+    setMySec('tasks');
+    if (currentTab !== 'driver') setTab('driver'); else syncDockActive();
+    $('taskBox')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
+  if (d === 'driver') {
+    if (mySec === 'tasks') setMySec('hist');
+    if (currentTab !== 'driver') setTab('driver'); else { syncDockActive(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    return;
+  }
+  setTab(d);
+});
+
+$('moreClose')?.addEventListener('click', () => $('moreSheet')?.close());
+$('moreSheet')?.addEventListener('click', (e) => { if (e.target === $('moreSheet')) $('moreSheet').close(); });
+$('moreLogout')?.addEventListener('click', () => { $('moreSheet')?.close(); $('logoutBtn').click(); });
+$('topLivePill')?.addEventListener('click', () => setTab('driver'));
+$('nowBarOpen')?.addEventListener('click', () => setTab('driver'));
+$('nowBarBreak')?.addEventListener('click', () => $('breakBtn').click());
+$('nowBarStop')?.addEventListener('click', () => $('mainBtn').click());
 
 // ---------- Бічне меню (телефон) ----------
 function closeMenu() { document.body.classList.remove('menu-open'); }
@@ -619,6 +838,7 @@ function roleNav(role, kind) {
   $('navManager').hidden = !boss;
   $('navProjects').hidden = !boss && role !== 'hr';
   $('navCars').hidden = !boss;
+  updateBottomDock(role, kind);
 }
 function fillUser(p) {
   $('userName').textContent = p ? p.name : T('Цей пристрій');
@@ -724,7 +944,7 @@ function onProfile(p) {
 
   const pending = sameUser ? (store?.queued || []) : [];
   store?.stop();
-  if (!sameUser) { stopToday(); stopReports(); stopManager(); stopCalendar(); stopProjects(); stopCars(); stopInbox(); stopMyTasks(); stopNotices(); stopOdo(); stopMonthly(); stopPush(); stopFeed(); }
+  if (!sameUser) { stopToday(); stopReports(); stopManager(); stopCalendar(); stopProjects(); stopCars(); stopCarPhotos(); stopInbox(); stopMyTasks(); stopNotices(); stopOdo(); stopOdoPhotosDriver(); stopMonthly(); stopPush(); stopFeed(); }
   profile = p;
   if (!p) {
     store = null;
@@ -754,7 +974,7 @@ function onProfile(p) {
   checkFirstPass(p); // тимчасовий пароль — придумати свій
   setEmpCar(p.kind === 'emp' ? p.uid : null, p.myCar);
   cloud.setScope(p);
-  if (!sameUser) { startFeed(p); startInbox(p); startMyTasks(); startNotices(p); if (p.role !== 'hr') startOdo(p); startMonthly(p); startPush(p); }
+  if (!sameUser) { startFeed(p); startInbox(p); startMyTasks(); startNotices(p); if (p.role !== 'hr') { startOdo(p); startOdoPhotosDriver(p); } startMonthly(p); startPush(p); }
   if (!sameUser) setTab(homeTab(p.role));
   show('main');
   updateModeNote();
@@ -835,6 +1055,7 @@ async function boot() {
   if (!cloud.cloudEnabled) {
     store = localStore(setShifts);
     fillUser(null);
+    updateBottomDock(null, null);
     setTab('driver');
     show('main');
     updateModeNote();
@@ -853,7 +1074,7 @@ async function boot() {
     startInbox(cached);
     startMyTasks();
     startNotices(cached);
-    if (cached.role !== 'hr') startOdo(cached);
+    if (cached.role !== 'hr') { startOdo(cached); startOdoPhotosDriver(cached); }
     startMonthly(cached);
     startPush(cached);
     setTab(homeTab(cached.role));
@@ -874,6 +1095,7 @@ async function boot() {
     console.error(e);
     store = localStore(setShifts);
     fillUser(null);
+    updateBottomDock(null, null);
     setTab('driver');
     show('main');
     $('modeNote').textContent = T('⚠ Не вдалося підключитися до хмари — дані зберігаються на цьому пристрої.');

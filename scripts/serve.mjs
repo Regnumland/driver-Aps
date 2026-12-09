@@ -23,6 +23,7 @@ const MIME = {
   '.mp3': 'audio/mpeg',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
 };
 
 /* Service worker працює лише через HTTPS або localhost — localhost підходить. */

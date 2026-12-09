@@ -94,6 +94,31 @@ function loadImage(file) {
 
 export const isPhoto = (p) => typeof p === 'string' && p.startsWith('data:image/jpeg;base64,') && p.length <= MAX_PHOTO;
 
+export const MAX_ODO_PHOTO = 420000;
+export const isOdoPhoto = (p) => typeof p === 'string' && p.startsWith('data:image/jpeg;base64,') && p.length <= MAX_ODO_PHOTO;
+
+export async function compressOdoPhoto(file) {
+  if (!file || !/^image\//.test(file.type)) throw new Error(T('Вибери фото (JPG, PNG…).'));
+  const img = await loadImage(file);
+  const renderScaled = (maxEdge, qualities) => {
+    const scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    cv.getContext('2d').drawImage(img, 0, 0, w, h);
+    for (const q of qualities) {
+      const url = cv.toDataURL('image/jpeg', q);
+      if (url.length <= MAX_ODO_PHOTO) return url;
+    }
+    return null;
+  };
+  const out = renderScaled(1280, [0.82, 0.72, 0.62, 0.50]) || renderScaled(960, [0.62, 0.50]);
+  if (!out) throw new Error(T('Фото завелике. Спробуй інше.'));
+  return out;
+}
+
 // Кружечок: фото або перша літера
 export function setAvatar(node, name, photo) {
   const ok = isPhoto(photo);

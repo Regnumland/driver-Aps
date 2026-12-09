@@ -45,6 +45,8 @@ const P = {
   road: '<path d="M8 3 4 21M16 3l4 18M12 4v3M12 11v3M12 18v2"/>',
   wrench: '<path d="M14.5 4.2a5 5 0 0 0-4.2 6.6L4 17.1a2.1 2.1 0 0 0 3 3l6.3-6.3a5 5 0 0 0 6.6-4.2l-3 1.6-2.7-.4-.4-2.7z"/>',
   box: '<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9M8 5.3l8 4.4"/>',
+  more: '<circle cx="5" cy="12" r="1.6" class="f"/><circle cx="12" cy="12" r="1.6" class="f"/><circle cx="19" cy="12" r="1.6" class="f"/>',
+  pause: '<rect x="6.5" y="5" width="3.5" height="14" rx="1" class="f"/><rect x="14" y="5" width="3.5" height="14" rx="1" class="f"/>',
 };
 
 // Значки календаря однакового видимого розміру: viewBox щільно навколо малюнка (з однаковим полем).

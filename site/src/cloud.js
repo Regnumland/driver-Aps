@@ -351,6 +351,24 @@ export function watchAllMileage(from, to, cb, onError) {
   return () => { cancelled = true; stop?.(); };
 }
 
+// ---------- Фото одометра наприкінці місяця ----------
+// odoPhotos/{РРРР-ММ_carId} { month, car, plate, uid, driverName, km, photo, at, updatedAt }
+export function watchOdoPhotos(month, cb, onError) {
+  return watchWhenReady(() => {
+    const q = fb.query(fb.collection(db, 'odoPhotos'), fb.where('month', '==', month));
+    return fb.onSnapshot(q, (snap) => cb(snap.docs.map(fromDoc)), onError);
+  });
+}
+export async function putOdoPhoto(entry) {
+  await ready;
+  const { id, ...data } = entry;
+  return fb.setDoc(fb.doc(db, 'odoPhotos', id), { ...data, updatedAt: Date.now() });
+}
+export async function removeOdoPhoto(id) {
+  await ready;
+  return fb.deleteDoc(fb.doc(db, 'odoPhotos', id));
+}
+
 // ---------- Проєкти й календар ----------
 // projects/{pid} { name, members: [uid], names: {uid: ім'я}, color, createdAt, updatedAt }
 // events/{id}    { project, date: 'РРРР-ММ-ДД', time: 'ГГ:ХХ' | '', title, people|null, note, by, byName, createdAt, updatedAt }

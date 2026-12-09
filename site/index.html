@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#050b1f">
+  <meta name="theme-color" content="#03120a">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.2.10">
+  <meta name="app-version" content="0.2.18">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
+  <link rel="icon" href="icon.svg?v=3" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
   <meta name="apple-mobile-web-app-title" content="Driver-Aps">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -74,6 +74,8 @@
     <button id="menuBtn" class="menu-btn" type="button" aria-label="Відкрити меню"><i data-i="menu"></i></button>
     <h1 class="brand"><img src="icon.svg" alt="" width="44" height="44">Driver-Aps</h1>
     <h1 id="pageTitle" class="page-title"></h1>
+    <button id="topLivePill" class="top-live-pill" type="button" hidden><span class="tlp-dot"></span><span id="topLiveTime">00:00:00</span></button>
+    <button id="langQuickBtn" class="lang-quick-btn" type="button" aria-label="Мова" aria-haspopup="dialog" hidden><i data-i="globe"></i><span id="langQuickCode">UK</span></button>
     <button id="inboxBtn" class="inbox-btn" type="button" aria-label="Сповіщення" aria-haspopup="dialog" hidden>
       <i data-i="mail"></i>
       <span id="inboxBadge" class="inbox-badge" hidden></span>
@@ -165,8 +167,14 @@
     <div class="hero-name">Driver-Aps</div>
     <div class="hero-sub">Облік робочого часу водіїв</div>
   </div>
-  <label id="loginLangBox" class="login-lang" hidden><i data-i="globe"></i><select id="loginLang" aria-label="Мова / Language"></select></label>
-  <button id="loginInstall" class="btn install-link" type="button" hidden><i data-i="phone"></i> Встановити апку на телефон</button>
+  <div id="loginLangBox" class="login-lang-wrap" hidden>
+    <button id="loginLangBtn" class="login-lang-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Мова / Language">
+      <i data-i="globe"></i>
+      <span id="loginLangText">Українська</span>
+      <span class="ll-chev" aria-hidden="true">▾</span>
+    </button>
+    <div id="loginLangMenu" class="login-lang-menu" role="listbox" aria-label="Мова / Language" hidden></div>
+  </div>
   <section id="authView" class="card" hidden>
     <h2 class="center">Вхід</h2>
     <form id="authForm" novalidate>
@@ -179,6 +187,7 @@
     <button id="resetBtn" class="btn link" type="button">Забули пароль?</button>
     <p class="muted center small-text">Немає облікового запису? Попроси керівника додати тебе.</p>
   </section>
+  <button id="loginInstall" class="btn install-link" type="button" hidden><i data-i="phone"></i> Встановити апку на телефон</button>
   <p id="loginVer" class="ver muted center" hidden>Версія <span data-version></span></p>
 
 
@@ -303,22 +312,39 @@
         <div class="status" id="status">Не на зміні</div>
         <div class="timer" id="timer">00:00:00</div>
         <div class="sub" id="sub">&nbsp;</div>
-        <!-- Вид роботи: вибір перед «Почати роботу», під час зміни — перемикання одним натиском -->
-        <div id="wkBox" class="wk-box" hidden>
-          <div id="wkLabel" class="wk-label">Що робиш?</div>
-          <div id="wkList" class="wk" role="radiogroup" aria-label="Вид роботи"></div>
+        <div class="stats now-stats">
+          <div class="stat"><span>Сьогодні</span><b id="sToday">0 год 00 хв</b></div>
+          <div class="stat"><span>Цей тиждень</span><b id="sWeek">0 год 00 хв</b></div>
+          <div class="stat"><span>Цей місяць</span><b id="sMonth">0 год 00 хв</b></div>
         </div>
-        <button id="mainBtn" class="btn big start"><i data-i="play"></i> Почати роботу</button>
-        <button id="breakBtn" class="btn secondary" hidden><i data-i="coffee"></i> Перерва</button>
+        <div id="nowScrim" class="now-scrim" hidden></div>
+        <div id="nowControls" class="now-controls">
+          <button id="nowMorphHint" class="now-morph-hint" type="button">Натисни, щоб почати зміну</button>
+          <div class="now-morph-box">
+            <button id="nowMorphBtn" class="now-morph-btn" type="button" aria-expanded="false">
+              <span class="now-morph-left">
+                <span id="nowMorphDot" class="now-morph-dot ready"></span>
+                <span id="nowMorphText">Почати роботу</span>
+              </span>
+              <span class="now-morph-chev" aria-hidden="true">⌃</span>
+            </button>
+            <div class="now-morph-inner">
+              <!-- Вид роботи: вибір перед «Почати роботу», під час зміни — перемикання одним натиском -->
+              <div id="wkBox" class="wk-box" hidden>
+                <div id="wkLabel" class="wk-label">Що робиш?</div>
+                <div id="wkList" class="wk" role="radiogroup" aria-label="Вид роботи"></div>
+              </div>
+              <div class="now-actions">
+                <button id="mainBtn" class="btn big start"><i data-i="play"></i> Почати роботу</button>
+                <button id="breakBtn" class="btn secondary" hidden><i data-i="coffee"></i> Перерва</button>
+              </div>
+            </div>
+          </div>
+        </div>
         <div id="wkDay" class="wk-day" hidden></div>
         <div id="monthRemind" class="month-remind" aria-live="polite" hidden></div>
         <button id="odoRemind" class="odo-remind" type="button" hidden><i data-i="gauge"></i><span>Впиши кілометраж за сьогодні</span><b>Вписати ›</b></button>
-      </section>
-
-      <section class="stats">
-        <div class="stat"><span>Сьогодні</span><b id="sToday">0 год 00 хв</b></div>
-        <div class="stat"><span>Цей тиждень</span><b id="sWeek">0 год 00 хв</b></div>
-        <div class="stat"><span>Цей місяць</span><b id="sMonth">0 год 00 хв</b></div>
+        <button id="odoPhotoRemind" class="odo-remind odo-photo-remind" type="button" hidden><i data-i="camera"></i><span>Фото одометра за кінець місяця</span><b>Зробити ›</b></button>
       </section>
 
       <!-- Розділи: «Завдання» і «Історія змін» — натиснув плитку, відкрився лише цей розділ -->
@@ -475,6 +501,7 @@
         <p id="odoMsg" class="msg"></p>
         <p id="odoDone" class="odo-done" hidden><i data-i="checkCircle"></i> Сьогодні вже записано</p>
         <button id="odoOther" class="btn link" type="button">+ Запис за інший день</button>
+        <button id="odoPhotoOpenBtn" class="btn secondary odo-photo-open" type="button"><i data-i="camera"></i> Фото одометра за місяць</button>
       </section>
 
       <section class="card km-month">
@@ -536,11 +563,29 @@
     <!-- Проєкти (керівник): які водії працюють на якому проєкті -->
     <!-- Машини (керівник): документи, ТО, хто їздить -->
     <div id="carsView" hidden>
+      <div id="carsSubTabs" class="seg cars-sub-tabs" role="tablist">
+        <button id="carsTabList" class="on" type="button" role="tab" aria-selected="true">Машини</button>
+        <button id="carsTabPhotos" type="button" role="tab" aria-selected="false">Фото одометрів</button>
+      </div>
       <button id="carAdd" class="btn big start add" type="button"><i data-i="plus"></i> Додати машину</button>
       <div id="carFilter" class="cal-chips car-filter"></div>
       <ul id="carList" class="drivers car-list"></ul>
       <p id="carEmpty" class="muted center empty" hidden><span class="empty-ico"><i data-i="car"></i></span><span>Ще немає жодної машини. Додай першу — номер, модель, водія і проєкт.</span></p>
       <p id="carErr" class="err center"></p>
+      <div id="carPhotosPanel" hidden>
+        <div class="cp-head">
+          <div class="cp-nav">
+            <button id="cpPrev" class="btn small" type="button" aria-label="Попередній місяць">‹</button>
+            <b id="cpMonthLabel"></b>
+            <button id="cpNext" class="btn small" type="button" aria-label="Наступний місяць">›</button>
+          </div>
+          <span id="cpSummary" class="muted small-text"></span>
+          <button id="cpZipBtn" class="btn small start" type="button" disabled><i data-i="download"></i> Скачати ZIP</button>
+        </div>
+        <ul id="cpGrid" class="cp-grid"></ul>
+        <p id="cpEmpty" class="muted center empty" hidden><span class="empty-ico"><i data-i="camera"></i></span><span>Ще немає машин у парку.</span></p>
+        <p id="cpErr" class="err center"></p>
+      </div>
     </div>
 
     <div id="projectsView" hidden>
@@ -743,7 +788,7 @@
       <section class="card acc">
         <h2 class="acc-h" role="button" tabindex="0" aria-expanded="false"><i data-i="sliders"></i><span>Зручність</span><span class="acc-chev">›</span></h2>
         <label class="toggle">
-          <span><b>Підтвердження перед «Закінчити роботу»</b><small>Захист від випадкового натискання</small></span>
+          <span><b>Підтвердження для «Закінчити» і «Перерва»</b><small>Захист від випадкового натискання</small></span>
           <input type="checkbox" id="pConfirm">
         </label>
         <div class="field-label">Тема</div>
@@ -1295,6 +1340,102 @@
     <div class="wk-toast-txt"><b id="wkToastText"></b><small id="wkToastSub"></small></div>
     <button id="wkUndo" class="btn small" type="button"><i data-i="undo"></i> Скасувати</button>
   </div>
+
+  <!-- One UI Now Bar: живий міні-бар активної зміни на інших вкладках (телефон) -->
+  <div id="nowBar" class="now-bar" role="region" aria-label="Мій час" hidden>
+    <button id="nowBarOpen" class="now-bar-left" type="button">
+      <span id="nowBarDisc" class="now-bar-disc"><i data-i="clock"></i></span>
+      <span class="now-bar-info">
+        <b id="nowBarTime">00:00:00</b>
+        <small id="nowBarSub"></small>
+        <span class="now-bar-track"><i></i></span>
+      </span>
+    </button>
+    <span class="now-bar-ctrls">
+      <button id="nowBarBreak" class="now-round-btn" type="button" aria-label="Перерва"><i data-i="pause"></i></button>
+      <button id="nowBarStop" class="now-round-btn stop" type="button" aria-label="Закінчити роботу"><i data-i="stop"></i></button>
+    </span>
+  </div>
+
+  <!-- Android One UI плаваюча нижня панель (телефон) -->
+  <nav id="bottomDock" class="bottom-dock" aria-label="Меню" hidden>
+    <button type="button" data-dock="today" hidden><i data-i="pulse"></i><span>Сьогодні</span></button>
+    <button type="button" data-dock="driver" class="on"><i data-i="clock"></i><span>Мій час</span></button>
+    <button type="button" data-dock="tasks" hidden><i data-i="userCheck"></i><span>Завдання</span><span id="dockTaskBadge" class="dock-badge" hidden></span></button>
+    <button type="button" data-dock="manager" hidden><i data-i="users"></i><span>Персонал</span></button>
+    <button type="button" data-dock="mileage"><i data-i="gauge"></i><span>Пробіг</span></button>
+    <button type="button" data-dock="calendar" hidden><i data-i="calendar"></i><span>Календар</span></button>
+    <button type="button" data-dock="reports" hidden><i data-i="sheet"></i><span>Excel</span></button>
+    <button type="button" data-dock="projects" hidden><i data-i="folder"></i><span>Проєкти</span></button>
+    <button type="button" data-dock="settings" hidden><i data-i="sliders"></i><span>Налаштування</span></button>
+    <button type="button" data-dock="more"><i data-i="more"></i><span>Меню</span></button>
+  </nav>
+
+  <!-- Шторка «Меню» / «Ще» (телефон) -->
+  <dialog id="moreSheet" class="add-sheet more-sheet">
+    <div class="add-grip"></div>
+    <div class="row"><h3>Меню</h3><button id="moreClose" class="btn small" type="button" aria-label="Закрити">✕</button></div>
+    <div class="more-user">
+      <div class="avatar" id="moreAvatar"></div>
+      <div class="more-who">
+        <b id="moreName"></b>
+        <span id="moreRole" class="muted"></span>
+        <small id="moreEmail" class="muted"></small>
+      </div>
+    </div>
+    <div id="moreList" class="more-list"></div>
+    <button id="moreLogout" class="btn secondary link-danger" type="button">Вийти</button>
+    <p class="ver muted center">Версія <span data-version></span></p>
+  </dialog>
+
+  <!-- Швидкий вибір мови -->
+  <dialog id="langSheet" class="add-sheet lang-sheet">
+    <div class="add-grip"></div>
+    <div class="row"><h3>Мова</h3><button id="langSheetClose" class="btn small" type="button" aria-label="Закрити">✕</button></div>
+    <div id="langSheetList" class="lang-list" role="radiogroup" aria-label="Мова"></div>
+  </dialog>
+
+  <!-- Підтвердження дії (Закінчити роботу / Перерва) -->
+  <dialog id="confirmDlg" class="confirm-dlg">
+    <div class="add-grip"></div>
+    <h3 id="confirmTitle">Ви впевнені?</h3>
+    <p id="confirmMsg" class="muted"></p>
+    <div class="confirm-actions">
+      <button id="confirmCancel" class="btn secondary" type="button">Скасувати</button>
+      <button id="confirmOk" class="btn" type="button">Підтвердити</button>
+    </div>
+  </dialog>
+
+  <!-- Здача фото спідометра (водій) -->
+  <dialog id="odoPhotoDlg" class="odo-photo-dlg">
+    <form id="odoPhotoForm" novalidate>
+      <div class="add-grip"></div>
+      <div class="row"><h3 class="ih"><i data-i="camera"></i> Фото спідометра</h3><span id="odoPhotoMonth" class="muted small-text"></span></div>
+      <div id="odoPhotoCarBox" class="odo-cars" hidden>
+        <div class="field-label">Машина</div>
+        <div id="odoPhotoCars" class="car-chips"></div>
+      </div>
+      <p id="odoPhotoDoneBadge" class="ms-note" hidden></p>
+      <input id="odoPhotoFile" type="file" accept="image/*" capture="environment" hidden>
+      <button id="odoPhotoPick" class="btn start op-pick" type="button"><i data-i="camera"></i> Зробити фото</button>
+      <img id="odoPhotoPreview" class="op-preview" alt="" hidden>
+      <label>Пробіг, км (необов'язково) <input id="odoPhotoKm" type="text" inputmode="numeric" autocomplete="off" placeholder="напр. 184520"></label>
+      <p id="odoPhotoErr" class="err"></p>
+      <div class="row"><span></span><span><button id="odoPhotoCancel" class="btn small" type="button">Скасувати</button> <button id="odoPhotoSave" class="btn small start" type="submit">Надіслати</button></span></div>
+    </form>
+  </dialog>
+
+  <!-- Перегляд фото спідометра (керівник) -->
+  <dialog id="opvDlg" class="opv-dlg">
+    <div class="add-grip"></div>
+    <div class="row"><div id="opvPlate" class="opv-head"></div><button id="opvClose" class="btn small" type="button" aria-label="Закрити">✕</button></div>
+    <img id="opvImg" class="opv-img" alt="">
+    <p id="opvMeta" class="muted small-text opv-meta"></p>
+    <div class="row">
+      <button id="opvDelete" class="btn small danger" type="button">Видалити</button>
+      <button id="opvDownload" class="btn small start" type="button"><i data-i="download"></i> Завантажити</button>
+    </div>
+  </dialog>
 
   <script type="module" src="src/app.js"></script>
 </body>

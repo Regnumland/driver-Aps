@@ -161,14 +161,16 @@ function crc32(bytes) {
   return (c ^ 0xFFFFFFFF) >>> 0;
 }
 
-function zip(files) {
+export function buildZip(files) {
   const enc = new TextEncoder();
   const parts = [], central = [];
   let offset = 0;
   // Фіксована дата у форматі DOS (1.1.2024 00:00), щоб файл не залежав від часу
   const dosTime = 0, dosDate = ((2024 - 1980) << 9) | (1 << 5) | 1;
-  for (const [name, text] of files) {
-    const nameB = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+  for (const [name, content] of files) {
+    const nameB = enc.encode(name);
+    const data = content instanceof Uint8Array ? content : enc.encode(content);
+    const crc = crc32(data);
     const local = new DataView(new ArrayBuffer(30));
     local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true);
     local.setUint16(8, 0, true); local.setUint16(10, dosTime, true); local.setUint16(12, dosDate, true);
@@ -193,9 +195,18 @@ function zip(files) {
   for (const b of all) { out.set(b, p); p += b.length; }
   return out;
 }
+const zip = buildZip;
 
 export function downloadXlsx(bytes, filename) {
   const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+export function downloadZip(bytes, filename) {
+  const blob = new Blob([bytes], { type: 'application/zip' });
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: filename });
   document.body.append(a); a.click(); a.remove();

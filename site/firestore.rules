@@ -265,6 +265,28 @@ service cloud.firestore {
       allow delete: if isActive() && resource.data.uid == request.auth.uid;
     }
 
+    // Фото одометра наприкінці місяця (1 документ на машину на місяць: РРРР-ММ_carId)
+    function validOdoPhoto(d) {
+      return d.keys().hasOnly(['month', 'car', 'plate', 'uid', 'driverName', 'km', 'photo', 'at', 'updatedAt'])
+        && d.month is string && d.month.matches('^[0-9]{4}-[0-9]{2}$')
+        && d.car is string && d.car.size() > 0 && d.car.size() <= 64
+        && d.plate is string && d.plate.size() > 0 && d.plate.size() <= 16
+        && d.uid == request.auth.uid
+        && d.driverName is string && d.driverName.size() <= 80
+        && (d.km == null || (d.km is number && d.km >= 0 && d.km < 10000000))
+        && d.photo is string && d.photo.matches('^data:image/jpeg;base64,.*') && d.photo.size() <= 450000
+        && d.at is number
+        && d.updatedAt is number;
+    }
+
+    match /odoPhotos/{id} {
+      allow read: if isActive();
+      allow create: if isActive() && validOdoPhoto(request.resource.data);
+      allow update: if isActive() && validOdoPhoto(request.resource.data)
+        && (resource.data.uid == request.auth.uid || isManager() || isLead());
+      allow delete: if isManager() || (isActive() && resource.data.uid == request.auth.uid);
+    }
+
     match /shifts/{id} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isManager() || leadOfUser(resource.data.uid));
       allow create: if isActive() && validShift(request.resource.data) && freshShift(request.resource.data)
