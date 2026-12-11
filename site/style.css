@@ -53,7 +53,7 @@ h3 { margin: 0 0 12px; }
 }
 .btn:active { transform: scale(.98); }
 .btn.big { width: 100%; font-size: 20px; padding: 20px; }
-.btn.start { background: var(--accent); color: #fff; box-shadow: 0 6px 20px rgba(59,130,246,.35); }
+.btn.start { background: var(--accent); color: #fff; box-shadow: none; }
 .btn.stop { background: var(--red); color: #fff; }
 .btn.secondary { width: 100%; margin-top: 10px; }
 .btn.secondary.active { background: var(--amber); color: #451a03; }
@@ -146,7 +146,7 @@ dialog input {
 
 /* Екран входу: великий логотип */
 .hero { text-align: center; margin: 32px 0 20px; }
-.hero img { width: 132px; height: 132px; border-radius: 30px; box-shadow: 0 12px 36px rgba(59,130,246,.35); }
+.hero img { width: 132px; height: 132px; border-radius: 30px; box-shadow: none; }
 .hero-name { font-size: 30px; font-weight: 800; margin-top: 14px; letter-spacing: .01em; }
 .hero-sub { color: var(--muted); font-size: 15px; margin-top: 2px; }
 body.auth .top { display: none; }
@@ -682,7 +682,7 @@ svg.i .f { fill: currentColor; stroke: none; }
 .side-nav .ico {
   display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex: none;
   color: #fff; background: linear-gradient(140deg, var(--t1), var(--t2));
-  box-shadow: 0 4px 12px -4px var(--t2), inset 0 1px 0 rgba(255,255,255,.25);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
 }
 .side-nav .ico svg.i { width: 19px; height: 19px; vertical-align: 0; }
 .side-nav [data-tab=today]    { --t1: #34d399; --t2: #059669; }
@@ -692,7 +692,7 @@ svg.i .f { fill: currentColor; stroke: none; }
 .side-nav [data-tab=manager]  { --t1: #fbbf24; --t2: #d97706; }
 .side-nav [data-tab=projects] { --t1: #a78bfa; --t2: #7c3aed; }
 .side-nav [data-tab=settings] { --t1: #94a3b8; --t2: #475569; }
-.side-nav button.on .ico { box-shadow: 0 0 0 2px rgba(255,255,255,.85), 0 4px 12px -4px var(--t2); }
+.side-nav button.on .ico { box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
 
 /* Сповіщення: іконка в кольоровому кружечку */
 .ii-ico {
@@ -709,7 +709,7 @@ svg.i .f { fill: currentColor; stroke: none; }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 420px; margin: 32px auto; }
 .empty-ico {
   display: grid; place-items: center; width: 72px; height: 72px; border-radius: 22px; color: #fff;
-  background: linear-gradient(140deg, #a78bfa, #7c3aed); box-shadow: 0 12px 30px -10px #7c3aed;
+  background: linear-gradient(140deg, #a78bfa, #7c3aed); box-shadow: none;
 }
 .empty-ico svg.i { width: 36px; height: 36px; vertical-align: 0; }
 
@@ -844,7 +844,7 @@ html.big-text .nt-text { font-size: 19px; }
 .p-tabs button.on { border-color: var(--t2); background: linear-gradient(90deg, color-mix(in srgb, var(--t2) 22%, transparent), transparent 70%), var(--card); }
 .pt-ico {
   display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; flex: none; color: #fff;
-  background: linear-gradient(140deg, var(--t1), var(--t2)); box-shadow: 0 6px 16px -6px var(--t2), inset 0 1px 0 rgba(255,255,255,.25);
+  background: linear-gradient(140deg, var(--t1), var(--t2)); box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
 }
 .pt-ico svg.i { width: 24px; height: 24px; vertical-align: 0; }
 .pt-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
@@ -1110,8 +1110,8 @@ html.theme-light {
   color-scheme: light;
 }
 html.theme-light .card, html.theme-light .stat, html.theme-light dialog { box-shadow: 0 1px 3px rgba(15,23,42,.08); }
-html.theme-light .hero img { box-shadow: 0 10px 28px rgba(37,99,235,.25); }
-html.theme-light .btn.start { box-shadow: 0 6px 16px rgba(37,99,235,.25); }
+html.theme-light .hero img { box-shadow: none; }
+html.theme-light .btn.start { box-shadow: none; }
 html.theme-light .seg { background: #e7edf6; }
 html.theme-light .scrim { background: rgba(15,23,42,.35); }
 html.theme-light .side-nav button:hover { background: rgba(37,99,235,.08); }
@@ -1156,7 +1156,7 @@ html.theme-light .ev-time { color: color-mix(in srgb, var(--c) 62%, #000); }
 .mr-ico { flex: none; }
 /* Значок повтору — фіолетова плитка, як інші кольорові значки апки */
 .rep-tile { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex: none; color: #fff;
-  background: linear-gradient(140deg, #a78bfa, #7c3aed); box-shadow: 0 5px 14px -6px #7c3aed, inset 0 1px 0 rgba(255,255,255,.25); }
+  background: linear-gradient(140deg, #a78bfa, #7c3aed); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
 .rep-tile svg.i { width: 20px; height: 20px; vertical-align: 0; }
 h3 .rep-tile { margin-right: 4px; }
 .ev-rep { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 2px 9px 2px 6px; border-radius: 999px;
@@ -1241,7 +1241,7 @@ html.theme-light .del-list li.keep svg.i { color: #059669; }
 .del-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .del-acts .btn { min-height: 50px; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .del-acts .btn svg.i { width: 18px; height: 18px; }
-.btn.del-go { background: linear-gradient(135deg, #f87171, #e5484d); color: #fff; border: 0; font-weight: 800; }
+.btn.del-go { background: #e5484d; color: #fff; border: 0; font-weight: 800; }
 .btn.del-go:disabled { opacity: .6; }
 
 .gone-box { padding: 0 !important; overflow: hidden; }
@@ -1271,11 +1271,12 @@ html.theme-light .del-list li.keep svg.i { color: #059669; }
   background: rgba(12, 20, 30, .96); color: #fff; border: 1px solid rgba(52, 211, 153, .3); box-shadow: 0 20px 40px -12px rgba(0, 0, 0, .8);
   cursor: pointer; animation: wk-in .2s ease-out; }
 .people-toast[hidden] { display: none; }
-.pt-ico { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(31, 199, 106, .2); color: #34d399; flex: none; }
-.pt-ico svg.i { width: 18px; height: 18px; }
-.pt-txt { min-width: 0; display: flex; flex-direction: column; }
-.pt-txt b { font-size: 14px; overflow-wrap: anywhere; }
-.pt-txt small { color: #a7f3d0; font-size: 12.5px; }
+/* лише всередині повідомлення: .pt-ico / .pt-txt є й на плитках «Мій час» (p-tabs) */
+.people-toast .pt-ico { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(31, 199, 106, .2); color: #34d399; flex: none; }
+.people-toast .pt-ico svg.i { width: 18px; height: 18px; }
+.people-toast .pt-txt { min-width: 0; display: flex; flex-direction: column; }
+.people-toast .pt-txt b { font-size: 14px; overflow-wrap: anywhere; }
+.people-toast .pt-txt small { color: #a7f3d0; font-size: 12.5px; margin-top: 0; }
 @media (min-width: 900px) { .people-toast { bottom: 24px; } }
 
 .d-kind { margin: 4px 0 6px; }
@@ -1297,10 +1298,10 @@ html.theme-light .del-list li.keep svg.i { color: #059669; }
 .st-gone { --sc: #94a3b8; --sc2: #cbd5e1; }
 html.theme-light .st-active { --sc2: #15803d; } html.theme-light .st-idle { --sc: #eab308; --sc2: #a16207; }
 html.theme-light .st-broken { --sc2: #b91c1c; } html.theme-light .st-gone { --sc: #64748b; --sc2: #475569; }
-.st-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sc); box-shadow: 0 0 10px var(--sc); flex: none; }
+.st-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sc); box-shadow: none; flex: none; }
 .st-gone .st-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--sc); }
 .car.car-st { position: relative; overflow: hidden; }
-.car.car-st::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--sc); box-shadow: 0 0 14px var(--sc); }
+.car.car-st::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--sc); box-shadow: none; }
 .car.st-gone { opacity: .85; }
 .st-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 8px; }
 .st-pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 700;
@@ -1315,7 +1316,7 @@ html.theme-light .st-broken { --sc2: #b91c1c; } html.theme-light .st-gone { --sc
   border-radius: 999px; font: inherit; color: var(--text); cursor: pointer;
   background: color-mix(in srgb, var(--sc) 9%, transparent); border: 1px solid color-mix(in srgb, var(--sc) 38%, transparent); }
 .st-sum > button.on { background: color-mix(in srgb, var(--sc) 24%, transparent); border-color: var(--sc); box-shadow: 0 0 0 1px var(--sc) inset; }
-.st-sum > button .st-dot { width: 7px; height: 7px; box-shadow: 0 0 7px var(--sc); }
+.st-sum > button .st-dot { width: 7px; height: 7px; box-shadow: none; }
 .st-sum > button b { font-size: 13.5px; font-weight: 800; }
 .st-sum > button small { font-size: 11.5px; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Вікно машини: вибір статусу й історія */
@@ -1338,7 +1339,7 @@ html.theme-light .st-broken { --sc2: #b91c1c; } html.theme-light .st-gone { --sc
 .td-cars button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; padding: 3px 9px 3px 8px; border-radius: 999px;
   font: inherit; font-weight: 800; font-size: 15px; color: var(--text); cursor: pointer;
   background: color-mix(in srgb, var(--sc) 13%, transparent); border: 1px solid color-mix(in srgb, var(--sc) 45%, transparent); }
-.td-cars .st-dot { width: 9px; height: 9px; box-shadow: 0 0 8px var(--sc); }
+.td-cars .st-dot { width: 9px; height: 9px; box-shadow: none; }
 
 /* Телефон: шапка — значок і назва апки ліворуч, кнопки праворуч */
 @media (max-width: 899px) {
