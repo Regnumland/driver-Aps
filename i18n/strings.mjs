@@ -476,9 +476,6 @@ export const STRINGS = [
   ["Перерви", "Перерывы", "Przerwy", "Breaks"],
   ["Робочий час", "Рабочее время", "Czas pracy", "Working time"],
   ["Годин (число)", "Часов (число)", "Godzin (liczba)", "Hours (number)"],
-  ["Нотатка / маршрут", "Заметка / маршрут", "Notatka / trasa", "Note / route"],
-  ["(зміна триває)", "(смена продолжается)", "(zmiana trwa)", "(shift in progress)"],
-  ["(у періоді {0} з {1})", "(в периоде {0} из {1})", "(w okresie {0} z {1})", "({0} of {1} in the period)"],
   ["Разом", "Итого", "Razem", "Total"],
   ["Разом ({0})", "Итого ({0})", "Razem ({0})", "Total ({0})"],
   ["Разом, км", "Итого, км", "Razem, km", "Total, km"],
@@ -705,8 +702,6 @@ export const STRINGS = [
 
   // ---------- Зміни: що водій може виправити сам ----------
   ["Змінено водієм · {0}, {1}", "Изменено водителем · {0}, {1}", "Zmienione przez kierowcę · {0}, {1}", "Changed by driver · {0}, {1}"],
-  ["(змінено водієм)", "(изменено водителем)", "(zmienione przez kierowcę)", "(changed by driver)"],
-  ["(виправив керівник: {0})", "(исправил руководитель: {0})", "(poprawił kierownik: {0})", "(fixed by manager: {0})"],
   ["Старіші зміни виправляє керівник. Якщо тут помилка — напиши йому.", "Старые смены исправляет руководитель. Если здесь ошибка — напиши ему.", "Starsze zmiany poprawia kierownik. Jeśli jest tu błąd — napisz do niego.", "Older shifts are fixed by your manager. If something is wrong here, let them know."],
   ["Якщо змінити час, біля зміни буде позначка «змінено водієм» — її бачить керівник.", "Если изменить время, у смены будет отметка «изменено водителем» — её видит руководитель.", "Jeśli zmienisz czas, przy zmianie pojawi się znacznik „zmienione przez kierowcę” — widzi go kierownik.", "If you change the time, the shift gets a \"changed by driver\" mark that your manager can see."],
 
@@ -873,7 +868,7 @@ export const STRINGS = [
   ["За цей період немає даних.", "За этот период нет данных.", "Brak danych za ten okres.", "No data for this period."],
   ["…і ще {0} рядків — у файлі Excel.", "…и ещё {0} строк — в файле Excel.", "…i jeszcze {0} wierszy — w pliku Excel.", "…and {0} more rows in the Excel file."],
   ["Завантажити Excel", "Скачать Excel", "Pobierz Excel", "Download Excel"],
-  ["У файлі: Підсумок · Щоденний звіт (кожен день: години, кілометраж, машина, вихідні, свята) · Табель годин · Пробіг по днях · Кілометраж зранку · Заправки · Усі зміни · Табель кожного працівника", "В файле: Итог · Ежедневный отчёт (каждый день: часы, километраж, машина, выходные, праздники) · Табель часов · Пробег по дням · Километраж утром · Заправки · Все смены · Табель каждого работника", "W pliku: Podsumowanie · Raport dzienny (każdy dzień: godziny, przebieg, auto, dni wolne, święta) · Ewidencja godzin · Przebieg po dniach · Licznik rano · Tankowania · Wszystkie zmiany · Ewidencja każdego pracownika", "In the file: Summary · Daily report (each day: hours, mileage, car, days off, holidays) · Hours timesheet · Distance by day · Morning odometer · Refuelling · All shifts · Timesheet for each person"],
+  ["У файлі: Підсумок · Щоденний звіт (кожен день: години, кілометраж, машина, вихідні, свята) · Табель годин · Пробіг по днях · Кілометраж зранку · Заправки · Табель кожного працівника", "В файле: Итог · Ежедневный отчёт (каждый день: часы, километраж, машина, выходные, праздники) · Табель часов · Пробег по дням · Километраж утром · Заправки · Табель каждого работника", "W pliku: Podsumowanie · Raport dzienny (każdy dzień: godziny, przebieg, auto, dni wolne, święta) · Ewidencja godzin · Przebieg po dniach · Licznik rano · Tankowania · Ewidencja każdego pracownika", "In the file: Summary · Daily report (each day: hours, mileage, car, days off, holidays) · Hours timesheet · Distance by day · Morning odometer · Refuelling · Timesheet for each person"],
   ["Днів", "Дней", "Dni", "Days"],
   ["Годин", "Часов", "Godzin", "Hours"],
   ["Км", "Км", "Km", "Km"],
@@ -1044,6 +1039,8 @@ export const STRINGS = [
   ["Доступ: {0}", "Доступ: {0}", "Dostęp: {0}", "Access: {0}"],
   ["· керівник проєкту", "· руководитель проекта", "· kierownik projektu", "· project manager"],
   ["Скопійовано", "Скопировано", "Skopiowano", "Copied"],
+  ["Заправка, л", "Заправка, л", "Tankowanie, l", "Fuel, l"],
+  ["Сума заправки", "Сумма заправки", "Kwota tankowania", "Fuel cost"],
   ["Натисни — скопіювати номер", "Нажми — скопировать номер", "Kliknij — skopiuj numer", "Tap to copy the plate"],
   // ---------- Видалити з апки / повернути / водій ↔ працівник (0.2.20) ----------
   ["Людина працює й у проєкті іншого керівника — видалити її може адміністратор.", "Человек работает и в проекте другого руководителя — удалить его может администратор.", "Ta osoba pracuje też w projekcie innego kierownika — usunąć ją może administrator.", "This person also works in another manager's project — only the administrator can delete them."],

@@ -1,10 +1,10 @@
 // Звіт Excel (вкладка «Excel»): усі водії / проєкт / одна людина за період.
-import { breakMs, workMs, workInRange, startOfDay } from './time.js';
+import { breakMs, workInRange, startOfDay } from './time.js';
 import { summarizeByDriver } from './report.js';
 import { buildXlsx, downloadXlsx } from './xlsx.js';
 import { drivenByDay, kmForDriver } from './mileage-calc.js';
 import { dailyReport, projectsOf, latin, timesheet, latinName, hoursText, segText, typeTotalLines } from './daily-calc.js';
-import { workByType, addTimes, reportTypes, typeLookup, sortByType } from './work-calc.js';
+import { addTimes, reportTypes } from './work-calc.js';
 export { latin };
 import { T, LOCALE } from './i18n.js';
 
@@ -14,50 +14,9 @@ const ddmm = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit' 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const isoDay = (ms) => { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 
-const hhmm = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
 const slug = (t) => latin(t).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'zvit';
 
 // ---------- Аркуші ----------
-// range = [from, to) — для звіту за період: робочий час лише в межах періоду
-// kinds = { types, cols } — види роботи (колонка «Вид роботи»), якщо їх щонайменше два
-function shiftsSheet(shifts, names, now, range, kinds = null) {
-  const withDriver = !!names;
-  const look = kinds ? typeLookup(kinds.types, shifts) : null;
-  const kindText = (s) => sortByType([...workByType(s, kinds.types, range ? range[0] : -Infinity, range ? range[1] : Infinity, now)]
-    .filter(([, ms]) => ms >= 60000), kinds.types).map(([id, ms]) => `${look.get(id)?.name || T('Інше')} ${hhmm(ms)}`).join(' · ');
-  const columns = [
-    ...(withDriver ? [{ header: T('Водій'), width: 24, type: 'text' }] : []),
-    { header: T('Дата'), width: 12, type: 'date' },
-    { header: T('День тижня'), width: 13, type: 'text' },
-    { header: T('Початок'), width: 10, type: 'time' },
-    { header: T('Кінець'), width: 10, type: 'time' },
-    { header: T('Перерви'), width: 10, type: 'duration' },
-    { header: T('Робочий час'), width: 13, type: 'duration' },
-    { header: T('Годин (число)'), width: 13, type: 'hours' },
-    ...(kinds ? [{ header: T('Вид роботи'), width: 30, type: 'wrap' }] : []),
-    { header: T('Нотатка / маршрут'), width: 40, type: 'wrap' },
-  ];
-  const sorted = [...shifts].sort((a, b) => (withDriver ? (names.get(a.uid) || '').localeCompare(names.get(b.uid) || '', 'uk') : 0) || a.start - b.start);
-  const rows = sorted.map((s) => {
-    const full = workMs(s, now);
-    const part = range ? workInRange(s, range[0], range[1], now) : full;
-    const notes = [
-      s.end == null ? T('(зміна триває)') : '',
-      part !== full ? T('(у періоді {0} з {1})', hhmm(part), hhmm(full)) : '',
-      s.driverEditedAt ? T('(змінено водієм)') : '',
-      s.editedBy ? T('(виправив керівник: {0})', s.editedByName || '—') : '',
-      s.note || '',
-    ].filter(Boolean).join(' ');
-    return [
-      ...(withDriver ? [names.get(s.uid) || s.driverName || ''] : []),
-      s.start, cap(wdFmt.format(s.start)), s.start, s.end ?? null,
-      breakMs(s, now), part, part, ...(kinds ? [kindText(s)] : []), notes,
-    ];
-  });
-  const o = withDriver ? 1 : 0;
-  return { name: T('Зміни'), columns, rows, total: { label: T('Разом'), sum: [o + 4, o + 5, o + 6] } };
-}
-
 // ---------- Звіти ----------
 // Усі водії за період [from, to): підсумок, щоденний звіт, табель по днях, кілометраж, усі зміни.
 // extra = { projects, events, holidays, project } — project (необов'язково) — лише люди цього проєкту
@@ -204,21 +163,38 @@ export function exportTeam(shifts, users, from, to, periodLabel, mileage = [], e
       total: { label: T('Разом'), sum: [4, 5] },
     });
   }
-  sheets.push(shiftsSheet(inRange, names, now, [from, to], k ? { types, cols: tcols } : null));
   // Табель кожного працівника — як пишуть водії: дата, відрізки «від–до» з описом, години за день, усього, підпис
   const people = rowsAll.filter((r) => r.shifts.length).slice(0, 60);
-  sheets.push(...people.map((r) => timesheetSheet(r, inRange.filter((s) => s.uid === r.uid), from, to, now, people.length === 1, k ? types : null)));
+  sheets.push(...people.map((r) => timesheetSheet(r, inRange.filter((s) => s.uid === r.uid), from, to, now, people.length === 1, k ? types : null,
+    fuel.filter((e) => e.uid === r.uid))));
   const who = only ? slug(rowsAll[0]?.name || 'vodii') : project ? slug(project.name) : 'vodii';
   downloadXlsx(buildXlsx(sheets), `Driver-Aps_${who}_${isoDay(from)}_${isoDay(to - 1)}.xlsx`);
 }
 
-// types — види роботи (колонка «Вид роботи» і «з них …» під підсумком), якщо їх щонайменше два
-function timesheetSheet(r, shifts, from, to, now, single, types = null) {
+// types — види роботи (колонка «Вид роботи» і «з них …» під підсумком), якщо їх щонайменше два;
+// fuels — заправки людини за період: «Заправка, л» і «Сума» в рядку того дня (день без змін — окремим рядком)
+function timesheetSheet(r, shifts, from, to, now, single, types = null, fuels = []) {
   const ts = timesheet(shifts, from, to, now, types);
-  const rows = [];
-  for (const d of ts.days) {
-    d.segs.forEach((g, i) => rows.push([i ? null : d.day, segTime(g), ...(types ? [g.tn || '', g.memo] : [g.note]), i === d.segs.length - 1 ? d.ms : null]));
+  const byDay = new Map();
+  for (const e of fuels) {
+    const d = +startOfDay(new Date(e.at));
+    const x = byDay.get(d) || { l: 0, sum: 0 };
+    x.l += Number(e.liters) || 0; x.sum += Number(e.amount) || 0;
+    byDay.set(d, x);
   }
+  const withFuel = byDay.size > 0;
+  const fuelCells = (day) => (withFuel ? [byDay.get(day)?.l || null, byDay.get(day)?.sum || null] : []);
+  const rows = [];
+  const days = [...ts.days.map((d) => ({ day: d.day, d })), ...[...byDay.keys()].filter((day) => !ts.days.some((d) => d.day === day)).map((day) => ({ day }))]
+    .sort((a, b) => a.day - b.day);
+  for (const { day, d } of days) {
+    if (!d) { rows.push([day, '', ...(types ? ['', T('Заправка')] : [T('Заправка')]), null, ...fuelCells(day)]); continue; }
+    d.segs.forEach((g, i) => {
+      const last = i === d.segs.length - 1;
+      rows.push([i ? null : d.day, segTime(g), ...(types ? [g.tn || '', g.memo] : [g.note]), last ? d.ms : null, ...(last ? fuelCells(day) : withFuel ? [null, null] : [])]);
+    });
+  }
+  const h = types ? 4 : 3; // колонка «Годин за день»
   return {
     name: single ? T('Табель') : `${T('Табель')} ${latinName(r.name)}`,
     columns: [
@@ -227,9 +203,10 @@ function timesheetSheet(r, shifts, from, to, now, single, types = null) {
       ...(types ? [{ header: T('Вид роботи'), width: 18, type: 'text' }] : []),
       { header: T('Опис'), width: 28, type: 'wrap' },
       { header: T('Годин за день'), width: 14, type: 'hours' },
+      ...(withFuel ? [{ header: T('Заправка, л'), width: 12, type: 'dec' }, { header: T('Сума заправки'), width: 13, type: 'dec' }] : []),
     ],
     rows,
-    total: { label: T('Всього: {0}', hoursText(ts.total)), sum: [types ? 4 : 3] },
+    total: { label: T('Всього: {0}', hoursText(ts.total)), sum: withFuel ? [h, h + 1, h + 2] : [h] },
     after: [...typeTotalLines(ts), latinName(r.name)],
   };
 }
