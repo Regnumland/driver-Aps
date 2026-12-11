@@ -1,61 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="bg" x1="0.1" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="#0d4229"/>
-      <stop offset="0.48" stop-color="#061b11"/>
-      <stop offset="1" stop-color="#020805"/>
-    </linearGradient>
-    <radialGradient id="aura" cx="0.65" cy="0.15" r="0.72">
-      <stop offset="0" stop-color="#34d399" stop-opacity="0.34"/>
-      <stop offset="0.55" stop-color="#10b981" stop-opacity="0.08"/>
-      <stop offset="1" stop-color="#020805" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="rimGrad" x1="0.15" y1="0" x2="0.85" y2="1">
-      <stop offset="0" stop-color="#a7f3d0"/>
-      <stop offset="0.35" stop-color="#34d399"/>
-      <stop offset="0.75" stop-color="#10b981"/>
-      <stop offset="1" stop-color="#047857"/>
-    </linearGradient>
-    <linearGradient id="arcGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#5eead4"/>
-      <stop offset="1" stop-color="#1fc76a"/>
-    </linearGradient>
-    <linearGradient id="borderGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#6ee7b7" stop-opacity="0.55"/>
-      <stop offset="0.5" stop-color="#34d399" stop-opacity="0.18"/>
-      <stop offset="1" stop-color="#10b981" stop-opacity="0.42"/>
-    </linearGradient>
-    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.14"/>
-      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.02"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Базовий скляний сквиркл -->
-  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#bg)" stroke="url(#borderGrad)" stroke-width="5"/>
-  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#aura)"/>
-  <path d="M24 124C24 62 62 24 124 24H388C450 24 488 62 488 124V224C390 198 122 198 24 238Z" fill="url(#sheen)"/>
-
-  <!-- Зовнішня шкала хронографа -->
-  <circle cx="256" cy="258" r="196" fill="none" stroke="#34d399" stroke-opacity="0.18" stroke-width="4" stroke-dasharray="6 22"/>
-  <path d="M118 394 A196 196 0 1 1 394 394" fill="none" stroke="url(#arcGrad)" stroke-width="6" stroke-linecap="round" stroke-opacity="0.55"/>
-
-  <!-- Кермо з об'ємним смарагдовим обводом -->
-  <circle cx="256" cy="258" r="154" fill="none" stroke="#02140c" stroke-width="48" stroke-opacity="0.7"/>
-  <circle cx="256" cy="258" r="154" fill="none" stroke="url(#rimGrad)" stroke-width="36"/>
-  <path d="M138 164 A152 152 0 0 1 374 164" fill="none" stroke="#ecfdf5" stroke-opacity="0.48" stroke-width="6" stroke-linecap="round"/>
-
-  <!-- Ергономічні спиці -->
-  <path d="M110 278 C164 278 190 296 208 318 M402 278 C348 278 322 296 304 318 M256 340 V406"
-        stroke="url(#rimGrad)" stroke-width="28" stroke-linecap="round" fill="none"/>
-
-  <!-- Центральний хронометр -->
-  <circle cx="256" cy="264" r="76" fill="#04150d" stroke="url(#arcGrad)" stroke-width="10"/>
-  <circle cx="256" cy="264" r="62" fill="none" stroke="#34d399" stroke-opacity="0.22" stroke-width="2"/>
-  <!-- Мітки циферблата -->
-  <path d="M256 208 V218 M256 310 V320 M200 264 H210 M302 264 H312" stroke="#6ee7b7" stroke-width="5" stroke-linecap="round" stroke-opacity="0.75"/>
-  <!-- Стрілки -->
-  <path d="M256 264 V216 M256 264 L294 286" stroke="#f0fdf4" stroke-width="13" stroke-linecap="round" fill="none"/>
-  <circle cx="256" cy="264" r="13" fill="#34d399" stroke="#04150d" stroke-width="4"/>
+  <!-- Логотип Driver-Aps: шкала спідометра (час і кілометри), білий знак на чорному -->
+  <rect width="512" height="512" rx="112" fill="#000"/>
+  <rect x="1.5" y="1.5" width="509" height="509" rx="110.5" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="3"/>
+  <g fill="none" stroke="#fff" stroke-linecap="round">
+    <path d="M150.6 361.4A150 150 0 1 1 361.4 361.4" stroke-opacity=".22" stroke-width="30"/>
+    <path d="M150.6 361.4A150 150 0 0 1 361.4 150.6" stroke-width="30"/>
+    <path d="M179.6 332.4l11.3-11.3M148 256h16M179.6 179.6l11.3 11.3M256 148v16M332.4 179.6l-11.3 11.3M364 256h-16M332.4 332.4l-11.3-11.3" stroke-opacity=".55" stroke-width="8"/>
+    <path d="M256 256l80-80" stroke-width="22"/>
+  </g>
+  <circle cx="256" cy="256" r="26" fill="#fff"/>
+  <rect x="206" y="350" width="100" height="16" rx="8" fill="#fff" fill-opacity=".9"/>
 </svg>
