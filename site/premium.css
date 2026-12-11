@@ -893,17 +893,9 @@ html.theme-light #odoRemind b { color: #fff; }
 
 /* Шапка: жива пілюля таймера + швидкий вибір мови + дзвіночок */
 .top { align-items: center; }
-.top-live-pill {
-  display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
-  border: 0; border-radius: 999px; padding: 6px 11px;
-  background: #1fc76a; color: #032210;
-  font: inherit; font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums;
-  cursor: pointer; flex: none;
-}
-.top-live-pill.pause { background: #f59e0b; color: #241200; }
-.tlp-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.top-live-pill[hidden] + .lang-quick-btn { margin-left: auto; }
-.top-live-pill[hidden] + .lang-quick-btn[hidden] + .inbox-btn { margin-left: auto; }
+/* Мова й конверт — праворуч у шапці */
+.top .lang-quick-btn { margin-left: auto; }
+.top .lang-quick-btn[hidden] + .inbox-btn { margin-left: auto; }
 
 .lang-quick-btn {
   height: 40px; padding: 0 11px; border-radius: 999px;
@@ -1195,7 +1187,7 @@ html.theme-dark .dock-badge, html.theme-light .dock-badge { background: #387aff;
 
 /* ПК: прибрати мобільний док і налаштувати 2-колонкову сітку без окремого блоку .stats */
 @media (min-width: 900px) {
-  .bottom-dock, .now-bar, .top-live-pill,
+  .bottom-dock, .now-bar,
   .now-scrim, .now-morph-hint, .now-morph-btn { display: none !important; }
   .now-morph-box, .now-morph-inner { display: contents; }
 }

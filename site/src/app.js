@@ -445,21 +445,14 @@ function renderMorphPill(s, now = Date.now()) {
 function renderLiveBars(s = active(), now = Date.now()) {
   renderMorphPill(s, now);
   const mainVisible = !$('mainView').hidden;
-  const pill = $('topLivePill');
   const bar = $('nowBar');
   if (!s || !mainVisible) {
-    if (pill) pill.hidden = true;
     if (bar) bar.hidden = true;
     document.body.classList.remove('has-nowbar');
     return;
   }
   const paused = onBreak(s);
   const txt = clock(workMs(s, now));
-  if (pill) {
-    pill.hidden = false;
-    pill.classList.toggle('pause', paused);
-    $('topLiveTime').textContent = txt;
-  }
   const showBar = currentTab !== 'driver';
   if (bar) {
     bar.hidden = !showBar;
@@ -811,7 +804,6 @@ $('bottomDock')?.addEventListener('click', (e) => {
 $('moreClose')?.addEventListener('click', () => $('moreSheet')?.close());
 $('moreSheet')?.addEventListener('click', (e) => { if (e.target === $('moreSheet')) $('moreSheet').close(); });
 $('moreLogout')?.addEventListener('click', () => { $('moreSheet')?.close(); $('logoutBtn').click(); });
-$('topLivePill')?.addEventListener('click', () => setTab('driver'));
 $('nowBarOpen')?.addEventListener('click', () => setTab('driver'));
 $('nowBarBreak')?.addEventListener('click', () => $('breakBtn').click());
 $('nowBarStop')?.addEventListener('click', () => $('mainBtn').click());

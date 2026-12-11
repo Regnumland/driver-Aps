@@ -1186,7 +1186,11 @@ h3 .rep-tile { margin-right: 4px; }
 /* «Персонал»: 4 вкладки (Водії, Працівники, Кадри, Керівники) — на вузькому екрані дві в ряд,
    щоб довгі назви (російською, польською) не обрізались */
 .staff-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-@media (max-width: 600px) { .staff-seg { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) {
+  /* 4 вкладки — у два ряди: рамка заокруглена, а не «овал» */
+  .staff-seg { grid-auto-flow: row; grid-template-columns: 1fr 1fr; border-radius: 22px !important; gap: 4px; }
+  .staff-seg button { border-radius: 16px !important; min-width: 0; }
+}
 .staff-seg button[hidden] { display: none; }
 
 .shift .n.edited.by-driver { color: var(--c-amber); }
@@ -1336,12 +1340,20 @@ html.theme-light .st-broken { --sc2: #b91c1c; } html.theme-light .st-gone { --sc
   background: color-mix(in srgb, var(--sc) 13%, transparent); border: 1px solid color-mix(in srgb, var(--sc) 45%, transparent); }
 .td-cars .st-dot { width: 9px; height: 9px; box-shadow: 0 0 8px var(--sc); }
 
-/* Телефон: угорі — значок і назва розділу (замість «Driver-Aps» у два рядки) */
+/* Телефон: шапка — значок і назва апки ліворуч, кнопки праворуч */
 @media (max-width: 899px) {
-  body.app-on .top .brand { display: none; }
-  body.app-on .page-title { display: block; margin: 0; font-size: 21px; min-width: 0; flex: 1 1 auto;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  body.app-on .top-live-pill:not([hidden]) { margin-left: 0; }
+  /* угорі ліворуч — значок і назва апки */
+  body.app-on .top .brand { display: flex; margin: 0; font-size: 20px; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+  body.app-on .top .brand img { width: 34px; height: 34px; border-radius: 9px; }
+  body.app-on .page-title { display: none; }
+  /* відступ під шапкою — кнопки мови й конверта не налазять на вміст */
+  body.app-on .top { padding: 12px 0 16px; }
+}
+/* Вузький телефон: назва апки трохи менша, щоб усе вміщалось */
+@media (max-width: 420px) {
+  body.app-on .top { gap: 8px; }
+  body.app-on .top .brand { font-size: 18px; gap: 8px; }
+  body.app-on .top .brand img { width: 30px; height: 30px; border-radius: 8px; }
 }
 /* «Excel» на телефоні: підсумок — картками (ім'я, під ним днів / годин / км / вихідних / у свята) */
 @media (max-width: 600px) {
