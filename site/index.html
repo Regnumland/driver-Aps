@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#03120a">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.2.23">
+  <meta name="app-version" content="0.2.24">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=3" type="image/svg+xml">
@@ -579,6 +579,8 @@
       </div>
       <button id="carAdd" class="btn big start add" type="button"><i data-i="plus"></i> Додати машину</button>
       <div id="carFilter" class="cal-chips car-filter"></div>
+      <!-- Статуси машин: скільки їздять / чекають / на ремонті / віддані — натиснув, лишились лише такі -->
+      <div id="carStates" class="st-sum" hidden></div>
       <ul id="carList" class="drivers car-list"></ul>
       <p id="carEmpty" class="muted center empty" hidden><span class="empty-ico"><i data-i="car"></i></span><span>Ще немає жодної машини. Додай першу — номер, модель, водія і проєкт.</span></p>
       <p id="carErr" class="err center"></p>
@@ -1125,6 +1127,17 @@
   <dialog id="carDlg">
     <form id="carForm" novalidate>
       <h3 id="carTitle" class="ih"><i data-i="car"></i> Машина</h3>
+      <div class="field-label">Статус</div>
+      <div id="carSt" class="st-pick" role="radiogroup" aria-label="Статус">
+        <button type="button" data-s="active" class="st-active" role="radio"><span class="st-dot"></span><span>Їздить<small>на ній працюють</small></span></button>
+        <button type="button" data-s="idle" class="st-idle" role="radio"><span class="st-dot"></span><span>Чекає водія<small>справна, стоїть</small></span></button>
+        <button type="button" data-s="broken" class="st-broken" role="radio"><span class="st-dot"></span><span>Зламана<small>ремонт, СТО</small></span></button>
+        <button type="button" data-s="gone" class="st-gone" role="radio"><span class="st-dot"></span><span>Віддана<small>інший завод / людина</small></span></button>
+      </div>
+      <div id="carStMore" hidden>
+        <label><span id="carStNoteLabel"></span> <input id="carStNote" type="text" maxlength="120" autocomplete="off"></label>
+        <label id="carUntilBox" hidden>Повернуть до (необов'язково) <input id="carUntil" type="date"></label>
+      </div>
       <div class="two">
         <label>Номер <input id="carPlate" type="text" maxlength="12" placeholder="WX12345" autocomplete="off" autocapitalize="characters"></label>
         <label>Марка, модель <input id="carModel" type="text" maxlength="40" placeholder="VW Crafter" autocomplete="off"></label>
@@ -1139,6 +1152,10 @@
         <div id="carAccess" class="checks"></div>
       </div>
       <label>Нотатка <input id="carNote" type="text" maxlength="200" placeholder="VIN, колір, шини…" autocomplete="off"></label>
+      <div id="carLogBox" hidden>
+        <div class="field-label">Історія статусу</div>
+        <ul id="carLog" class="st-log"></ul>
+      </div>
       <p id="carErrDlg" class="err"></p>
       <div class="row">
         <button id="carDel" class="btn danger small" type="button">Видалити</button>
@@ -1148,6 +1165,20 @@
         </span>
       </div>
     </form>
+  </dialog>
+
+  <!-- Водій: «Машина зламалась» -->
+  <dialog id="brokeDlg" class="confirm-dlg">
+    <div class="add-grip"></div>
+    <div class="del-ico"><i data-i="wrench"></i></div>
+    <h3 id="brokeTitle">Машина зламалась?</h3>
+    <p class="del-who">Адміністратор і керівник проєкту одразу отримають сповіщення.</p>
+    <label>Що сталося <input id="brokeNote" type="text" maxlength="120" placeholder="Напр.: не заводиться, гальма, пробите колесо" autocomplete="off"></label>
+    <p id="brokeErr" class="err"></p>
+    <div class="del-acts">
+      <button id="brokeCancel" class="btn secondary" type="button">Скасувати</button>
+      <button id="brokeGo" class="btn danger del-go" type="button"><i data-i="wrench"></i> Повідомити</button>
+    </div>
   </dialog>
 
   <!-- Редагування фото: наблизити, посунути, повернути -->

@@ -32,3 +32,17 @@ test('машина водія: сьогоднішня, остання або з�
   const t = driverCar(cars, [{ type: 'odo', uid: 'a', at: yday, km: 1, car: 'A' }, { type: 'odo', uid: 'a', at: today, km: 2, car: 'B' }], 'a', now);
   assert.equal(t.car.id, 'B'); assert.equal(t.how, 'today');
 });
+
+test('статус машини: без статусу — чекає водія; зламану й віддану водієві не пропонуємо; підрахунок', async () => {
+  const { carState, carUsable, carStateCounts, stateDays } = await import('../site/src/car-calc.js');
+  assert.equal(carState({}), 'idle');
+  assert.equal(carState({ st: { s: 'broken' } }), 'broken');
+  assert.equal(carState({ st: { s: 'хз' } }), 'idle');
+  assert.ok(carUsable({ st: { s: 'active' } }) && carUsable({}) && carUsable({ st: { s: 'idle' } }));
+  assert.ok(!carUsable({ st: { s: 'broken' } }) && !carUsable({ st: { s: 'gone' } }) && !carUsable(null));
+  assert.ok(carUsable({ personal: true, st: { s: 'broken' } }));
+  assert.deepEqual(carStateCounts([{}, { st: { s: 'active' } }, { st: { s: 'gone' } }, { st: { s: 'idle' } }]), { active: 1, idle: 2, broken: 0, gone: 1 });
+  const D = 86400000;
+  assert.equal(stateDays({ st: { at: 1000 } }, 1000 + 2 * D + 5), 3);
+  assert.equal(stateDays({}, 5), 0);
+});

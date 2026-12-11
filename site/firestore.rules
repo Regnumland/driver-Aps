@@ -547,8 +547,23 @@ service cloud.firestore {
 
     // ---------- Машини ----------
     // Картку машини веде керівник; водії бачать усі машини, щоб вибрати, на якій їдуть.
+    // Статус машини st = { s, at, by, byName, note, until, auto } (див. site/src/car-calc.js).
+    // Хто змінює статус з апки — пише себе (by) і не «авто»; авто-статуси й історію (cars/{id}/log) пише сервер
+    function validCarSt(t) {
+      return t is map && t.keys().hasOnly(['s', 'at', 'by', 'byName', 'note', 'until', 'auto'])
+        && t.s in ['active', 'idle', 'broken', 'gone'] && t.at is number
+        && (t.by == null || t.by is string) && t.byName is string && t.byName.size() <= 60
+        && t.note is string && t.note.size() <= 120
+        && (t.get('until', null) == null || (t.until is string && t.until.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')))
+        && t.auto is bool;
+    }
+    function carStOk() {
+      let a = request.resource.data.get('st', null);
+      return a == (resource == null ? null : resource.data.get('st', null))
+        || (validCarSt(a) && a.by == request.auth.uid && a.auto == false);
+    }
     function validCar(d) {
-      return d.keys().hasOnly(['plate', 'model', 'driver', 'driverName', 'project', 'access', 'note', 'createdAt', 'updatedAt'])
+      return d.keys().hasOnly(['plate', 'model', 'driver', 'driverName', 'project', 'access', 'note', 'st', 'createdAt', 'updatedAt'])
         && (!('access' in d) || (d.access is list && d.access.size() <= 50))
         && (d.get('project', null) == null || d.project is string)
         && d.plate is string && d.plate.size() >= 1 && d.plate.size() <= 12
@@ -561,15 +576,22 @@ service cloud.firestore {
 
     match /cars/{id} {
       allow read: if isActive();
-      allow create, update: if isManager() && validCar(request.resource.data);
+      allow create, update: if isManager() && validCar(request.resource.data) && carStOk();
       // Керівник проєкту — машини свого проєкту (і не забирає машину з чужого)
-      allow create: if isLead() && validCar(request.resource.data)
+      allow create: if isLead() && validCar(request.resource.data) && carStOk()
         && request.resource.data.get('project', null) is string && leadOfProject(request.resource.data.project);
-      allow update: if isLead() && validCar(request.resource.data)
+      allow update: if isLead() && validCar(request.resource.data) && carStOk()
         && resource.data.get('project', null) is string && leadOfProject(resource.data.project)
         && request.resource.data.get('project', null) is string && leadOfProject(request.resource.data.project);
       allow delete: if isManager()
         || (isLead() && resource.data.get('project', null) is string && leadOfProject(resource.data.project));
+
+      // Історія статусу — пише лише сервер; бачать адміністратор і керівник проєкту машини
+      match /log/{lid} {
+        allow read: if isManager() || (isLead() && get(/databases/$(database)/documents/cars/$(id)).data.get('project', null) is string
+          && leadOfProject(get(/databases/$(database)/documents/cars/$(id)).data.project));
+        allow write: if false;
+      }
     }
 
     // ---------- Оголошення ----------

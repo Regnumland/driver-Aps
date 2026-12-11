@@ -13,6 +13,8 @@ import { svg } from './icons.js';
 import { statusText } from './tasks.js';
 import { choosing, currentOf, typeById, typeName } from './work-calc.js';
 import { T, LOCALE } from './i18n.js';
+import { carStateCounts, CAR_STATES } from './car-calc.js';
+import { showCarState, ST_MANY } from './cars.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
@@ -187,6 +189,23 @@ export function render() {
   facts.append(fact(T('Завдання'), d.stats.tasksDone + d.stats.tasksOpen ? T('{0} виконано · {1} вільне', d.stats.tasksDone, d.stats.tasksOpen) : T('немає'), d.stats.tasksOpen > 0));
   facts.append(fact(T('Вихідний'), d.stats.off.length ? d.stats.off.join(', ') : T('ніхто')));
   hero.append(facts);
+  // Статуси машин — стовпчиком праворуч (лише якщо машини є; нулі не показуємо).
+  // Машини вибраного проєкту; керівник проєкту — лише своїх проєктів
+  const cars = (st.cars || []).filter((c) => (project ? c.project === project.id : me.role === 'manager' || projects.some((p) => p.id === c.project)));
+  if (cars.length) {
+    const n = carStateCounts(cars);
+    const col = el('div', 'td-cars');
+    for (const x of CAR_STATES.filter((k) => n[k])) {
+      const b = el('button', 'st-' + x);
+      b.type = 'button';
+      b.title = `${n[x]} ${ST_MANY[x]}`;
+      b.append(el('span', 'st-dot'), String(n[x]));
+      b.addEventListener('click', () => { showCarState(x); openTab('cars'); });
+      col.append(b);
+    }
+    hero.append(col);
+    hero.classList.add('with-cars');
+  }
   // «Потребує уваги» прибрано (0.2.21): забув закінчити / км — видно в «Команді», завдання — у «Стрічці дня»
   const left = el('div', 'td-left'), rightCol = el('div', 'td-right');
   left.append(hero);

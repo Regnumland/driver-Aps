@@ -27,3 +27,22 @@ export function driverCar(cars, entries, uid, now = Date.now()) {
   const a = cars.find((c) => c.driver === uid) || cars.find((c) => c.personal && c.id === 'own_' + uid);
   return a ? { car: a, how: 'assigned' } : null;
 }
+
+// ---------- Статус машини ----------
+// cars/{id}.st = { s, at, by, byName, note, until, auto }
+//   s: 'active' — їздить (зелений), 'idle' — чекає водія (жовтий), 'broken' — зламана (червоний),
+//      'gone' — віддана на інший завод / іншій людині (чорний); until — до якого дня віддали ('РРРР-ММ-ДД')
+//   auto — завжди false: статус ставлять люди (водій — лише «Машина зламалась» через сервер)
+// Кожна зміна пишеться в історію cars/{id}/log (сервер). Машина без статусу — «чекає водія».
+export const CAR_STATES = ['active', 'idle', 'broken', 'gone'];
+export const carState = (c) => (CAR_STATES.includes(c?.st?.s) ? c.st.s : 'idle');
+// Зламану чи віддану водієві не пропонуємо (своя машина працівника — завжди)
+export const carUsable = (c) => !!c && (c.personal || !['broken', 'gone'].includes(carState(c)));
+// Скільки машин у кожному статусі → { active, idle, broken, gone }
+export function carStateCounts(cars) {
+  const n = { active: 0, idle: 0, broken: 0, gone: 0 };
+  for (const c of cars) n[carState(c)] += 1;
+  return n;
+}
+// Скільки днів у цьому статусі (1 — сьогодні)
+export const stateDays = (c, now = Date.now()) => (c?.st?.at ? Math.max(1, Math.floor((now - c.st.at) / 86400000) + 1) : 0);

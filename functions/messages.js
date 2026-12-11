@@ -327,6 +327,23 @@ export function payReminders(holidays, projects, users, tomorrow) {
 }
 
 // Тестове сповіщення на щойно увімкнений пристрій (або за кнопкою «Надіслати тест»)
+// Машину зламали чи віддали → адміністраторам і керівникам проєкту машини
+export function carStatePush(car, uids) {
+  const broken = car.st?.s === 'broken';
+  return msg({ uids, url: goUrl({ tab: 'cars' }), tag: 'car-' + car.id, type: 'car', icon: broken ? 'important' : 'remind' }, ({ T }) => ({
+    title: broken ? T('🔧 Машина зламалась · {0}', car.plate) : T('🚐 Машину віддано · {0}', car.plate),
+    body: cut([car.st?.note, car.st?.byName].filter(Boolean).join(' · '), 180),
+  }));
+}
+
+// Віддана машина мала повернутись сьогодні
+export function carReturnPush(car, uids) {
+  return msg({ uids, url: goUrl({ tab: 'cars' }), tag: 'car-back-' + car.id, type: 'car', icon: 'remind' }, ({ T }) => ({
+    title: T('🚐 Сьогодні має повернутись машина · {0}', car.plate),
+    body: cut(car.st?.note || '', 180),
+  }));
+}
+
 export function testPush(id = 'uk') {
   const { T } = lang(id);
   return { title: T('✅ Сповіщення працюють'), body: T('Так виглядатимуть оголошення, завдання й нагадування Driver-Aps.'), url: './', tag: 'test', type: 'test', icon: 'test' };

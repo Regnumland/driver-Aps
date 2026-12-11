@@ -972,3 +972,34 @@ test('фото спідометра: бачать і замінюють люди
   await assertSucceeds(q(as('boss')));
   await assertSucceeds(deleteDoc(doc(as('boss'), 'odoPhotos/2026-12_cb')));
 });
+
+test('статус машини: адміністратор і керівник проєкту ставлять від свого імені; історію пише лише сервер', async () => {
+  const car = (project, extra = {}) => ({ plate: 'X1', model: '', driver: null, driverName: '', project, note: '', createdAt: 1, updatedAt: 1, ...extra });
+  const st = (by, extra = {}) => ({ s: 'broken', at: 5, by, byName: 'Ш', note: 'гальма', until: null, auto: false, ...extra });
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'users/leadA'), { ...profile('Ліда', 'lead'), kind: 'lead' });
+    await setDoc(doc(db, 'projects/A'), { name: 'A', members: ['alice'], leads: ['leadA'], names: {}, color: 0, createdAt: 1, updatedAt: 1 });
+    await setDoc(doc(db, 'projects/B'), { name: 'B', members: ['bob'], leads: [], names: {}, color: 1, createdAt: 1, updatedAt: 1 });
+    await setDoc(doc(db, 'cars/ca'), car('A'));
+    await setDoc(doc(db, 'cars/cb'), car('B', { st: st('boss') }));
+    await setDoc(doc(db, 'cars/ca/log/l1'), { s: 'idle', at: 1 });
+    await setDoc(doc(db, 'cars/cb/log/l1'), { s: 'broken', at: 5 });
+  });
+  const boss = as('boss'), lead = as('leadA'), alice = as('alice');
+  await assertSucceeds(updateDoc(doc(boss, 'cars/ca'), { st: st('boss') }));
+  await assertFails(updateDoc(doc(boss, 'cars/ca'), { st: st('boss', { auto: true }) }));
+  await assertFails(updateDoc(doc(boss, 'cars/ca'), { st: st('alice') }));
+  await assertFails(updateDoc(doc(boss, 'cars/ca'), { st: st('boss', { s: 'lost' }) }));
+  await assertSucceeds(updateDoc(doc(boss, 'cars/ca'), { st: st('boss', { s: 'gone', until: '2026-12-20', at: 6 }) }));
+  await assertSucceeds(updateDoc(doc(boss, 'cars/cb'), { note: 'інше' })); // статус не чіпали
+  await assertSucceeds(updateDoc(doc(lead, 'cars/ca'), { st: st('leadA', { s: 'idle', at: 7, note: '' }) }));
+  await assertFails(updateDoc(doc(lead, 'cars/cb'), { st: st('leadA') }));
+  await assertFails(updateDoc(doc(alice, 'cars/ca'), { st: st('alice') })); // водій — лише через «Машина зламалась» (сервер)
+  // історія: бачать адміністратор і керівник проєкту машини; пише лише сервер
+  await assertSucceeds(getDocs(collection(boss, 'cars/cb/log')));
+  await assertSucceeds(getDocs(collection(lead, 'cars/ca/log')));
+  await assertFails(getDocs(collection(lead, 'cars/cb/log')));
+  await assertFails(getDocs(collection(alice, 'cars/ca/log')));
+  await assertFails(setDoc(doc(boss, 'cars/ca/log/x'), { s: 'idle', at: 9 }));
+});

@@ -3,6 +3,7 @@
 import * as cloud from './cloud.js';
 import * as feed from './feed.js';
 import { carChips, carById, myCars, plate } from './cars.js';
+import { carUsable } from './car-calc.js';
 import { compressOdoPhoto, isOdoPhoto } from './photo.js';
 import { downloadZip } from './xlsx.js';
 import { monthKey, isLastDayOfMonth, shiftMonth, photoFilename, buildOdoZip, dataUrlToBytes } from './odophoto-calc.js';
@@ -27,7 +28,8 @@ const projIds = () => (feed.state.projects || []).map((p) => p.id).sort();
 // Машини, фото яких ця людина здає: власна, без проєкту і машини її проєктів (інші — не її справа)
 const photoCars = () => {
   const ids = new Set(projIds());
-  return myCars().filter((c) => c.personal || !c.project || ids.has(c.project));
+  // зламану (на СТО) і віддану машину сфотографувати не вийде — не нагадуємо
+  return myCars().filter((c) => (c.personal || !c.project || ids.has(c.project)) && carUsable(c));
 };
 function watchDriver() {
   const ids = projIds(), key = ids.join(',');

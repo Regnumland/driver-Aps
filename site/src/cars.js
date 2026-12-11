@@ -2,7 +2,7 @@
 // Номер, модель, хто їздить, страховка, техогляд, наступне ТО — з нагадуваннями.
 import * as cloud from './cloud.js';
 import * as feed from './feed.js';
-import { carKm, driverCar } from './car-calc.js';
+import { carKm, driverCar, carState, carStateCounts, carUsable, CAR_STATES } from './car-calc.js';
 import { avatarEl } from './photo.js';
 import { iconText } from './icons.js';
 import { COLORS } from './calendar-calc.js';
@@ -60,6 +60,47 @@ async function copyCar(c, who) {
 }
 const kmOf = (c) => carKm(kmEntries, c);
 
+// ---------- Статус машини (див. car-calc.js) ----------
+export const ST_NAME = { active: T('Їздить'), idle: T('Чекає водія'), broken: T('Зламана'), gone: T('Віддана') };
+export const ST_MANY = { active: T('їздять'), idle: T('чекають'), broken: T('ремонт'), gone: T('віддані') };
+const sinceFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const logFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dayFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit' });
+const keyDate = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+let stFilter = ''; // '' — усі статуси, інакше лише такі машини
+// «Машини» з «Сьогодні»: одразу лише машини з цим статусом
+export function showCarState(s) { stFilter = CAR_STATES.includes(s) ? s : ''; filter = ''; }
+const stDot = () => el('span', 'st-dot');
+// Хто і коли поставив статус: «з 09.12, 14:20 · Денис»
+function stSince(t) {
+  if (!t?.at) return '';
+  return [T('з {0}', sinceFmt.format(t.at)), t.byName].filter(Boolean).join(' · ');
+}
+// Рядок під статусом: що сталося / куди віддали (і до якого дня)
+function stNote(c) {
+  const t = c.st, s = carState(c);
+  if (!t || !['broken', 'gone'].includes(s)) return null;
+  const text = [t.note, s === 'gone' && t.until ? T('до {0}', dayFmt.format(keyDate(t.until))) : ''].filter(Boolean).join(' · ');
+  if (!text) return null;
+  return iconText(el('p', 'st-note'), s === 'broken' ? 'wrench' : 'out', text);
+}
+// Лічильники в один рядок: «● 1 їздять · ● 2 чекають · …» (нулі не показуємо)
+function renderStates(cars) {
+  const box = $('carStates');
+  const n = carStateCounts(cars);
+  const shown = CAR_STATES.filter((x) => n[x]);
+  box.hidden = cars.length < 1;
+  if (stFilter && !n[stFilter]) stFilter = '';
+  box.replaceChildren(...shown.map((x) => {
+    const b = el('button', 'st-' + x + (stFilter === x ? ' on' : ''));
+    b.type = 'button';
+    b.append(stDot(), el('b', '', String(n[x])), el('small', '', ST_MANY[x]));
+    b.setAttribute('aria-pressed', String(stFilter === x));
+    b.addEventListener('click', () => { stFilter = stFilter === x ? '' : x; render(); });
+    return b;
+  }));
+}
+
 function showError(e) {
   console.error(e);
   $('carErr').textContent = e?.code === 'permission-denied'
@@ -114,13 +155,14 @@ function renderFilter() {
 function render() {
   if ($('carsView').hidden) return;
   renderFilter();
-  const cars = myCarsList()
-    .filter((c) => !filter || (filter === '-' ? !c.project : c.project === filter))
+  const inProj = myCarsList().filter((c) => !filter || (filter === '-' ? !c.project : c.project === filter));
+  renderStates(inProj);
+  const cars = inProj.filter((c) => !stFilter || carState(c) === stFilter)
     .sort((a, b) => a.plate.localeCompare(b.plate, 'uk'));
   $('carEmpty').hidden = myCarsList().length > 0;
   $('carList').replaceChildren(...cars.map((c) => {
     const k = kmOf(c);
-    const li = el('li', 'card car');
+    const li = el('li', 'card car car-st st-' + carState(c));
     const pr = projOf(c);
     if (pr) li.style.setProperty('--c', COLORS[pr.color] || COLORS[0]);
     li.tabIndex = 0;
@@ -137,6 +179,14 @@ function render() {
       head.append(tag);
     }
     li.append(head);
+    // Статус: плашка, з якого часу і хто; для зламаної / відданої — що сталося
+    const sr = el('div', 'st-row');
+    const pill = el('span', 'st-pill');
+    pill.append(stDot(), ST_NAME[carState(c)]);
+    sr.append(pill, el('span', 'st-since', stSince(c.st)));
+    li.append(sr);
+    const sn = stNote(c);
+    if (sn) li.append(sn);
     const who = el('div', 'car-who');
     // Працівники з доступом до машини (галочки «Доступ працівникам») — теж видно на картці
     const acc = (c.access || []).filter((id) => id !== c.driver).map((id) => st.users.find((x) => x.id === id))
@@ -195,6 +245,14 @@ function openCar(c) {
   }));
   renderKmNow();
   $('carDel').hidden = !c;
+  // Статус і його історія
+  pickSt = carState(c);
+  $('carStNote').value = c?.st?.note || '';
+  $('carUntil').value = c?.st?.until || '';
+  syncSt();
+  stopLog?.(); stopLog = null;
+  $('carLogBox').hidden = true;
+  if (c) stopLog = cloud.watchCarLog(c.id, renderLog, (e) => console.warn(e));
   $('carErrDlg').textContent = '';
   $('carDlg').showModal();
   if (!c) $('carPlate').focus();
@@ -207,12 +265,53 @@ function renderKmNow() {
 }
 $('carDriver').addEventListener('change', () => {
   renderKmNow();
+  // Закріпили водія — машина «Їздить»; зняли — «Чекає водія» (зламану й віддану не чіпаємо)
+  if ($('carDriver').value && pickSt === 'idle') { pickSt = 'active'; syncSt(); }
+  else if (!$('carDriver').value && pickSt === 'active') { pickSt = 'idle'; syncSt(); }
   const d = $('carDriver').value;
   const p = d && st.projects.filter((x) => (x.members || []).includes(d));
   if (!$('carProject').value && p?.length === 1) $('carProject').value = p[0].id;
 });
 $('carAdd').addEventListener('click', () => openCar(null));
 $('carCancel').addEventListener('click', () => $('carDlg').close());
+$('carDlg').addEventListener('close', () => { stopLog?.(); stopLog = null; });
+
+// Вибір статусу у вікні машини
+let pickSt = 'idle', stopLog = null;
+function syncSt() {
+  for (const b of $('carSt').querySelectorAll('button')) {
+    b.classList.toggle('on', b.dataset.s === pickSt);
+    b.setAttribute('aria-checked', String(b.dataset.s === pickSt));
+  }
+  const more = ['broken', 'gone'].includes(pickSt);
+  $('carStMore').hidden = !more;
+  $('carStNoteLabel').textContent = pickSt === 'gone' ? T('Куди / кому віддали') : T('Що сталося');
+  $('carStNote').placeholder = pickSt === 'gone' ? T('Напр.: на завод Млешна, Олег Савчук') : T('Напр.: гальма, на СТО Bosch Service');
+  $('carUntilBox').hidden = pickSt !== 'gone';
+}
+$('carSt').addEventListener('click', (e) => { const b = e.target.closest('button[data-s]'); if (b) { pickSt = b.dataset.s; syncSt(); } });
+function renderLog(list) {
+  $('carLogBox').hidden = !list.length;
+  $('carLog').replaceChildren(...list.map((x) => {
+    const li = el('li', 'st-' + x.s);
+    const txt = el('span');
+    const head = el('b', '', ST_NAME[x.s] || x.s);
+    txt.append(head);
+    const extra = [x.note, x.s === 'gone' && x.until ? T('до {0}', dayFmt.format(keyDate(x.until))) : ''].filter(Boolean).join(' · ');
+    if (extra) txt.append(' — ' + extra);
+    txt.append(el('small', '', [logFmt.format(x.at), x.byName].filter(Boolean).join(' · ')));
+    li.append(stDot(), txt);
+    return li;
+  }));
+}
+// Новий статус для збереження — лише якщо щось змінилось (інакше лишаємо як був)
+function newSt(old) {
+  const note = ['broken', 'gone'].includes(pickSt) ? $('carStNote').value.trim().slice(0, 120) : '';
+  const until = pickSt === 'gone' && $('carUntil').value ? $('carUntil').value : null;
+  if (old && carState({ st: old }) === pickSt && (old.note || '') === note && (old.until || null) === until) return old;
+  if (!old && pickSt === 'idle') return null;
+  return { s: pickSt, at: Date.now(), by: st.user?.uid || null, byName: (st.user?.name || '').slice(0, 60), note, until, auto: false };
+}
 $('carDel').addEventListener('click', () => {
   if (!editing || !confirm(T('Видалити машину {0}?', editing.plate))) return;
   cloud.removeCar(editing.id).catch(showError);
@@ -238,6 +337,7 @@ $('carForm').addEventListener('submit', (e) => {
     project: $('carProject').value || null,
     access: [...$('carAccess').querySelectorAll('input:checked')].map((x) => x.value),
     note: $('carNote').value.trim().slice(0, 200),
+    ...(() => { const t = newSt(editing?.st || null); return t ? { st: t } : {}; })(),
     createdAt: editing?.createdAt || Date.now(),
   }).catch(showError);
   $('carDlg').close();
@@ -262,8 +362,9 @@ export const myCars = () => (emp
 // ---------- Вибір машини, на якій водій їде (кілометраж зранку) ----------
 // Свої (закріплені) і звична — першими. onPick(id) — натиснув номер.
 // list — з яких машин вибирати (усталено — усі доступні цій людині)
+// Зламану чи віддану не пропонуємо (якщо її вже вибрано сьогодні — лишаємо, щоб було видно)
 export function carChips(box, selected, uid, onPick, list = myCars()) {
-  const cars = [...list].sort((a, b) => (b.id === selected) - (a.id === selected)
+  const cars = [...list].filter((c) => carUsable(c) || c.id === selected).sort((a, b) => (b.id === selected) - (a.id === selected)
     || !!b.personal - !!a.personal || (b.driver === uid) - (a.driver === uid) || a.plate.localeCompare(b.plate));
   box.hidden = !cars.length;
   box.replaceChildren(...cars.map((c) => {
@@ -305,8 +406,52 @@ export function renderMyCar(uid, entries, carId) {
   const head = el('div', 'car-head');
   head.append(plate(c.plate), el('b', 'car-model', c.model || T('Моя машина')));
   box.replaceChildren(head);
+  // Статус машини і «Машина зламалась» (сповіщення адміністратору й керівнику проєкту)
+  const s = carState(c);
+  if (s === 'broken' || s === 'gone') {
+    const sr = el('div', 'st-row st-' + s);
+    const pill = el('span', 'st-pill');
+    pill.append(stDot(), ST_NAME[s]);
+    sr.append(pill, el('span', 'st-since', stSince(c.st)));
+    box.append(sr);
+    const sn = stNote(c);
+    if (sn) { sn.classList.add('st-' + s); box.append(sn); }
+  }
+  if (s !== 'broken' && s !== 'gone') {
+    const rb = iconText(el('button', 'btn small danger del-btn broke-btn'), 'wrench', T('Машина зламалась'));
+    rb.type = 'button';
+    rb.addEventListener('click', () => askBroken(c));
+    box.append(rb);
+  }
   if (k) box.append(el('p', 'muted small-text my-car-km', T('Останній показник: {0} км ({1}{2})', num.format(k.km), shortFmt.format(k.at), k.uid && k.uid !== uid ? T(', вписав інший водій') : '')));
 }
+
+// Водій: «Машина зламалась» → сервер ставить статус і повідомляє адміністратора й керівника проєкту
+let brokeCar = null;
+function askBroken(c) {
+  brokeCar = c;
+  $('brokeTitle').textContent = T('Машина {0} зламалась?', c.plate);
+  $('brokeNote').value = '';
+  $('brokeErr').textContent = '';
+  $('brokeGo').disabled = false;
+  $('brokeDlg').showModal();
+  $('brokeNote').focus();
+}
+$('brokeCancel').addEventListener('click', () => $('brokeDlg').close());
+$('brokeGo').addEventListener('click', async () => {
+  if (!brokeCar) return;
+  $('brokeGo').disabled = true;
+  $('brokeErr').textContent = T('Надсилаю…');
+  try {
+    await cloud.reportCar(brokeCar.id, $('brokeNote').value.trim().slice(0, 120));
+    $('brokeDlg').close();
+    toast(T('Повідомлено'), T('{0} — адміністратор і керівник проєкту отримали сповіщення', brokeCar.plate));
+  } catch (e) {
+    console.error(e);
+    $('brokeErr').textContent = cloud.inviteError(e);
+    $('brokeGo').disabled = false;
+  }
+});
 
 // Оновлювати картку водія, коли змінилась машина
 feed.subscribe((s) => { st = s; if (!$('mileageView').hidden && s.user) document.dispatchEvent(new CustomEvent('cars-changed')); });

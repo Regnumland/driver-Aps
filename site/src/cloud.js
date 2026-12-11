@@ -584,6 +584,14 @@ export async function putCar(c) {
   return fb.setDoc(fb.doc(db, 'cars', id), { ...data, updatedAt: Date.now() });
 }
 
+// Історія статусу машини (пише сервер) — новіші зверху
+export function watchCarLog(id, cb, onError) {
+  return watchWhenReady(() => fb.onSnapshot(fb.collection(db, 'cars', id, 'log'),
+    (snap) => cb(snap.docs.map(fromDoc).sort((a, b) => b.at - a.at).slice(0, 30)), onError));
+}
+// Водій: «Машина зламалась» — статус ставить сервер і повідомляє адміністратора й керівника проєкту
+export const reportCar = (car, note) => call('reportCar', { car, note });
+
 export async function removeCar(id) {
   await ready;
   return fb.deleteDoc(fb.doc(db, 'cars', id));

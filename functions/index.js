@@ -8,12 +8,13 @@ import { getAuth } from 'firebase-admin/auth';
 import { checkAccount, weakPassword } from './accounts.js';
 import { newToken, tokenHash, tokenOk, inviteState, inviteExpiry, canInvite, privacyOk } from './invites.js';
 import { canRemove, closedShift, gonePatch, backPatch, canSetKind, kindMoves } from './people.js';
+import { brokenBy, logEntry, alertUids, dueBack } from './carstatus.js';
 import { getStorage } from 'firebase-admin/storage';
 import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-import { leadsFor, touchedBy, dayOffPush, noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, longShiftReminders, warsawKey, testPush, pushData, holidayPush, holidayReminders, payReminders } from './messages.js';
+import { leadsFor, touchedBy, dayOffPush, noticePush, taskCreatedPush, taskStepPush, pendingUserPush, wants, tomorrowReminders, monthlyReminders, kmReminders, longShiftReminders, warsawKey, testPush, pushData, holidayPush, holidayReminders, payReminders, carStatePush, carReturnPush } from './messages.js';
 
 // База — у Варшаві (europe-central2); функції там само
 setGlobalOptions({ region: 'europe-central2', maxInstances: 3 });
@@ -168,6 +169,51 @@ export const remindKm = onSchedule({ schedule: 'every 30 minutes', timeZone: TZ 
     if ((await db.collection('mileage').doc(`odo_${s.uid}_${key}`).get()).exists) odo.add(`${s.uid}|${key}`);
   }
   for (const m of kmReminders(fresh, (uid, key) => odo.has(`${uid}|${key}`), now)) await send(m);
+});
+
+// ---------- Статус машини (див. functions/carstatus.js) ----------
+// Кому про машину: адміністратори й керівники її проєкту
+async function carBosses(car) {
+  const managers = (await db.collection('users').where('role', '==', 'manager').get()).docs.map((d) => d.id);
+  const leads = car?.project ? ((await db.collection('projects').doc(car.project).get()).get('leads') || []) : [];
+  return { managers, leads };
+}
+
+// Статус змінився → запис в історію; зламали чи віддали — сповіщення
+export const onCarWritten = onDocumentWritten('cars/{id}', async (e) => {
+  const before = e.data.before.exists ? e.data.before.data() : null;
+  const after = e.data.after.exists ? e.data.after.data() : null;
+  const entry = logEntry(before, after);
+  if (!entry) return;
+  await e.data.after.ref.collection('log').add(entry);
+  const { managers, leads } = await carBosses(after);
+  const uids = alertUids(before, after, managers, leads);
+  if (uids.length) await send(carStatePush({ id: e.params.id, ...after }, uids));
+});
+
+// Водій: «Машина зламалась» (сам статус машини водій не змінює — лише так)
+export const reportCar = onCall({ maxInstances: 3 }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'login');
+  const { car: id, note } = req.data || {};
+  if (typeof id !== 'string' || !id || id.length > 64 || id.includes('/')) throw new HttpsError('invalid-argument', 'car');
+  if (note != null && (typeof note !== 'string' || note.length > 500)) throw new HttpsError('invalid-argument', 'note');
+  const u = (await db.collection('users').doc(req.auth.uid).get()).data();
+  if (!['driver', 'manager', 'lead'].includes(u?.role)) throw new HttpsError('permission-denied', 'not-active');
+  const ref = db.collection('cars').doc(id);
+  if (!(await ref.get()).exists) throw new HttpsError('not-found', 'car');
+  const now = Date.now();
+  await ref.update({ st: brokenBy(req.auth.uid, u.name, note, now), updatedAt: now });
+  logger.info('reportCar', { by: req.auth.uid, car: id });
+  return { ok: true };
+});
+
+// Щоранку о 07:00 — віддані машини, які мали повернутись сьогодні
+export const remindCars = onSchedule({ schedule: '0 7 * * *', timeZone: TZ }, async () => {
+  const cars = (await db.collection('cars').where('st.s', '==', 'gone').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+  for (const car of dueBack(cars, warsawKey(Date.now()))) {
+    const { managers, leads } = await carBosses(car);
+    await send(carReturnPush(car, [...new Set([...managers, ...leads])]));
+  }
 });
 
 // Щонеділі о 03:00 — резервна копія всієї бази (JSON) у Cloud Storage: backups/РРРР-ММ-ДД.json, останні 12

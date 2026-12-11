@@ -1285,3 +1285,53 @@ html.theme-light .del-list li.keep svg.i { color: #059669; }
 .p-head .photo-pick:disabled::after { display: none; }
 .plate.plate-copy { cursor: copy; }
 .plate.plate-copy:active { transform: scale(.96); }
+
+/* ---------- Статус машини: зелений — їздить, жовтий — чекає водія, червоний — зламана, сірий — віддана ---------- */
+.st-active { --sc: #22c55e; --sc2: #86efac; }
+.st-idle { --sc: #facc15; --sc2: #fde68a; }
+.st-broken { --sc: #ef4444; --sc2: #fca5a5; }
+.st-gone { --sc: #94a3b8; --sc2: #cbd5e1; }
+html.theme-light .st-active { --sc2: #15803d; } html.theme-light .st-idle { --sc: #eab308; --sc2: #a16207; }
+html.theme-light .st-broken { --sc2: #b91c1c; } html.theme-light .st-gone { --sc: #64748b; --sc2: #475569; }
+.st-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sc); box-shadow: 0 0 10px var(--sc); flex: none; }
+.st-gone .st-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--sc); }
+.car.car-st { position: relative; overflow: hidden; }
+.car.car-st::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--sc); box-shadow: 0 0 14px var(--sc); }
+.car.st-gone { opacity: .85; }
+.st-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 8px; }
+.st-pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  background: color-mix(in srgb, var(--sc) 16%, transparent); color: var(--sc2); border: 1px solid color-mix(in srgb, var(--sc) 45%, transparent); }
+.st-since { font-size: 12.5px; color: var(--muted); }
+.st-note { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); margin: -2px 0 8px; }
+.st-note svg.i { width: 16px; height: 16px; flex: none; color: var(--sc2); }
+/* Лічильники в один рядок */
+.st-sum { display: flex; gap: 5px; margin: 0 0 12px; }
+.st-sum[hidden] { display: none; }
+.st-sum > button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding: 0 7px; min-width: 0;
+  border-radius: 999px; font: inherit; color: var(--text); cursor: pointer;
+  background: color-mix(in srgb, var(--sc) 9%, transparent); border: 1px solid color-mix(in srgb, var(--sc) 38%, transparent); }
+.st-sum > button.on { background: color-mix(in srgb, var(--sc) 24%, transparent); border-color: var(--sc); box-shadow: 0 0 0 1px var(--sc) inset; }
+.st-sum > button .st-dot { width: 7px; height: 7px; box-shadow: 0 0 7px var(--sc); }
+.st-sum > button b { font-size: 13.5px; font-weight: 800; }
+.st-sum > button small { font-size: 11.5px; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Вікно машини: вибір статусу й історія */
+.st-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 10px; }
+.st-pick button { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-radius: 16px; font: inherit; font-weight: 700; font-size: 14px;
+  color: var(--text); background: rgba(127, 127, 127, .06); border: 1px solid var(--line); text-align: left; cursor: pointer; }
+.st-pick button small { display: block; font-weight: 500; font-size: 11.5px; color: var(--muted); }
+.st-pick button.on { background: color-mix(in srgb, var(--sc) 18%, transparent); border-color: var(--sc); box-shadow: 0 0 0 1px var(--sc) inset; }
+#carStMore[hidden], #carUntilBox[hidden], #carLogBox[hidden] { display: none; }
+.st-log { list-style: none; margin: 4px 0 10px; padding: 0; max-height: 220px; overflow-y: auto; }
+.st-log li { display: grid; grid-template-columns: 12px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.35; }
+.st-log li .st-dot { margin-top: 4px; width: 9px; height: 9px; }
+.st-log b { font-weight: 700; }
+.st-log small { display: block; color: var(--muted); font-size: 12px; }
+.broke-btn { margin: 2px 0 8px; }
+/* «Сьогодні»: стовпчик статусів машин праворуч у картці */
+.td-hero.with-cars { position: relative; padding-right: 72px; }
+.td-hero.with-cars .td-facts .td-cap { white-space: nowrap; }
+.td-cars { position: absolute; right: 12px; top: 16px; bottom: 16px; display: flex; flex-direction: column; justify-content: center; gap: 7px; }
+.td-cars button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; padding: 3px 9px 3px 8px; border-radius: 999px;
+  font: inherit; font-weight: 800; font-size: 15px; color: var(--text); cursor: pointer;
+  background: color-mix(in srgb, var(--sc) 13%, transparent); border: 1px solid color-mix(in srgb, var(--sc) 45%, transparent); }
+.td-cars .st-dot { width: 9px; height: 9px; box-shadow: 0 0 8px var(--sc); }
