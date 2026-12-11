@@ -3,8 +3,8 @@
   <rect width="512" height="512" rx="112" fill="#000"/>
   <rect x="1.5" y="1.5" width="509" height="509" rx="110.5" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="3"/>
   <g fill="none" stroke="#fff" stroke-linecap="round">
-    <path d="M150.6 361.4A150 150 0 1 1 361.4 361.4" stroke-opacity=".22" stroke-width="30"/>
-    <path d="M150.6 361.4A150 150 0 0 1 361.4 150.6" stroke-width="30"/>
+    <path d="M149.93 362.07A150 150 0 1 1 362.07 362.07" stroke-opacity=".22" stroke-width="30"/>
+    <path d="M149.93 362.07A150 150 0 0 1 256 106A150 150 0 0 1 362.07 149.93" stroke-width="30"/>
     <path d="M179.6 332.4l11.3-11.3M148 256h16M179.6 179.6l11.3 11.3M256 148v16M332.4 179.6l-11.3 11.3M364 256h-16M332.4 332.4l-11.3-11.3" stroke-opacity=".55" stroke-width="8"/>
     <path d="M256 256l80-80" stroke-width="22"/>
   </g>
