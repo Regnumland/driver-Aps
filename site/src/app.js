@@ -29,6 +29,7 @@ import { choosing, activeTypes, defaultType, typeName, typeHint, typeById, curre
 import { paint, typeIcon, shiftTypesEl } from './worktypes.js';
 import { inviteToken, startOnboard, firstDayTips } from './onboard.js';
 import { T, LOCALE } from './i18n.js';
+import { syncSideSections } from './sidebar.js';
 
 hydrateIcons();
 
@@ -838,6 +839,7 @@ function roleNav(role, kind) {
   $('navManager').hidden = !boss;
   $('navProjects').hidden = !boss && role !== 'hr';
   $('navCars').hidden = !boss;
+  syncSideSections();
   updateBottomDock(role, kind);
 }
 function fillUser(p) {

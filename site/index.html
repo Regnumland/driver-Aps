@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#03120a">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.2.25">
+  <meta name="app-version" content="0.2.26">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=3" type="image/svg+xml">
@@ -41,19 +41,27 @@
   <!-- Бічне меню (після входу): на ПК постійне, на телефоні — висувне -->
   <aside id="sidebar" class="sidebar" aria-label="Меню">
     <div class="side-brand"><img src="icon.svg" alt="" width="44" height="44"><span>Driver-Aps</span></div>
+    <!-- ПК: пошук по меню (Ctrl K) -->
+    <label class="side-search" id="sideSearch">
+      <i data-i="search"></i><input id="sideSearchInput" type="search" placeholder="Пошук" aria-label="Пошук" autocomplete="off"><kbd>Ctrl K</kbd>
+    </label>
+    <div class="side-sec">Меню</div>
     <nav class="side-nav">
-      <button type="button" data-tab="today" id="navToday" hidden><span class="ico"><i data-i="pulse"></i></span>Сьогодні</button>
-      <button type="button" data-tab="driver" class="on"><span class="ico"><i data-i="clock"></i></span>Мій час</button>
-      <button type="button" data-tab="mileage"><span class="ico"><i data-i="gauge"></i></span>Кілометраж</button>
-      <button type="button" data-tab="calendar"><span class="ico"><i data-i="calendar"></i></span>Календар</button>
-      <button type="button" data-tab="manager" id="navManager" hidden><span class="ico"><i data-i="users"></i></span>Персонал</button>
-      <button type="button" data-tab="reports" id="navReports" hidden><span class="ico"><i data-i="sheet"></i></span>Excel</button>
-      <button type="button" data-tab="cars" id="navCars" hidden><span class="ico"><i data-i="car"></i></span>Машини</button>
-      <button type="button" data-tab="projects" id="navProjects" hidden><span class="ico"><i data-i="folder"></i></span>Проєкти</button>
+      <button type="button" data-tab="today" id="navToday" hidden><span class="ico"><i data-i="pulse"></i></span><span class="side-lbl">Сьогодні</span></button>
+      <button type="button" data-tab="driver" class="on"><span class="ico"><i data-i="clock"></i></span><span class="side-lbl">Мій час</span></button>
+      <button type="button" data-tab="mileage"><span class="ico"><i data-i="gauge"></i></span><span class="side-lbl">Кілометраж</span></button>
+      <button type="button" data-tab="calendar"><span class="ico"><i data-i="calendar"></i></span><span class="side-lbl">Календар</span></button>
+    </nav>
+    <div class="side-sec">Керування</div>
+    <nav class="side-nav">
+      <button type="button" data-tab="manager" id="navManager" hidden><span class="ico"><i data-i="users"></i></span><span class="side-lbl">Персонал</span></button>
+      <button type="button" data-tab="cars" id="navCars" hidden><span class="ico"><i data-i="car"></i></span><span class="side-lbl">Машини</span></button>
+      <button type="button" data-tab="projects" id="navProjects" hidden><span class="ico"><i data-i="folder"></i></span><span class="side-lbl">Проєкти</span></button>
+      <button type="button" data-tab="reports" id="navReports" hidden><span class="ico"><i data-i="sheet"></i></span><span class="side-lbl">Excel</span></button>
     </nav>
     <!-- Налаштування — унизу меню, над користувачем -->
     <nav class="side-nav side-nav-bottom" aria-label="Налаштування">
-      <button type="button" data-tab="settings"><span class="ico"><i data-i="sliders"></i></span>Налаштування</button>
+      <button type="button" data-tab="settings"><span class="ico"><i data-i="sliders"></i></span><span class="side-lbl">Налаштування</span></button>
     </nav>
     <div class="side-foot">
       <div class="side-user">
@@ -64,10 +72,13 @@
         </div>
       </div>
       <p id="sideEmail" class="muted side-email"></p>
-      <button id="logoutBtn" class="btn secondary" type="button">Вийти</button>
+      <button id="logoutBtn" class="btn secondary" type="button" aria-label="Вийти"><i data-i="logout"></i><span class="side-lbl">Вийти</span></button>
       <p class="ver muted">Версія <span data-version></span></p>
     </div>
   </aside>
+  <!-- ПК: згорнути / розгорнути бічне меню -->
+  <button id="sideToggle" class="side-toggle" type="button" aria-label="Згорнути меню"><i data-i="chevL"></i></button>
+  <div id="sideTip" class="side-tip" aria-hidden="true"></div>
   <div id="scrim" class="scrim"></div>
 
   <div class="page">
