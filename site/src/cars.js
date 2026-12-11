@@ -7,6 +7,7 @@ import { avatarEl } from './photo.js';
 import { iconText } from './icons.js';
 import { COLORS } from './calendar-calc.js';
 import { T, LOCALE } from './i18n.js';
+import { toast } from './people-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
@@ -22,6 +23,41 @@ let lead = false; // керівник проєкту: лише машини св
 const myCarsList = () => (lead ? st.cars.filter((c) => st.projects.some((p) => p.id === c.project)) : st.cars);
 
 const drivers = () => st.users.filter((u) => u.role === 'driver' && u.kind !== 'hr').sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
+// Кого можна закріпити за машиною: водії й працівники, а ще керівники проєктів (вони теж їздять службовими).
+// Керівник проєкту бачить керівників своїх проєктів (і себе) — імена з проєкту; адміністратор — усіх
+function driverChoices() {
+  const out = new Map(drivers().map((u) => [u.id, (u.name || u.email) + (u.kind === 'emp' ? T(' · працівник') : '')]));
+  const leadName = (id) => {
+    const u = st.users.find((x) => x.id === id);
+    if (u?.role === 'deleted' || u?.role === 'disabled') return null;
+    return u?.name || st.projects.map((p) => p.names?.[id]).find(Boolean) || (id === st.user?.uid ? st.user.name : null);
+  };
+  const ids = new Set([...st.projects.flatMap((p) => p.leads || []),
+    ...st.users.filter((u) => u.kind === 'lead' && u.role === 'lead').map((u) => u.id), ...(lead && st.user ? [st.user.uid] : [])]);
+  for (const id of ids) {
+    const n = !out.has(id) && leadName(id);
+    if (n) out.set(id, n + T(' · керівник проєкту'));
+  }
+  return [...out].sort((a, b) => a[1].localeCompare(b[1], 'uk'));
+}
+// Ім'я того, хто закріплений (і для керівника проєкту, який не бачить профілів інших керівників)
+const nameOfDriver = (id) => st.users.find((x) => x.id === id)?.name || st.projects.map((p) => p.names?.[id]).find(Boolean)
+  || (id === st.user?.uid ? st.user.name : '');
+
+// Натиснув на номер — скопіювати «НОМЕР — хто на ній» (нікого — лише номер)
+async function copyCar(c, who) {
+  const text = who.length ? `${c.plate} — ${who.join(', ')}` : c.plate;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const t = Object.assign(document.createElement('textarea'), { value: text });
+    t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.append(t); t.select();
+    try { document.execCommand('copy'); } catch { /* не вийшло */ }
+    t.remove();
+  }
+  toast(T('Скопійовано'), text);
+}
 const kmOf = (c) => carKm(kmEntries, c);
 
 function showError(e) {
@@ -89,7 +125,10 @@ function render() {
     if (pr) li.style.setProperty('--c', COLORS[pr.color] || COLORS[0]);
     li.tabIndex = 0;
     const head = el('div', 'car-head');
-    head.append(plate(c.plate), el('b', 'car-model', c.model || ''));
+    const pl = plate(c.plate);
+    pl.classList.add('plate-copy');
+    pl.title = T('Натисни — скопіювати номер');
+    head.append(pl, el('b', 'car-model', c.model || ''));
     const p = projOf(c);
     if (p) {
       const tag = el('span', 'car-proj');
@@ -99,9 +138,15 @@ function render() {
     }
     li.append(head);
     const who = el('div', 'car-who');
+    // Працівники з доступом до машини (галочки «Доступ працівникам») — теж видно на картці
+    const acc = (c.access || []).filter((id) => id !== c.driver).map((id) => st.users.find((x) => x.id === id))
+      .filter((u) => u && u.role !== 'deleted');
     if (c.driver) {
       const u = st.users.find((x) => x.id === c.driver);
-      who.append(avatarEl(u?.name || c.driverName, u?.photo, 'sm'), el('span', '', u?.name || c.driverName || '…'));
+      const n = nameOfDriver(c.driver) || c.driverName;
+      who.append(avatarEl(n, u?.photo, 'sm'), el('span', '', n || '…'));
+    } else if (acc.length) {
+      who.append(avatarEl(acc[0].name, acc[0].photo, 'sm'), el('span', '', acc.map((u) => u.name).join(', ')));
     } else who.append(el('span', 'muted', T('Водія не закріплено')));
     if (k) {
       const by = st.users.find((x) => x.id === k.uid)?.name;
@@ -110,6 +155,11 @@ function render() {
       who.append(km);
     }
     li.append(who);
+    pl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      copyCar(c, c.driver ? [nameOfDriver(c.driver) || c.driverName].filter(Boolean) : acc.map((u) => u.name));
+    });
+    if (c.driver && acc.length) li.append(el('p', 'muted small-text car-acc', T('Доступ: {0}', acc.map((u) => u.name).join(', '))));
     if (c.note) li.append(el('p', 'muted small-text car-note', c.note));
     li.addEventListener('click', () => openCar(c));
     li.addEventListener('keydown', (e) => { if (e.key === 'Enter') openCar(c); });
@@ -123,8 +173,11 @@ function openCar(c) {
   $('carPlate').value = c?.plate || '';
   $('carModel').value = c?.model || '';
   const sel = $('carDriver');
+  const choices = driverChoices();
+  // Закріплений, якого немає в списку (напр., інший керівник поза моїми проєктами) — лишаємо як є
+  if (c?.driver && !choices.some(([id]) => id === c.driver)) choices.unshift([c.driver, nameOfDriver(c.driver) || c.driverName || '…']);
   sel.replaceChildren(Object.assign(el('option', '', T('— без водія —')), { value: '' }),
-    ...drivers().map((u) => Object.assign(el('option', '', (u.name || u.email) + (u.kind === 'emp' ? T(' · працівник') : '')), { value: u.id })));
+    ...choices.map(([id, n]) => Object.assign(el('option', '', n), { value: id })));
   sel.value = c?.driver || '';
   const ps = $('carProject');
   ps.replaceChildren(...(lead ? [] : [Object.assign(el('option', '', T('— без проєкту —')), { value: '' })]),
@@ -176,12 +229,12 @@ $('carForm').addEventListener('submit', (e) => {
   // Одна машина — один водій: якщо водій уже на іншій машині, попереджаємо
   const other = driver && st.cars.find((c) => c.id !== editing?.id && c.driver === driver);
   if (other && !confirm(T('Цей водій уже закріплений за {0}. Закріпити і за цією?', other.plate))) return;
-  const u = st.users.find((x) => x.id === driver);
+  const dn = driver ? (nameOfDriver(driver) || (driver === editing?.driver ? editing.driverName : '')) : '';
   cloud.putCar({
     id: editing?.id || newId(),
     plate: plateV,
     model: $('carModel').value.trim().slice(0, 40),
-    driver, driverName: (u?.name || '').slice(0, 60),
+    driver, driverName: (dn || '').slice(0, 60),
     project: $('carProject').value || null,
     access: [...$('carAccess').querySelectorAll('input:checked')].map((x) => x.value),
     note: $('carNote').value.trim().slice(0, 200),

@@ -1041,6 +1041,10 @@ export const STRINGS = [
   ["вулиця, місто", "улица, город", "ulica, miasto", "street, city"],
   ["email або телефон", "email или телефон", "e-mail lub telefon", "email or phone"],
 
+  ["Доступ: {0}", "Доступ: {0}", "Dostęp: {0}", "Access: {0}"],
+  ["· керівник проєкту", "· руководитель проекта", "· kierownik projektu", "· project manager"],
+  ["Скопійовано", "Скопировано", "Skopiowano", "Copied"],
+  ["Натисни — скопіювати номер", "Нажми — скопировать номер", "Kliknij — skopiuj numer", "Tap to copy the plate"],
   // ---------- Видалити з апки / повернути / водій ↔ працівник (0.2.20) ----------
   ["Людина працює й у проєкті іншого керівника — видалити її може адміністратор.", "Человек работает и в проекте другого руководителя — удалить его может администратор.", "Ta osoba pracuje też w projekcie innego kierownika — usunąć ją może administrator.", "This person also works in another manager's project — only the administrator can delete them."],
   ["Керівника проєкту видаляє адміністратор.", "Руководителя проекта удаляет администратор.", "Kierownika projektu usuwa administrator.", "Only the administrator can delete a project manager."],

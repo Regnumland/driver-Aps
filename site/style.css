@@ -1283,3 +1283,5 @@ html.theme-light .del-list li.keep svg.i { color: #059669; }
 @media (max-width: 899px) { body.has-nowbar .people-toast { bottom: calc(164px + env(safe-area-inset-bottom)); } }
 .p-head .photo-pick:disabled { cursor: default; }
 .p-head .photo-pick:disabled::after { display: none; }
+.plate.plate-copy { cursor: copy; }
+.plate.plate-copy:active { transform: scale(.96); }

@@ -1,5 +1,5 @@
 // Назва кешу = версія апки (див. src/version.js)
-const CACHE = 'driver-aps-0.2.21';
+const CACHE = 'driver-aps-0.2.22';
 const FILES = ['./', 'index.html', 'style.css', 'premium.css', 'src/app.js', 'src/time.js', 'src/report.js', 'src/cloud.js', 'src/manager.js', 'src/settings.js', 'src/install.js', 'src/version.js', 'src/profile.js', 'src/export.js', 'src/xlsx.js', 'src/mileage.js', 'src/mileage-calc.js', 'src/calendar.js', 'src/calendar-calc.js', 'src/projects.js', 'src/feed.js', 'src/inbox.js', 'src/inbox-calc.js', 'src/icons.js', 'src/tasks.js', 'src/mytasks.js', 'src/odo.js', 'src/odophoto-calc.js', 'src/odophotos.js', 'src/shift-edit.js', 'src/update.js', 'src/photo.js', 'src/cars.js', 'src/car-calc.js', 'src/push.js', 'src/notices.js', 'src/notice-calc.js', 'src/firebase-config.js', 'src/i18n.js', 'src/monthly.js', 'src/firstpass.js', 'src/today.js', 'src/today-calc.js', 'src/holiday-calc.js', 'src/holidays.js', 'src/addmenu.js', 'src/password.js', 'src/daily-calc.js', 'src/reports.js', 'src/work-calc.js', 'src/worktypes.js', 'src/invite-ui.js', 'src/onboard.js', 'src/privacy.js', 'src/people-calc.js', 'src/people-ui.js', 'vendor/qrcode.js',
   'fonts/manrope-cyrillic.woff2', 'fonts/manrope-latin-ext.woff2', 'fonts/manrope-latin.woff2',
   'i18n/ru.js', 'i18n/pl.js', 'i18n/en.js',
