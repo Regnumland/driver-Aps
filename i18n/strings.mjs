@@ -65,7 +65,6 @@ export const STRINGS = [
 
   // ---------- Стан, синхронізація, помилки ----------
   ["Дані зберігаються лише на цьому пристрої.", "Данные хранятся только на этом устройстве.", "Dane są zapisywane tylko na tym urządzeniu.", "Data is stored only on this device."],
-  ["Дані синхронізуються з хмарою.", "Данные синхронизируются с облаком.", "Dane są synchronizowane z chmurą.", "Data is synced with the cloud."],
   ["Без інтернету: зміни збережено, синхронізуються пізніше.", "Без интернета: изменения сохранены, синхронизируются позже.", "Bez internetu: zmiany zapisane, zsynchronizują się później.", "Offline: changes are saved and will sync later."],
   ["Немає зв'язку з сервером: зміни збережено на телефоні, синхронізуються пізніше.", "Нет связи с сервером: изменения сохранены на телефоне, синхронизируются позже.", "Brak połączenia z serwerem: zmiany zapisane w telefonie, zsynchronizują się później.", "No connection to the server: changes are saved on the phone and will sync later."],
   ["Синхронізація…", "Синхронизация…", "Synchronizacja…", "Syncing…"],
@@ -305,11 +304,8 @@ export const STRINGS = [
   ["● У дорозі", "● В пути", "● W trasie", "● On the road"],
   ["{0} год без зупинки — забув закінчити?", "{0} ч без остановки — забыл закончить?", "{0} godz. bez przerwy — zapomniał zakończyć?", "{0} h non-stop — forgot to finish?"],
   ["Км за сьогодні не вписано", "Км за сегодня не вписаны", "Nie wpisano dzisiejszych km", "Today's km not entered"],
-  ["{0} змін(и)", "смен: {0}", "zmian: {0}", "{0} shift(s)"],
   ["→ у працівники", "→ в сотрудники", "→ na pracownika", "→ to employees"],
   ["→ у водії", "→ в водители", "→ na kierowcę", "→ to drivers"],
-  ["Зробити працівником (свій час і кілометраж, без календаря)", "Сделать сотрудником (своё время и километраж, без календаря)", "Zmień na pracownika (własny czas i przebieg, bez kalendarza)", "Make an employee (own time and mileage, no calendar)"],
-  ["Зробити водієм (календар, завдання, оголошення проєктів)", "Сделать водителем (календарь, задания, объявления проектов)", "Zmień na kierowcę (kalendarz, zadania, ogłoszenia projektów)", "Make a driver (calendar, tasks, project announcements)"],
   ["Відкрити сторінку водія {0}", "Открыть страницу водителя {0}", "Otwórz stronę kierowcy {0}", "Open driver page {0}"],
 
   // ---------- Сторінка водія ----------
@@ -692,8 +688,6 @@ export const STRINGS = [
   ["Керівник проєкту бачить і веде лише свої проєкти: людей, їхні години й кілометраж, виправлення змін, календар, машини й оголошення. Резервних копій, інших проєктів і налаштувань розробки не бачить. Призначити на проєкт — у вкладці «Проєкти».", "Руководитель проекта видит и ведёт только свои проекты: людей, их часы и километраж, исправление смен, календарь, машины и объявления. Резервных копий, других проектов и настроек разработки не видит. Назначить на проект — во вкладке «Проекты».", "Kierownik projektu widzi i prowadzi tylko swoje projekty: ludzi, ich godziny i przebieg, poprawki zmian, kalendarz, auta i ogłoszenia. Nie widzi kopii zapasowych, innych projektów ani ustawień programistycznych. Przypisanie do projektu — w zakładce „Projekty”.", "A project manager sees and runs only their own projects: people, their hours and mileage, shift fixes, calendar, cars and announcements. They don't see backups, other projects or development settings. Assign to a project in the \"Projects\" tab."],
   ["Керівник проєкту бачить лише свої проєкти: людей, їхні години й кілометраж, календар і машини.", "Руководитель проекта видит только свои проекты: людей, их часы и километраж, календарь и машины.", "Kierownik projektu widzi tylko swoje projekty: ludzi, ich godziny i przebieg, kalendarz i auta.", "A project manager sees only their own projects: people, their hours and mileage, calendar and cars."],
 
-  ["→ у керівники", "→ в руководители", "→ na kierownika", "→ to managers"],
-  ["Зробити керівником проєкту (веде лише свої проєкти)", "Сделать руководителем проекта (ведёт только свои проекты)", "Zmień na kierownika projektu (prowadzi tylko swoje projekty)", "Make a project manager (runs only their own projects)"],
   ["Зробити «{0}» керівником проєкту? Бачитиме людей, години й кілометраж лише своїх проєктів.", "Сделать «{0}» руководителем проекта? Будет видеть людей, часы и километраж только своих проектов.", "Zmienić „{0}” na kierownika projektu? Będzie widzieć ludzi, godziny i przebieg tylko swoich projektów.", "Make \"{0}\" a project manager? They'll see people, hours and mileage of their own projects only."],
   ["Керуватиме проєктами: {0}.", "Будет руководить проектами: {0}.", "Będzie kierować projektami: {0}.", "Will manage projects: {0}."],
   ["Признач проєкт у вкладці «Проєкти».", "Назначь проект во вкладке «Проекты».", "Przypisz projekt w zakładce „Projekty”.", "Assign a project in the \"Projects\" tab."],
@@ -1039,6 +1033,14 @@ export const STRINGS = [
   ["Доступ: {0}", "Доступ: {0}", "Dostęp: {0}", "Access: {0}"],
   ["· керівник проєкту", "· руководитель проекта", "· kierownik projektu", "· project manager"],
   ["Скопійовано", "Скопировано", "Skopiowano", "Copied"],
+  // ---------- Доробки після огляду (0.2.25) ----------
+  ["Немає доступу", "Нет доступа", "Brak dostępu", "No access"],
+  ["Обліковий запис {0} не додано до апки. Попроси керівника надіслати тобі запрошення.", "Учётная запись {0} не добавлена в приложение. Попроси руководителя прислать тебе приглашение.", "Konto {0} nie zostało dodane do aplikacji. Poproś kierownika o zaproszenie.", "The account {0} hasn't been added to the app. Ask your manager to send you an invitation."],
+  ["зміна|зміни|змін", "смена|смены|смен", "zmiana|zmiany|zmian", "shift|shifts"],
+  ["Що означають значки", "Что означают значки", "Co oznaczają ikony", "What the icons mean"],
+  ["У керівники проєкту", "В руководители проекта", "Na kierownika projektu", "Make project manager"],
+  ["Пошук за ім'ям або email", "Поиск по имени или email", "Szukaj po imieniu lub e-mailu", "Search by name or email"],
+  ["Пошук", "Поиск", "Szukaj", "Search"],
   // ---------- Статус машини (0.2.24) ----------
   ["Їздить", "Ездит", "Jeździ", "In use"],
   ["Чекає водія", "Ждёт водителя", "Czeka na kierowcę", "Waiting for a driver"],

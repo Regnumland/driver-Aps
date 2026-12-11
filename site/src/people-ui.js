@@ -23,6 +23,26 @@ export async function changeKind(uid, name, kind) {
   }
 }
 
+// Адміністратор: водія (працівника) — у керівники проєкту. У проєктах, де людина працює,
+// вона переходить зі списку водіїв / працівників у керівники цих проєктів.
+export async function makeLead(uid, name) {
+  const projs = feed.state.projects.filter((p) => (p.members || []).includes(uid) || (p.emps || []).includes(uid));
+  const text = T('Зробити «{0}» керівником проєкту? Бачитиме людей, години й кілометраж лише своїх проєктів.', name)
+    + (projs.length ? T(' Керуватиме проєктами: {0}.', projs.map((p) => p.name).join(', ')) : T(' Признач проєкт у вкладці «Проєкти».'));
+  if (!confirm(text)) return false;
+  try {
+    await cloud.makeLead(uid);
+    for (const p of projs) {
+      await cloud.putProject({ ...p, members: p.members.filter((x) => x !== uid), emps: (p.emps || []).filter((x) => x !== uid), leads: [...new Set([...(p.leads || []), uid])] });
+    }
+    return true;
+  } catch (e) {
+    console.error(e);
+    alert(cloud.inviteError(e));
+    return false;
+  }
+}
+
 // ---------- Видалити з апки ----------
 const KIND_NAMES = { emp: T('працівник'), hr: T('кадри'), lead: T('керівник проєкту') };
 let asking = null; // { u, resolve }

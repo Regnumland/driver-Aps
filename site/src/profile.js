@@ -12,10 +12,10 @@ import { photoFromFile, setAvatar } from './photo.js';
 import { driverCarEl, personalCar, plate, canUse } from './cars.js';
 import { shiftTypesEl } from './worktypes.js';
 import { inviteBox, loginOf, renewFor } from './invite-ui.js';
-import { changeKind, askRemove, restorePerson } from './people-ui.js';
+import { changeKind, askRemove, restorePerson, makeLead } from './people-ui.js';
 import { isGone, removeState, restoreState, kindSwitchable } from './people-calc.js';
 import { choosing, currentOf, typeById, typeName } from './work-calc.js';
-import { T, LOCALE } from './i18n.js';
+import { T, LOCALE, plural } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
@@ -134,6 +134,8 @@ $('pRemove').addEventListener('click', async () => {
   if (await askRemove({ ...user(), id }, { onShift: !!active() }) && uid === id) { closeProfile(); onBack(); }
 });
 $('pRestore').addEventListener('click', () => restorePerson({ ...user(), id: uid }));
+// Адміністратор: у керівники проєкту (раніше — кнопкою в списку «Персонал»)
+$('pLead').addEventListener('click', () => makeLead(uid, user().name));
 
 $('pAccess').addEventListener('click', () => {
   const u = user();
@@ -225,6 +227,7 @@ function renderHead() {
   const me = feed.state.user;
   const ks = !gone && kindSwitchable(u) && (me?.role === 'manager' || u.leads.includes(me?.uid));
   $('pKind').hidden = !ks;
+  $('pLead').hidden = gone || me?.role !== 'manager' || u.role !== 'driver';
   if (ks) iconText($('pKind'), u.kind === 'emp' ? 'users' : 'car', u.kind === 'emp' ? T('→ у водії') : T('→ у працівники'));
   // Видалити з апки / повернути
   const target = { ...u, id: uid };
@@ -402,7 +405,7 @@ function renderHistory() {
   const list = $('pHistory');
   list.replaceChildren();
   const sorted = [...shifts].sort((a, b) => b.start - a.start);
-  $('pCount').textContent = sorted.length ? T('{0} змін(и)', sorted.length) : '';
+  $('pCount').textContent = sorted.length ? `${sorted.length} ${plural(sorted.length, 'зміна|зміни|змін')}` : '';
   $('pEmptyHist').hidden = sorted.length > 0;
   const part = sorted.slice(0, shown);
   $('pMore').hidden = sorted.length <= shown;

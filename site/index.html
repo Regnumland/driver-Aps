@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#03120a">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.2.24">
+  <meta name="app-version" content="0.2.25">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=3" type="image/svg+xml">
@@ -457,6 +457,7 @@
           <span id="mSummary" class="muted"></span>
         </div>
       </section>
+      <label class="staff-search"><i data-i="search"></i><input id="staffSearch" type="search" placeholder="Пошук за ім'ям або email" aria-label="Пошук" autocomplete="off"></label>
       <button id="addDriverBtn" class="btn big start add st-drv" type="button"><i data-i="userPlus"></i> <span id="addDriverText">Додати водія</span></button>
       <section id="pendingBox" class="card pending st-drv st-only-drv" hidden>
         <h2>Очікують підтвердження</h2>
@@ -502,7 +503,7 @@
         </div>
         <form id="odoForm" class="odo-form" novalidate>
           <label class="odo-field">
-            <input id="odoInput" type="text" inputmode="numeric" autocomplete="off" placeholder="напр. 184520" aria-label="Кілометраж, км">
+            <input id="odoInput" type="text" inputmode="numeric" autocomplete="off" placeholder="184520" aria-label="Кілометраж, км">
             <span class="unit">км</span>
           </label>
           <button id="odoSave" class="btn start" type="submit">Зберегти</button>
@@ -545,7 +546,7 @@
         <div class="cal-wd" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span></div>
         <div id="calGrid" class="cal-grid" role="grid"></div>
         <!-- Що означають значки в клітинках -->
-        <div id="calLegend" class="cal-legend"></div>
+        <details class="cal-legend-wrap"><summary>Що означають значки</summary><div id="calLegend" class="cal-legend"></div></details>
         <!-- Особливі дні місяця: свята, неробочі, короткі дні, зарплата -->
         <div id="calSpecial" class="cal-special" hidden></div>
         <button id="calToday" class="btn link" type="button">Сьогодні</button>
@@ -629,6 +630,7 @@
         <div class="p-actions">
           <button id="pNewLink" class="btn small" type="button" hidden><i data-i="share"></i> Нове посилання для входу</button>
           <button id="pKind" class="btn small" type="button" hidden></button>
+          <button id="pLead" class="btn small" type="button" hidden><i data-i="userCheck"></i> У керівники проєкту</button>
           <button id="pAccess" class="btn small danger" type="button" hidden></button>
           <button id="pRemove" class="btn small danger del-btn" type="button" hidden><i data-i="trash"></i> Видалити з апки</button>
           <button id="pRestore" class="btn small start" type="button" hidden><i data-i="undo"></i> Повернути в апку</button>

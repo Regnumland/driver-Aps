@@ -9,9 +9,9 @@ import { openProfile, refreshProfile } from './profile.js';
 import { iconText } from './icons.js';
 import { avatarEl } from './photo.js';
 import * as feed from './feed.js';
-import { T, LOCALE } from './i18n.js';
+import { T, LOCALE, plural } from './i18n.js';
 import { showInvite, inviteBox, loginOf } from './invite-ui.js';
-import { changeKind, askRemove, restorePerson } from './people-ui.js';
+import { askRemove, restorePerson } from './people-ui.js';
 import { isGone, removeState, restoreState, goneOf } from './people-calc.js';
 
 const $ = (id) => document.getElementById(id);
@@ -182,23 +182,6 @@ $('driverForm').addEventListener('submit', async (e) => {
   }
 });
 
-// Адміністратор: водія (працівника) — у керівники проєкту. У проєктах, де людина працює,
-// вона переходить зі списку водіїв / працівників у керівники цих проєктів.
-async function makeLead(uid, name) {
-  const projs = feed.state.projects.filter((p) => (p.members || []).includes(uid) || (p.emps || []).includes(uid));
-  const text = T('Зробити «{0}» керівником проєкту? Бачитиме людей, години й кілометраж лише своїх проєктів.', name)
-    + (projs.length ? T(' Керуватиме проєктами: {0}.', projs.map((p) => p.name).join(', ')) : T(' Признач проєкт у вкладці «Проєкти».'));
-  if (!confirm(text)) return;
-  try {
-    await cloud.makeLead(uid);
-    for (const p of projs) {
-      await cloud.putProject({ ...p, members: p.members.filter((x) => x !== uid), emps: (p.emps || []).filter((x) => x !== uid), leads: [...new Set([...(p.leads || []), uid])] });
-    }
-  } catch (e) {
-    showError(e);
-  }
-}
-
 function setRole(uid, role, ask) {
   if (ask && !confirm(ask)) return;
   cloud.setUserRole(uid, role).catch(showError);
@@ -230,7 +213,7 @@ const el = (tag, cls, text) => Object.assign(document.createElement(tag), { clas
 
 // Кадри: список, проєкти, доступ
 function renderHr() {
-  const hr = users.filter((u) => u.kind === 'hr' && !isGone(u)).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
+  const hr = users.filter((u) => u.kind === 'hr' && !isGone(u) && found(u)).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
   $('hrEmpty').hidden = hr.length > 0;
   $('hrList').replaceChildren(...hr.map((u) => {
     const off = u.role === 'disabled';
@@ -253,7 +236,7 @@ function renderHr() {
 
 // Керівники проєктів (бачить адміністратор): список, їхні проєкти, доступ
 function renderLeads() {
-  const ls = users.filter((u) => u.kind === 'lead' && !isGone(u)).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
+  const ls = users.filter((u) => u.kind === 'lead' && !isGone(u) && found(u)).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'uk'));
   $('leadEmpty').hidden = ls.length > 0;
   $('leadList').replaceChildren(...ls.map((u) => {
     const off = u.role === 'disabled';
@@ -337,6 +320,13 @@ function renderGone() {
 }
 $('goneHead').addEventListener('click', () => { goneOpen = !goneOpen; renderGone(); });
 
+// Пошук у «Персоналі»: частина імені чи email (без різниці великих / малих літер)
+const found = (u) => {
+  const q = ($('staffSearch').value || '').trim().toLowerCase();
+  return !q || `${u.name || ''} ${u.email || ''}`.toLowerCase().includes(q);
+};
+$('staffSearch').addEventListener('input', () => render());
+
 // Персонал: «Водії» або «Кадри» (вибір пам'ятає цей пристрій)
 const STAFF_KEY = 'driver-staff-tab';
 const staff = () => $('managerView').dataset.staff;
@@ -366,7 +356,9 @@ function render() {
   // «Водії» — водії фірми (і хто має зміни без профілю); «Працівники» — на своїх авто
   const emp = staff() === 'emp';
   // Видалені — лише в «Видалених» унизу (їхні зміни — у звітах)
-  const rows = summarizeByDriver(shifts, users, range[0], range[1], now).filter((r) => r.role !== 'deleted' && (r.kind === 'emp') === emp);
+  // Адміністратор і керівники проєктів (з власними змінами) — не серед водіїв; пошук — за ім'ям чи email
+  const rows = summarizeByDriver(shifts, users, range[0], range[1], now)
+    .filter((r) => !['deleted', 'manager', 'lead'].includes(r.role) && (r.kind === 'emp') === emp && found(r));
   const list = $('drivers');
   list.replaceChildren();
   $('mEmpty').hidden = rows.length > 0;
@@ -412,33 +404,12 @@ function render() {
       left.append(iconText(el('div', 'badge warn ih'), 'gauge', T('Км за сьогодні не вписано')));
     }
     const right = el('div', 'dtotal');
-    right.append(el('b', '', hm(r.total)), el('span', 'muted', T('{0} змін(и)', r.count)));
+    right.append(el('b', '', hm(r.total)), el('span', 'muted', `${r.count} ${plural(r.count, 'зміна|зміни|змін')}`));
     const mine = mileage.filter((e) => e.uid === r.uid);
     if (mine.length) right.append(iconText(el('span', 'dkm'), 'car', T('{0} км', kmFmt.format(kmForDriver(mileage, r.uid, range[0], range[1])))));
     head.append(left, right);
     li.append(head);
 
-    // Тип: водій ↔ працівник — прямо зі списку
-    if (r.role === 'driver' || r.role === 'disabled') {
-      const toEmp = r.kind !== 'emp';
-      const kb = el('button', 'btn small kind-btn', toEmp ? T('→ у працівники') : T('→ у водії'));
-      kb.type = 'button';
-      kb.title = toEmp ? T('Зробити працівником (свій час і кілометраж, без календаря)') : T('Зробити водієм (календар, завдання, оголошення проєктів)');
-      kb.addEventListener('click', (ev) => { ev.stopPropagation(); changeKind(r.uid, r.name, toEmp ? 'emp' : ''); });
-      kb.addEventListener('keydown', (ev) => ev.stopPropagation());
-      const acts = el('div', 'kind-acts');
-      acts.append(kb);
-      // У керівники проєкту — лише адміністратор
-      if (!isLead() && r.role === 'driver' && users.some((u) => u.id === r.uid)) {
-        const lb = el('button', 'btn small kind-btn lead-btn', T('→ у керівники'));
-        lb.type = 'button';
-        lb.title = T('Зробити керівником проєкту (веде лише свої проєкти)');
-        lb.addEventListener('click', (ev) => { ev.stopPropagation(); makeLead(r.uid, r.name); });
-        lb.addEventListener('keydown', (ev) => ev.stopPropagation());
-        acts.append(lb);
-      }
-      left.append(acts);
-    }
     li.append(el('span', 'chev', '›'));
     li.tabIndex = 0;
     li.setAttribute('role', 'button');

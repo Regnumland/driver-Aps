@@ -116,6 +116,10 @@ function data() {
   return { ...sc, sh, km, people, daily };
 }
 
+// Клітинки підсумку з підписом колонки (на телефоні таблиця стає картками — підпис над числом)
+const COLS = [T('Днів'), T('Годин'), T('Км'), T('Вихідних'), T('У свята')];
+const cells = (vals) => vals.map((v, i) => { const td = el('td', 'n', v); td.dataset.l = COLS[i]; return td; });
+
 const label = () => (range ? `${dateLong.format(range[0])} – ${dateLong.format(range[1] - 1)}` : '');
 
 // «Довіз людей 22:30 · Бадання 8:00» — коли в людини (чи за день) щонайменше два види роботи
@@ -149,14 +153,13 @@ export function render() {
     if (r.role === 'deleted') nm.append(el('span', 'rp-gone', T('видалено')));
     const kinds = kindsText(x.byType, look);
     if (kinds) nm.append(el('small', 'rp-kinds muted', kinds));
-    tr.append(nm, el('td', 'n', x.days ? String(x.days) : '—'), el('td', 'n', x.work ? hhmm(x.work) : '—'),
-      el('td', 'n', x.driven ? num.format(x.driven) : '—'), el('td', 'n', x.offDays ? String(x.offDays) : '—'), el('td', 'n', x.holidayDays ? String(x.holidayDays) : '—'));
+    tr.append(nm, ...cells([x.days ? String(x.days) : '—', x.work ? hhmm(x.work) : '—', x.driven ? num.format(x.driven) : '—',
+      x.offDays ? String(x.offDays) : '—', x.holidayDays ? String(x.holidayDays) : '—']));
     return tr;
   }));
   const sum = (k) => shown.reduce((a, r) => a + t(r.uid)[k], 0);
   const foot = el('tr', 'sum');
-  foot.append(el('td', 'nm', T('Разом')), el('td', 'n', String(sum('days'))), el('td', 'n', hhmm(sum('work'))), el('td', 'n', num.format(sum('driven'))),
-    el('td', 'n', String(sum('offDays'))), el('td', 'n', String(sum('holidayDays'))));
+  foot.append(el('td', 'nm', T('Разом')), ...cells([String(sum('days')), hhmm(sum('work')), num.format(sum('driven')), String(sum('offDays')), String(sum('holidayDays'))]));
   $('rpFoot').replaceChildren(foot);
   $('rpEmpty').hidden = shown.length > 0;
   $('rpEmpty').textContent = T('За цей період немає даних.');

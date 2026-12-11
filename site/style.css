@@ -1214,8 +1214,8 @@ h3 .rep-tile { margin-right: 4px; }
 .btn.del-btn:disabled { opacity: .45; cursor: not-allowed; }
 html.theme-light .btn.del-btn { color: #b91c1c; background: #fef2f2; border-color: #fca5a5; }
 .p-remove-note { flex-basis: 100%; margin: 2px 2px 0; line-height: 1.45; }
-#pKind, #pRestore { display: inline-flex; align-items: center; gap: 6px; }
-#pKind svg.i, #pRestore svg.i { width: 16px; height: 16px; }
+#pKind, #pRestore, #pLead { display: inline-flex; align-items: center; gap: 6px; }
+#pKind svg.i, #pRestore svg.i, #pLead svg.i { width: 16px; height: 16px; }
 
 .del-dlg { max-width: 420px; }
 .del-ico { width: 58px; height: 58px; margin: 2px auto 10px; border-radius: 50%; display: grid; place-items: center;
@@ -1335,3 +1335,28 @@ html.theme-light .st-broken { --sc2: #b91c1c; } html.theme-light .st-gone { --sc
   font: inherit; font-weight: 800; font-size: 15px; color: var(--text); cursor: pointer;
   background: color-mix(in srgb, var(--sc) 13%, transparent); border: 1px solid color-mix(in srgb, var(--sc) 45%, transparent); }
 .td-cars .st-dot { width: 9px; height: 9px; box-shadow: 0 0 8px var(--sc); }
+
+/* Телефон: угорі — значок і назва розділу (замість «Driver-Aps» у два рядки) */
+@media (max-width: 899px) {
+  body.app-on .top .brand { display: none; }
+  body.app-on .page-title { display: block; margin: 0; font-size: 21px; min-width: 0; flex: 1 1 auto;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.app-on .top-live-pill:not([hidden]) { margin-left: 0; }
+}
+/* «Excel» на телефоні: підсумок — картками (ім'я, під ним днів / годин / км / вихідних / у свята) */
+@media (max-width: 600px) {
+  .rp-table thead { display: none; }
+  .rp-table, .rp-table tbody, .rp-table tfoot { display: block; }
+  .rp-table tr { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px 6px; padding: 10px 2px; border-top: 1px solid var(--line); }
+  .rp-table td, .rp-table td.n { border: 0 !important; padding: 0; text-align: left; white-space: normal; background: transparent !important; }
+  .rp-table td.nm { grid-column: 1 / -1; }
+  .rp-table td.n::before { content: attr(data-l); display: block; font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
+  .rp-table tfoot tr { border-top: 2px solid var(--line); }
+}
+/* Пошук у «Персоналі» */
+.staff-search { position: relative; margin: 0 0 12px; }
+.staff-search input { width: 100%; padding: 11px 14px 11px 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; }
+.staff-search svg.i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--muted); }
+/* Легенда календаря — під кнопкою «Що означають значки» */
+.cal-legend-wrap summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px 2px; list-style: none; }
+.cal-legend-wrap summary::-webkit-details-marker { display: none; }

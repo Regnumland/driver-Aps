@@ -8,7 +8,7 @@
 // Хто увійшов без профілю, отримує роль 'pending' і чекає підтвердження керівника.
 // Першу роль 'manager' призначають вручну в Firebase Console.
 import { firebaseConfig } from './firebase-config.js';
-import { T, LANG } from './i18n.js';
+import { T } from './i18n.js';
 
 const params = new URLSearchParams(location.search);
 // Локальна розробка з емулятором: http://localhost:5173/?emulator
@@ -60,16 +60,16 @@ export function onUser(cb) {
     if (!user) return cb(null);
     const fallback = { uid: user.uid, name: user.displayName || user.email, email: user.email, role: 'pending' };
     let lastRole = null;
-    let creating = false;
     // Профіль одразу з пам'яті телефона (без очікування сервера); сервер підтвердить у фоні.
     // Якщо за 10 с відповіді немає зовсім (перший вхід без інтернету) — показуємо помилку.
     const slow = setTimeout(() => { if (lastRole === null) cb({ ...fallback, error: new Error('offline') }); }, 10000);
     stopProfile = fb.onSnapshot(fb.doc(db, 'users', user.uid), (snap) => {
       if (!snap.exists()) {
-        // Профілю ще немає: створюємо «очікує підтвердження», але лише коли сервер це підтвердив
-        if (snap.metadata.fromCache || creating) return;
-        creating = true;
-        createProfile(user).catch((e) => { console.error(e); cb({ ...fallback, error: e }); });
+        // Профілю немає (людину не додавали запрошенням): сам собі профіль не створює — «немає доступу»
+        if (snap.metadata.fromCache) return;
+        clearTimeout(slow);
+        lastRole = 'none';
+        cb({ ...fallback, role: 'none' });
         return;
       }
       clearTimeout(slow);
@@ -83,16 +83,6 @@ export function onUser(cb) {
       // Після виходу слухач теж отримує помилку доступу — її ігноруємо
       if (auth.currentUser?.uid === user.uid) cb({ ...fallback, error: e });
     });
-  });
-}
-
-function createProfile(user) {
-  return fb.setDoc(fb.doc(db, 'users', user.uid), {
-    name: (user.displayName || (user.email || '').split('@')[0] || T('Водій')).slice(0, 60),
-    email: user.email || '',
-    role: 'pending',
-    createdAt: Date.now(),
-    lang: LANG,
   });
 }
 
