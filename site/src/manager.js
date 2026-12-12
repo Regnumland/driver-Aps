@@ -283,6 +283,11 @@ function openPerson(id, fallback = {}) {
   );
 }
 
+// З пошуку в бічному меню: відкрити сторінку людини (вкладку «Персонал» уже відкрито)
+export function openStaff(id) {
+  openPerson(id, feed.state.users.find((u) => u.id === id) || {});
+}
+
 // «Видалені · N» унизу вкладки: хто, коли, хто видалив; натиснув — історія; «Повернути»
 let goneOpen = false;
 const goneDay = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });

@@ -4,7 +4,7 @@ import * as cloud from './cloud.js';
 import * as feed from './feed.js';
 import { COLORS } from './calendar-calc.js';
 import { svg } from './icons.js';
-import { ICONS, MAX_TYPES, MAX_ACTIVE, typeName, typeHint, activeTypes, normTypes, typeById, typeLookup, shortHours, shiftKinds } from './work-calc.js';
+import { ICONS, MAX_TYPES, MAX_ACTIVE, typeName, typeHint, activeTypes, normTypes, typeById, typeLookup, shortHours, shiftKinds, accessCounts } from './work-calc.js';
 import { T } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -59,7 +59,10 @@ function render() {
   const all = feed.state.workTypes;
   const act = activeTypes(all), off = all.filter((t) => t.off);
   $('sWorkCur').textContent = act.length >= 2 ? String(act.length) : T('вимкнено');
-  $('sWorkList').replaceChildren(...act.map((t, i) => row(t, i)));
+  // хто працює змінами (водії, працівники, керівники проєктів) і скільки з них має доступ до кожного виду
+  const people = feed.state.users.filter((u) => u.role === 'driver' || u.role === 'lead');
+  const counts = accessCounts(all, people);
+  $('sWorkList').replaceChildren(...act.map((t, i) => row(t, i, people.length, counts[t.id])));
   $('sWorkNote').hidden = act.length >= 2;
   $('sWorkOffBox').hidden = !off.length;
   $('sWorkOffTitle').textContent = T('Сховані ({0})', off.length);
@@ -67,10 +70,11 @@ function render() {
   $('sWorkAdd').disabled = act.length >= MAX_ACTIVE || all.length >= MAX_TYPES;
 }
 
-function row(t, i) {
+function row(t, i, total = 0, has = total) {
   const li = el('li', 'wt-row');
   const txt = el('span', 'wt-txt');
-  txt.append(el('b', '', typeName(t)), el('small', 'muted', [t.def ? T('за замовчуванням') : '', typeHint(t)].filter(Boolean).join(' · ')));
+  const access = total && has < total ? T('доступ: {0} з {1}', has, total) : '';
+  txt.append(el('b', '', typeName(t)), el('small', 'muted', [t.def ? T('за замовчуванням') : '', typeHint(t), access].filter(Boolean).join(' · ')));
   li.append(typeIcon(t), txt);
   if (i > 0) {
     const up = el('button', 'wt-btn', '↑');

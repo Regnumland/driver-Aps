@@ -74,7 +74,7 @@ export function onUser(cb) {
       }
       clearTimeout(slow);
       const p = { uid: user.uid, ...snap.data() };
-      const key = `${p.role}|${p.kind || ''}|${p.name}|${(p.photo || '').length}|${(p.photo || '').slice(-24)}`;
+      const key = `${p.role}|${p.kind || ''}|${p.name}|${(p.photo || '').length}|${(p.photo || '').slice(-24)}|${(p.workTypes || []).join(',')}`;
       if (key === lastRole) return;
       lastRole = key;
       cb(p);
@@ -202,6 +202,12 @@ export function inviteError(e) {
 export async function setUserRole(uid, role) {
   await ready;
   return fb.updateDoc(fb.doc(db, 'users', uid), { role });
+}
+
+// Доступ людини до видів роботи: список id; null — усі види (поле прибирається)
+export async function setUserWorkTypes(uid, ids) {
+  await ready;
+  return fb.updateDoc(fb.doc(db, 'users', uid), { workTypes: Array.isArray(ids) && ids.length ? ids : fb.deleteField() });
 }
 
 export function authError(e) {

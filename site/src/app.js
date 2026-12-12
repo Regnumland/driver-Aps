@@ -24,7 +24,7 @@ import { initUpdates } from './update.js';
 import { startPush, stopPush, updatePushProfile } from './push.js';
 import { setAvatar } from './photo.js';
 import { checkFirstPass, rememberLoginPass } from './firstpass.js';
-import { choosing, activeTypes, defaultType, typeName, typeHint, typeById, currentOf, switchesOf, switchTo, startSegs, fitSegs,
+import { choosing, activeTypes, defaultType, typeName, typeHint, typeById, currentOf, switchesOf, switchTo, startSegs, fitSegs, allowedTypes,
   workByType, typeLookup, shortHours, sortByType, STALE_MS, MAX_SEGS } from './work-calc.js';
 import { paint, typeIcon, shiftTypesEl } from './worktypes.js';
 import { inviteToken, startOnboard, firstDayTips } from './onboard.js';
@@ -109,7 +109,7 @@ const SHIFTS_CACHE = 'driver-shifts-cache-';
 function saveSession(p) {
   try {
     if (p && ACTIVE.includes(p.role)) {
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ uid: p.uid, name: p.name, email: p.email, role: p.role, kind: p.kind || null, photo: p.photo || null, myCar: p.myCar || null, pushPrefs: p.pushPrefs || null }));
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ uid: p.uid, name: p.name, email: p.email, role: p.role, kind: p.kind || null, photo: p.photo || null, myCar: p.myCar || null, pushPrefs: p.pushPrefs || null, workTypes: Array.isArray(p.workTypes) ? p.workTypes : null }));
     } else if (!p) {
       localStorage.removeItem(SESSION_KEY);
       for (const k of Object.keys(localStorage)) if (k.startsWith(SHIFTS_CACHE)) localStorage.removeItem(k);
@@ -509,7 +509,8 @@ function renderHistory() {
 // натиснув інший вид — він почався з цієї хвилини (попередній закрито), кілька секунд можна «Скасувати».
 let workTypes = [];  // види фірми (feed); без входу — немає
 let picked = null;   // вибраний до початку зміни
-const wTypes = () => (profile ? workTypes : []);
+// Види роботи цієї людини: недоступні їй — сховані (див. allowedTypes; назви для старих змін лишаються)
+const wTypes = () => (profile ? allowedTypes(workTypes, profile.workTypes) : []);
 // Вибір видно, коли видів щонайменше два; давню зміну (забули закінчити) не перемикаємо
 const typesOn = (s, now) => choosing(wTypes()) && !(s && now - s.start > STALE_MS);
 const kindName = (g) => typeName(typeById(wTypes(), g.t)) || g.n || T('Інше');
@@ -922,7 +923,12 @@ function onProfile(p) {
   if (sameUser && !wasOptimistic && !p.error) {
     profile.name = p.name;
     profile.photo = p.photo || null;
+    // керівник змінив доступ до видів роботи — одразу оновити вибір «Що робиш?»
+    const wt = Array.isArray(p.workTypes) ? p.workTypes : undefined;
+    const wtChanged = (profile.workTypes || []).join(',') !== (wt || []).join(',');
+    profile.workTypes = wt;
     fillUser(profile);
+    if (wtChanged && store) render();
     return;
   }
 

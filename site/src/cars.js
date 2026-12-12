@@ -217,6 +217,12 @@ function render() {
   }));
 }
 
+// З пошуку в бічному меню: відкрити картку машини (вкладку «Машини» уже відкрито)
+export function openCarById(id) {
+  const c = feed.state.cars.find((x) => x.id === id);
+  if (c) openCar(c);
+}
+
 function openCar(c) {
   editing = c || null;
   iconText($('carTitle'), 'car', c ? T('Машина {0}', c.plate) : T('Нова машина'));

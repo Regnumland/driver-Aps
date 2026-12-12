@@ -1003,3 +1003,19 @@ test('статус машини: адміністратор і керівник 
   await assertFails(getDocs(collection(alice, 'cars/ca/log')));
   await assertFails(setDoc(doc(boss, 'cars/ca/log/x'), { s: 'idle', at: 9 }));
 });
+
+test('доступ до видів роботи: адміністратор і керівник проєкту (лише своїм); сам собі — ні', async () => {
+  await seedLead();
+  const { deleteField } = await import('firebase/firestore');
+  const m = as('boss');
+  await assertSucceeds(updateDoc(doc(m, 'users/bob'), { workTypes: ['transport'] }));
+  await assertSucceeds(updateDoc(doc(m, 'users/bob'), { workTypes: deleteField() }));
+  await assertFails(updateDoc(doc(m, 'users/bob'), { workTypes: [] }), 'порожній список — ні');
+  await assertFails(updateDoc(doc(m, 'users/bob'), { workTypes: 'transport' }), 'не список — ні');
+  await assertFails(updateDoc(doc(m, 'users/bob'), { workTypes: Array.from({ length: 21 }, (_, i) => 'w' + i) }));
+  const l = as('lena');
+  await assertSucceeds(updateDoc(doc(l, 'users/alice'), { workTypes: ['medical', 'transport'] }));
+  await assertFails(updateDoc(doc(l, 'users/bob'), { workTypes: ['transport'] }), 'чужий проєкт — ні');
+  const a = as('alice');
+  await assertFails(updateDoc(doc(a, 'users/alice'), { workTypes: deleteField() }), 'сама собі — ні');
+});

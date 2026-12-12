@@ -54,6 +54,11 @@ service cloud.firestore {
     }
 
     // Фото профілю — маленьке JPEG прямо в документі (див. src/photo.js)
+    // Доступ до видів роботи: список id (до 20); немає поля — усі види (див. src/work-calc.js allowedTypes)
+    function validWorkTypes(w) {
+      return w == null || (w is list && w.size() >= 1 && w.size() <= 20
+        && w[0] is string && w[0].size() <= 40 && w[w.size() - 1] is string && w[w.size() - 1].size() <= 40);
+    }
     function validPhoto(p) {
       return p == null || (p is string && p.size() <= 40000 && p.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
     }
@@ -143,7 +148,8 @@ service cloud.firestore {
       // Видалити й повернути (role 'deleted') — лише сервер (functions: deletePerson / restorePerson)
       allow update: if isManager() && request.auth.uid != uid
         && resource.data.role != 'manager' && resource.data.role != 'deleted'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role', 'photo', 'kind'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role', 'photo', 'kind', 'workTypes'])
+        && validWorkTypes(request.resource.data.get('workTypes', null))
         // Тип: водій (без kind) ↔ працівник (kind 'emp'); водія можна зробити керівником проєкту (kind 'lead');
         // кадри (kind 'hr') і керівники проєктів лишаються собою (закрити / відкрити доступ)
         && (request.resource.data.get('kind', '') == resource.data.get('kind', '')
@@ -157,11 +163,12 @@ service cloud.firestore {
         && (request.resource.data.role != 'driver' || request.resource.data.get('kind', '') in ['', 'emp'])
         && validName(request.resource.data.name);
 
-      // Керівник проєкту — людям своїх проєктів: закрити / відновити доступ, водій ↔ працівник, ім'я, фото.
+      // Керівник проєкту — людям своїх проєктів: закрити / відновити доступ, водій ↔ працівник, ім'я, фото, види роботи.
       // Кадри лишаються кадрами (лише закрити / відкрити доступ)
       allow update: if isLead() && request.auth.uid != uid
         && request.auth.uid in resource.data.get('leads', [])
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role', 'photo', 'kind'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role', 'photo', 'kind', 'workTypes'])
+        && validWorkTypes(request.resource.data.get('workTypes', null))
         && ((resource.data.role in ['driver', 'disabled'] && resource.data.get('kind', '') in ['', 'emp']
             && request.resource.data.role in ['driver', 'disabled'] && request.resource.data.get('kind', '') in ['', 'emp'])
           || (resource.data.role in ['hr', 'disabled'] && resource.data.get('kind', '') == 'hr'

@@ -88,6 +88,7 @@ function render() {
   list.replaceChildren();
   for (const p of projects) {
     const li = el('li', 'card driver proj');
+    li.dataset.pid = p.id;
     li.style.setProperty('--c', COLORS[p.color] || COLORS[0]);
     li.tabIndex = 0;
     const head = el('div', 'proj-head');
@@ -158,6 +159,23 @@ function render() {
   $('projEmptyText').textContent = isManager()
     ? T('Ще немає жодного проєкту. Створи перший — наприклад, «Струмет», — і додай до нього водіїв.')
     : T('Тебе ще не додано до жодного проєкту. Попроси керівника.');
+  showFocus();
+}
+
+// З пошуку в бічному меню: прокрутити до проєкту й коротко підсвітити (коли картка вже намальована)
+let focusId = null;
+export function focusProject(id) {
+  focusId = id;
+  showFocus();
+}
+function showFocus() {
+  if (!focusId) return;
+  const li = $('projList').querySelector(`[data-pid="${CSS.escape(focusId)}"]`);
+  if (!li) return;
+  focusId = null;
+  li.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  li.classList.add('found');
+  setTimeout(() => li.classList.remove('found'), 1800);
 }
 
 // ---------- Діалог проєкту ----------

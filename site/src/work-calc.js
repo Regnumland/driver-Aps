@@ -75,6 +75,34 @@ export const typeById = (types, id) => (types || []).find((t) => t.id === id) ||
 // Вибір виду роботи має сенс, коли активних видів щонайменше два
 export const choosing = (types) => activeTypes(types).length >= 2;
 
+// Доступ людини до видів роботи (users/{uid}.workTypes — список id; немає — «усі види»).
+// Недоступні види лишаються в списку, але сховані (off) — щоб старі зміни й звіти бачили їхні назви.
+// Якщо жоден з дозволених уже не активний (вид сховали чи видалили) — як «усі», щоб людина могла працювати.
+export function allowedTypes(types, ids) {
+  if (!Array.isArray(ids) || !ids.length) return types;
+  if (!activeTypes(types).some((t) => ids.includes(t.id))) return types;
+  const out = types.map((t) => (ids.includes(t.id) ? { ...t } : { ...t, off: true }));
+  for (const t of out) if (t.off) delete t.def;
+  const act = out.filter((t) => !t.off);
+  if (!act.some((t) => t.def)) act[0].def = true;
+  return out;
+}
+// Скільки людей має доступ до виду: { [id]: кількість }; хто без списку — до всіх
+export function accessCounts(types, people) {
+  const out = {};
+  for (const t of activeTypes(types)) out[t.id] = people.filter((u) => !Array.isArray(u.workTypes) || !u.workTypes.length || u.workTypes.includes(t.id)).length;
+  return out;
+}
+// Галочки на сторінці людини: перемкнули вид → новий список (null — «усі види»).
+// Останній дозволений вид не знімається; усі активні відмічені — це знову «усі види».
+export function toggleAccess(types, ids, id) {
+  const act = activeTypes(types).map((t) => t.id);
+  const cur = Array.isArray(ids) && ids.length ? ids.filter((x) => act.includes(x)) : act;
+  const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+  if (!next.length) return Array.isArray(ids) && ids.length ? ids : null;
+  return act.every((x) => next.includes(x)) ? null : act.filter((x) => next.includes(x));
+}
+
 // «довіз людей» — у табелі пишуть з малої літери (як водії в месенджері); абревіатури («ZUS») не чіпаємо
 export function lowerFirst(s) {
   const t = String(s || '');

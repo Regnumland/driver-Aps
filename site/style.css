@@ -1008,6 +1008,12 @@ html.big-text .pt-txt small { font-size: 15px; }
 .acc-chip:not(.on) .plate { opacity: .55; }
 .acc-chip.on { border-color: #22c55e; color: var(--c-green); background: rgba(34,197,94,.12); }
 .acc-chip:disabled { cursor: default; }
+/* Види роботи людини: «Усі види» і по одному */
+.wt-chip { padding: 4px 10px 4px 4px; }
+.wt-chip:first-child { padding-left: 10px; }
+.wt-chip .wt-ico.wt-mini { width: 24px; height: 24px; border-radius: 7px; }
+.wt-chip .wt-ico.wt-mini svg.i { width: 14px; height: 14px; }
+.wt-chip:not(.on) .wt-ico { opacity: .5; }
 .pchip.emp { border-color: #0284c7; color: var(--c-sky2); }
 
 /* Персонал: «→ у працівники» / «→ у водії» */

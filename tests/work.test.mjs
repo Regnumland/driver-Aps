@@ -168,3 +168,35 @@ test('історія: під кожною зміною — її вид; коро
   assert.deepEqual(shiftKinds({ start: 0, end: H, breaks: [] }, TYPES), [{ id: 'transport', ms: H }]);
   assert.deepEqual(shiftKinds({ start: 0, end: H, breaks: [] }, normTypes([{ id: 'x', name: 'Один' }])), []);
 });
+
+// ---------- Доступ людини до видів роботи ----------
+import { allowedTypes, accessCounts, toggleAccess } from '../site/src/work-calc.js';
+const WT3 = [
+  { id: 'a', name: 'Довіз', def: true },
+  { id: 'b', name: 'Медкомісія' },
+  { id: 'c', name: 'Сховано', off: true },
+];
+test('allowedTypes: без списку — усі; зі списком — решта сховані, «за замовчуванням» — серед дозволених', () => {
+  assert.equal(allowedTypes(WT3, undefined), WT3);
+  assert.equal(allowedTypes(WT3, []), WT3);
+  const only = allowedTypes(WT3, ['b']);
+  assert.deepEqual(only.filter((t) => !t.off).map((t) => t.id), ['b']);
+  assert.equal(only.find((t) => t.id === 'b').def, true);
+  assert.equal(only.find((t) => t.id === 'a').def, undefined);
+  assert.equal(only.length, 3); // назви старих видів лишаються
+  assert.equal(WT3[0].def, true); // оригінал не змінено
+});
+test('allowedTypes: дозволений вид сховали — як «усі»', () => {
+  assert.equal(allowedTypes(WT3, ['c']), WT3);
+  assert.equal(allowedTypes(WT3, ['zzz']), WT3);
+});
+test('accessCounts: хто без списку — до всіх видів', () => {
+  const people = [{ id: 1 }, { id: 2, workTypes: ['a'] }, { id: 3, workTypes: ['b'] }];
+  assert.deepEqual(accessCounts(WT3, people), { a: 2, b: 2 });
+});
+test('toggleAccess: зняти, повернути, останній не знімається', () => {
+  assert.deepEqual(toggleAccess(WT3, null, 'b'), ['a']);
+  assert.equal(toggleAccess(WT3, ['a'], 'b'), null); // усі відмічені — знову «усі види»
+  assert.deepEqual(toggleAccess(WT3, ['a'], 'a'), ['a']);
+  assert.deepEqual(toggleAccess(WT3, ['a', 'c'], 'b'), null);
+});

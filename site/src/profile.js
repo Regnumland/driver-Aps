@@ -10,11 +10,11 @@ import { odoRows, summary, drivenText, kmForDriver } from './mileage-calc.js';
 import { editedShift, checkShift, LONG_SHIFT } from './shift-edit.js';
 import { photoFromFile, setAvatar } from './photo.js';
 import { driverCarEl, personalCar, plate, canUse } from './cars.js';
-import { shiftTypesEl } from './worktypes.js';
+import { shiftTypesEl, typeIcon } from './worktypes.js';
 import { inviteBox, loginOf, renewFor } from './invite-ui.js';
 import { changeKind, askRemove, restorePerson, makeLead } from './people-ui.js';
 import { isGone, removeState, restoreState, kindSwitchable } from './people-calc.js';
-import { choosing, currentOf, typeById, typeName } from './work-calc.js';
+import { choosing, currentOf, typeById, typeName, activeTypes, toggleAccess } from './work-calc.js';
 import { T, LOCALE, plural } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -148,7 +148,8 @@ function user() {
   const fromShift = shifts.find((s) => s.driverName)?.driverName;
   return { name: u.name || fromShift || T('Без імені'), email: u.email || '', role: u.role || '', kind: u.kind || '', photo: u.photo || null,
     inviteAt: u.inviteAt || null, inviteExp: u.inviteExp || null, joinedAt: u.joinedAt || null, // запрошення посиланням
-    leads: u.leads || [], deletedAt: u.deletedAt || null, deletedByName: u.deletedByName || '' }; // видалення з апки
+    leads: u.leads || [], deletedAt: u.deletedAt || null, deletedByName: u.deletedByName || '', // видалення з апки
+    workTypes: Array.isArray(u.workTypes) ? u.workTypes : null }; // доступ до видів роботи
 }
 
 const active = () => shifts.find((s) => s.end == null);
@@ -243,6 +244,40 @@ function renderHead() {
   $('pRemoveNote').hidden = !note;
   $('profileView').classList.toggle('off', off || gone);
   renderCar();
+  renderWork(u);
+}
+
+// Види роботи, які людина може вибрати при «Старт»: адміністратор — будь-кому, керівник проєкту — своїм.
+// Немає списку — «усі види»; останній вид не знімається (див. toggleAccess)
+function renderWork(u) {
+  const box = $('pWork');
+  const me = feed.state.user;
+  const all = feed.state.workTypes;
+  const types = activeTypes(all);
+  box.hidden = !u || isGone(u) || !['driver', 'lead', 'disabled'].includes(u.role) || types.length < 2
+    || !(me?.role === 'manager' || (me?.role === 'lead' && (u.leads || []).includes(me.uid)));
+  if (box.hidden) return;
+  const ids = Array.isArray(u.workTypes) ? u.workTypes.filter((x) => types.some((t) => t.id === x)) : [];
+  const everyone = !ids.length;
+  const fail = (e) => alert(e?.code === 'permission-denied' ? T('Немає доступу. Онови апку.') : T('Не вдалося: ') + (e?.message || e));
+  const save = (next) => cloud.setUserWorkTypes(uid, next).catch(fail);
+  const chip = (on, title) => { const b = el('button', 'acc-chip wt-chip' + (on ? ' on' : '')); b.type = 'button'; b.title = title; return b; };
+  const allChip = chip(everyone, T('Усі види роботи — і нові, які додасте потім'));
+  allChip.append(el('span', 'acc-mark', everyone ? '✓' : '+'), T('Усі види'));
+  allChip.addEventListener('click', () => { if (!everyone) save(null); });
+  const chips = types.map((t) => {
+    const on = everyone || ids.includes(t.id);
+    const b = chip(on, on ? T('Забрати доступ') : T('Дати доступ'));
+    b.append(typeIcon(t, 'wt-ico wt-mini'), el('span', '', typeName(t)), el('span', 'acc-mark', on ? '✓' : '+'));
+    b.addEventListener('click', () => {
+      const next = toggleAccess(all, everyone ? null : ids, t.id);
+      if (on && !everyone && ids.length === 1) { alert(T('Має лишитися хоча б один вид роботи.')); return; }
+      save(next);
+    });
+    return b;
+  });
+  box.replaceChildren(el('div', 'muted small-text', T('Види роботи при «Старт» (натисни, щоб дати чи забрати):')), el('div', 'acc-chips'));
+  box.lastChild.append(allChip, ...chips);
 }
 
 // Машина водія: на якій сьогодні / востаннє / закріплена

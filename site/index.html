@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#03120a">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.2.30">
+  <meta name="app-version" content="0.2.31">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=5" type="image/svg+xml">
@@ -79,6 +79,7 @@
   <!-- ПК: згорнути / розгорнути бічне меню -->
   <button id="sideToggle" class="side-toggle" type="button" aria-label="Згорнути меню"><i data-i="chevL"></i></button>
   <div id="sideTip" class="side-tip" aria-hidden="true"></div>
+  <div id="sideResults" class="side-results" role="listbox" aria-label="Пошук" hidden></div>
   <div id="scrim" class="scrim"></div>
 
   <div class="page">
@@ -631,6 +632,7 @@
           <div id="pStatus" class="badge"></div>
           <div id="pCar"></div>
           <div id="pCarAccess" class="p-access" hidden></div>
+          <div id="pWork" class="p-access p-work" hidden></div>
         </div>
         <div class="p-live">
           <div id="pTimer" class="p-timer">—</div>
