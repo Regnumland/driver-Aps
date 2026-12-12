@@ -1563,3 +1563,29 @@ html.theme-navy .more-item.on { color: #60a5fa; }
   html.theme-light body.side-mini .side-sec { background: var(--line); }
   html.theme-light .side-tip { background: #0f172a; color: #fff; border-color: transparent; }
 }
+
+/* ---------- Бічне меню на ПК (0.2.32): компактніше — вміщається без повзунка ---------- */
+@media (min-width: 900px) {
+  #sidebar { gap: 6px; padding-top: 16px; padding-bottom: 14px; scrollbar-width: none; }
+  #sidebar::-webkit-scrollbar { display: none; } /* зовсім низьке вікно — гортається коліщатком, без смуги */
+  #sidebar .side-brand { padding: 2px 8px 10px; font-size: 20px; }
+  #sidebar .side-brand img { width: 36px; height: 36px; border-radius: 10px; }
+  body.app-on .side-toggle { top: 21px; }
+  #sidebar .side-search input { height: 38px; }
+  #sidebar .side-sec { padding: 6px 14px 0; font-size: 11.5px; }
+  #sidebar .side-nav { gap: 2px; }
+  #sidebar .side-nav button { min-height: 42px; padding-top: 4px; padding-bottom: 4px; }
+  /* Низ: аватар, ім'я й роль — в одному рядку з круглою кнопкою «Вийти»; під ними дрібно версія.
+     Email тут не показуємо — він у Налаштуваннях */
+  #sidebar .side-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding: 10px 10px 8px; }
+  #sidebar .side-foot .side-user { grid-column: 1; grid-row: 1; min-width: 0; }
+  #sidebar .side-foot .side-email { display: none; }
+  #sidebar .side-foot #logoutBtn { grid-column: 2; grid-row: 1; width: 36px; height: 36px; min-height: 0; padding: 0; margin: 0; border-radius: 50%; }
+  #sidebar .side-foot #logoutBtn .side-lbl { display: none; }
+  #sidebar .side-foot .ver { grid-column: 1 / -1; grid-row: 2; margin: 6px 0 0; font-size: 10.5px; text-align: center; }
+  /* згорнуте меню — як і раніше: аватар, під ним «Вийти» */
+  body.side-mini #sidebar .side-foot { display: flex; flex-direction: column; align-items: center; padding: 8px; }
+  body.side-mini #sidebar .side-foot #logoutBtn { margin-top: 10px; }
+  /* згорнуте: розділи — тонкою лінією, без підпису */
+  body.side-mini #sidebar .side-sec { font-size: 0; padding: 0; margin: 8px 12px; }
+}
