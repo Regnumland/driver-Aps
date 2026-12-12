@@ -318,7 +318,9 @@ body.auth .hero { margin-bottom: 16px; }
 }
 
 /* ---------- Сторінка водія ---------- */
-.driver { position: relative; padding-right: 36px; }
+.driver { position: relative; }
+/* місце під стрілку «›» праворуч (сильніше за .card { padding } з premium.css — інакше цифри налазять на стрілку) */
+.driver:has(> .chev) { padding-right: 38px; }
 .driver .chev { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 26px; color: var(--muted); }
 .driver:hover { outline: 1px solid var(--accent); }
 .driver:focus-visible { outline: 2px solid var(--accent-on); }

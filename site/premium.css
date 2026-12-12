@@ -1434,7 +1434,7 @@ html.theme-navy .more-item.on { color: #60a5fa; }
   body.app-on { transition: padding-left .32s cubic-bezier(.3, .7, .2, 1); }
   .sidebar { overflow-x: hidden; transition: width .32s cubic-bezier(.3, .7, .2, 1), padding .32s cubic-bezier(.3, .7, .2, 1); }
   .side-brand, .side-nav button, .side-sec, .side-foot, .side-search { white-space: nowrap; }
-  .side-lbl, .side-brand span, .side-search input, .side-search kbd { transition: opacity .22s; }
+  .side-lbl, .side-brand span, .side-search input { transition: opacity .22s; }
 
   /* Кнопка згорнути / розгорнути — на краю меню */
   body.app-on .side-toggle {
@@ -1450,14 +1450,13 @@ html.theme-navy .more-item.on { color: #60a5fa; }
   /* Пошук по меню */
   .side-search { position: relative; display: block; margin: 0 0 2px; cursor: text; }
   .side-search input {
-    width: 100%; height: 42px; margin: 0; padding: 0 64px 0 40px; border-radius: 999px; outline: 0;
+    width: 100%; height: 42px; margin: 0; padding: 0 16px 0 40px; border-radius: 999px; outline: 0;
     border: 1px solid rgba(52, 211, 153, .16); background: rgba(14, 34, 24, .6); color: var(--text); font: inherit; font-size: 14.5px;
     -webkit-appearance: none; appearance: none;
   }
   .side-search input::-webkit-search-cancel-button { display: none; }
   .side-search input:focus { border-color: rgba(52, 211, 153, .55); }
   .side-search > svg.i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
-  .side-search kbd { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font: 600 11px/1 inherit; padding: 5px 7px; border-radius: 999px; background: rgba(52, 211, 153, .1); color: var(--muted); pointer-events: none; }
 
   /* Розділи */
   .side-sec { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 10px 14px 2px; transition: all .3s; }
@@ -1480,7 +1479,7 @@ html.theme-navy .more-item.on { color: #60a5fa; }
   body.app-on.side-mini { padding-left: calc(88px + 32px); }
   body.side-mini .sidebar { width: 88px; padding-left: 14px; padding-right: 14px; }
   body.side-mini .side-toggle { left: calc(88px - 15px); }
-  body.side-mini .side-lbl, body.side-mini .side-brand span, body.side-mini .side-search input, body.side-mini .side-search kbd { opacity: 0; pointer-events: none; }
+  body.side-mini .side-lbl, body.side-mini .side-brand span, body.side-mini .side-search input { opacity: 0; pointer-events: none; }
   body.side-mini #sidebar .side-nav button { padding-left: 13px; padding-right: 13px; }
   body.side-mini .side-search { cursor: pointer; }
   body.side-mini .side-search input { border-color: transparent; background: transparent; }
@@ -1536,7 +1535,6 @@ html.theme-navy .more-item.on { color: #60a5fa; }
   }
   html.theme-navy .side-toggle { background: rgba(14, 24, 58, .96); border-color: rgba(96, 165, 250, .35); color: #dbeafe; }
   html.theme-navy .side-search input { background: rgba(14, 24, 58, .6); border-color: rgba(96, 165, 250, .18); }
-  html.theme-navy .side-search kbd { background: rgba(96, 165, 250, .12); }
   html.theme-navy body.side-mini .side-sec { background: rgba(96, 165, 250, .18); }
   html.theme-navy .side-tip { background: linear-gradient(155deg, rgba(22, 36, 84, .98), rgba(8, 12, 28, .98)); border-color: rgba(96, 165, 250, .35); color: #eef2ff; }
   /* Темна */
@@ -1547,7 +1545,6 @@ html.theme-navy .more-item.on { color: #60a5fa; }
   }
   html.theme-dark .side-toggle { background: #1c1c22; border-color: rgba(255, 255, 255, .14); color: #fff; }
   html.theme-dark .side-search input { background: #141418; border-color: rgba(255, 255, 255, .08); }
-  html.theme-dark .side-search kbd { background: rgba(255, 255, 255, .08); }
   html.theme-dark body.side-mini .side-sec { background: rgba(255, 255, 255, .12); }
   html.theme-dark .side-tip { background: #1c1c22; border-color: rgba(255, 255, 255, .14); color: #fff; }
   /* Світла */
@@ -1559,7 +1556,6 @@ html.theme-navy .more-item.on { color: #60a5fa; }
   }
   html.theme-light .side-toggle { background: #fff; color: #0f172a; border-color: rgba(15, 23, 42, .14); }
   html.theme-light .side-search input { background: #fff; border-color: var(--line); }
-  html.theme-light .side-search kbd { background: rgba(15, 23, 42, .06); }
   html.theme-light body.side-mini .side-sec { background: var(--line); }
   html.theme-light .side-tip { background: #0f172a; color: #fff; border-color: transparent; }
 }
