@@ -1242,6 +1242,11 @@ html.theme-light .odo-photo-remind b { color: #1d4ed8 !important; }
 }
 .cp-miss span { display: inline-flex; align-items: center; gap: 6px; }
 .cp-miss svg.i { width: 18px; height: 18px; }
+/* «Додати фото» (керівник) — під «Немає фото» */
+.cp-miss { align-content: center; gap: 10px; }
+.cp-miss .cp-add { width: auto; margin: 0; padding: 8px 14px; min-height: 0; font-size: 13.5px; }
+.cp-miss .cp-add svg.i { width: 16px; height: 16px; }
+.opv-btns { display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .cp-meta { display: flex; flex-direction: column; gap: 4px; }
 .cp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cp-model { font-size: 13.5px; }

@@ -1,6 +1,6 @@
 {
   "name": "driver-aps",
-  "version": "0.2.33-alpha",
+  "version": "0.2.34-alpha",
   "description": "Driver-Aps — PWA для водіїв: облік робочого часу, перерви, підсумки.",
   "private": true,
   "type": "module",

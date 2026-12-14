@@ -967,6 +967,11 @@ test('фото спідометра: бачать і замінюють люди
   await assertFails(setDoc(doc(la, 'odoPhotos/2026-12_cb'), odo('leadA', 'cb', 'B')));
   await assertFails(deleteDoc(doc(la, 'odoPhotos/2026-12_cb')));
   await assertSucceeds(deleteDoc(doc(la, 'odoPhotos/2026-12_ca')));
+  // керівник проєкту додає й замінює фото своєї машини, і за минулий місяць (водій забув); чужої — ні
+  await assertSucceeds(setDoc(doc(la, 'odoPhotos/2026-11_ca'), odo('leadA', 'ca', 'A', { month: '2026-11' })));
+  await assertSucceeds(setDoc(doc(la, 'odoPhotos/2026-11_ca'), odo('leadA', 'ca', 'A', { month: '2026-11', km: 900 })));
+  await assertFails(setDoc(doc(la, 'odoPhotos/2026-11_cb'), odo('leadA', 'cb', 'B', { month: '2026-11' })));
+  await assertFails(setDoc(doc(la, 'odoPhotos/2026-11_ca2'), odo('alice', 'ca', 'A', { month: '2026-11' })), 'лише від свого імені');
   // кадри — ні; адміністратор — усе
   await assertFails(q(as('hr1'), where('project', '==', 'A')));
   await assertSucceeds(q(as('boss')));
