@@ -1252,7 +1252,11 @@ html.theme-light .odo-photo-remind b { color: #1d4ed8 !important; }
 .cp-miss .cp-add svg.i { width: 16px; height: 16px; }
 .opv-btns { display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .cp-meta { display: flex; flex-direction: column; gap: 4px; }
-.cp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cp-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 8px; flex-wrap: wrap; }
+/* номер не стискається (інакше обрізається під «Очікується»); не вміщаються поруч — позначка переходить нижче */
+.cp-row .plate { flex: none; max-width: 100%; }
+.cp-row .plate b { font-size: 16px; padding: 4px 7px; }
+.cp-badge { white-space: nowrap; }
 .cp-model { font-size: 13.5px; }
 .cp-badge {
   font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
