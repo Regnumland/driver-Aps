@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#03120a">
   <!-- Версія цієї сторінки: якщо скрипти апки іншої версії (змішались файли) — апка оновиться повністю -->
-  <meta name="app-version" content="0.2.34">
+  <meta name="app-version" content="0.2.35">
   <title>Driver-Aps</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg?v=5" type="image/svg+xml">
@@ -1509,7 +1509,12 @@
       </div>
       <p id="odoPhotoDoneBadge" class="ms-note" hidden></p>
       <input id="odoPhotoFile" type="file" accept="image/*" capture="environment" hidden>
-      <button id="odoPhotoPick" class="btn start op-pick" type="button"><i data-i="camera"></i> Зробити фото</button>
+      <input id="odoPhotoGallery" type="file" accept="image/*" hidden>
+      <div class="op-picks">
+        <button id="odoPhotoPick" class="btn start op-pick" type="button"><i data-i="camera"></i> Зробити фото</button>
+        <!-- з галереї — лише керівник (напр., водій надіслав фото в месенджері) -->
+        <button id="odoPhotoGalleryBtn" class="btn secondary op-pick op-gallery" type="button" hidden><i data-i="image"></i> З галереї</button>
+      </div>
       <img id="odoPhotoPreview" class="op-preview" alt="" hidden>
       <label>Пробіг, км (необов'язково) <input id="odoPhotoKm" type="text" inputmode="numeric" autocomplete="off" placeholder="напр. 184520"></label>
       <p id="odoPhotoErr" class="err"></p>

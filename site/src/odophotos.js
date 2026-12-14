@@ -95,6 +95,7 @@ function renderDlgCars() {
 
 function resetPhotoPreview() {
   dPhotoData = null;
+  $('odoPhotoGalleryBtn').hidden = !dFor; // з галереї — лише керівник
   $('odoPhotoPreview').hidden = true;
   $('odoPhotoPreview').src = '';
   $('odoPhotoFile').value = '';
@@ -128,8 +129,11 @@ $('odoPhotoRemind')?.addEventListener('click', openOdoPhotoDlg);
 $('odoPhotoOpenBtn')?.addEventListener('click', openOdoPhotoDlg);
 $('odoPhotoCancel')?.addEventListener('click', () => $('odoPhotoDlg').close());
 $('odoPhotoPick')?.addEventListener('click', () => $('odoPhotoFile').click());
-$('odoPhotoFile')?.addEventListener('change', async (e) => {
-  const file = e.target.files?.[0];
+$('odoPhotoGalleryBtn')?.addEventListener('click', () => $('odoPhotoGallery').click());
+$('odoPhotoGallery')?.addEventListener('change', (e) => { usePhoto(e.target.files?.[0]); e.target.value = ''; });
+$('odoPhotoFile')?.addEventListener('change', (e) => usePhoto(e.target.files?.[0]));
+// Фото з камери чи з галереї: стиснути й показати
+async function usePhoto(file) {
   if (!file) return;
   $('odoPhotoErr').textContent = '';
   const pickBtn = $('odoPhotoPick');
@@ -148,7 +152,7 @@ $('odoPhotoFile')?.addEventListener('change', async (e) => {
   } finally {
     pickBtn.disabled = false;
   }
-});
+}
 
 $('odoPhotoForm')?.addEventListener('submit', (e) => {
   e.preventDefault();

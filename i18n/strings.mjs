@@ -23,6 +23,7 @@ export const STRINGS = [
   ["Нічого не знайдено", "Ничего не найдено", "Nic nie znaleziono", "Nothing found"],
   ["Додати фото", "Добавить фото", "Dodaj zdjęcie", "Add photo"],
   ["Замінити фото", "Заменить фото", "Zamień zdjęcie", "Replace photo"],
+  ["З галереї", "Из галереи", "Z galerii", "From gallery"],
   ["За цей місяць фото вже є ({0}). Нове замінить попереднє.", "За этот месяц фото уже есть ({0}). Новое заменит предыдущее.", "Za ten miesiąc zdjęcie już jest ({0}). Nowe zastąpi poprzednie.", "There is already a photo for this month ({0}). The new one will replace it."],
   ["Людей: {0}", "Людей: {0}", "Osób: {0}", "People: {0}"],
   ["Усі види", "Все виды", "Wszystkie rodzaje", "All types"],

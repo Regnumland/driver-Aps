@@ -15,6 +15,7 @@ export default {
 "Нічого не знайдено":"Nic nie znaleziono",
 "Додати фото":"Dodaj zdjęcie",
 "Замінити фото":"Zamień zdjęcie",
+"З галереї":"Z galerii",
 "За цей місяць фото вже є ({0}). Нове замінить попереднє.":"Za ten miesiąc zdjęcie już jest ({0}). Nowe zastąpi poprzednie.",
 "Людей: {0}":"Osób: {0}",
 "Усі види":"Wszystkie rodzaje",
