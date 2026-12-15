@@ -121,8 +121,10 @@ export function exportTeam(shifts, users, from, to, periodLabel, mileage = [], e
   }
   // Пробіг по днях: точний показник одометра за кожен день (водії × дні) і «Разом, км» — скільки проїхав за період;
   // «Кілометраж зранку» — як і раніше
-  if (mileage.length && days.length <= 62) {
-    const kmUids = [...new Set(mileage.map((e) => e.uid))];
+  // Рядки — усі люди звіту (водії й працівники, як у «Табелі») і ті, хто вписував показники за період
+  const kmUids = [...new Set([...rowsAll.map((r) => r.uid),
+    ...mileage.filter((e) => e.type === 'odo' && e.at >= from && e.at < to).map((e) => e.uid)])];
+  if (kmUids.length && days.length <= 62) {
     const nameOf = (uid) => names.get(uid) || users.find((u) => u.id === uid)?.name || T('Без імені');
     kmUids.sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'uk'));
     const odoOn = (uid, d) => mileage.find((e) => e.uid === uid && e.type === 'odo' && +startOfDay(new Date(e.at)) === d)?.km ?? null;
@@ -137,7 +139,8 @@ export function exportTeam(shifts, users, from, to, periodLabel, mileage = [], e
     sheets.push({
       name: T('Кілометраж зранку'),
       columns: [{ header: T('Водій'), width: 24, type: 'text' }, ...days.map((d) => ({ header: `${ddmm.format(d)} ${wdShort.format(d)}`, width: 10, type: 'int' }))],
-      rows: kmUids.map((uid) => [nameOf(uid), ...days.map((d) => odoOn(uid, d))]),
+      // як і раніше: лише ті, хто вписував показники
+      rows: kmUids.filter((uid) => mileage.some((e) => e.uid === uid)).map((uid) => [nameOf(uid), ...days.map((d) => odoOn(uid, d))]),
     });
   }
   // Заправки за період (літри, сума, ціна за літр, кілометраж)
