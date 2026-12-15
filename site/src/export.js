@@ -2,7 +2,7 @@
 import { breakMs, workInRange, startOfDay } from './time.js';
 import { summarizeByDriver } from './report.js';
 import { buildXlsx, downloadXlsx } from './xlsx.js';
-import { drivenByDay, kmForDriver } from './mileage-calc.js';
+import { kmForDriver } from './mileage-calc.js';
 import { dailyReport, projectsOf, latin, timesheet, latinName, hoursText, segText, typeTotalLines } from './daily-calc.js';
 import { addTimes, reportTypes } from './work-calc.js';
 export { latin };
@@ -119,26 +119,25 @@ export function exportTeam(shifts, users, from, to, periodLabel, mileage = [], e
       total: { label: T('Разом'), sum: seq(1, days.length + 1 + k) },
     });
   }
-  // Кілометраж водіїв: пробіг по днях і показники зранку (водії × дні)
+  // Пробіг по днях: точний показник одометра за кожен день (водії × дні) і «Разом, км» — скільки проїхав за період;
+  // «Кілометраж зранку» — як і раніше
   if (mileage.length && days.length <= 62) {
-    const driven = drivenByDay(mileage);
     const kmUids = [...new Set(mileage.map((e) => e.uid))];
     const nameOf = (uid) => names.get(uid) || users.find((u) => u.id === uid)?.name || T('Без імені');
     kmUids.sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'uk'));
-    const dayCols = days.map((d) => ({ header: `${ddmm.format(d)} ${wdShort.format(d)}`, width: 9, type: 'int' }));
+    const odoOn = (uid, d) => mileage.find((e) => e.uid === uid && e.type === 'odo' && +startOfDay(new Date(e.at)) === d)?.km ?? null;
     sheets.push({
       name: T('Пробіг по днях (км)'),
-      columns: [{ header: T('Водій'), width: 24, type: 'text' }, ...dayCols, { header: T('Разом, км'), width: 11, type: 'int' }],
-      rows: kmUids.map((uid) => {
-        const m = driven.get(uid) || new Map();
-        return [nameOf(uid), ...days.map((d) => m.get(d) ?? null), kmForDriver(mileage, uid, from, to)];
-      }),
-      total: { label: T('Разом'), sum: days.map((_, i) => i + 1).concat(days.length + 1) },
+      columns: [{ header: T('Водій'), width: 24, type: 'text' },
+        ...days.map((d) => ({ header: `${ddmm.format(d)} ${wdShort.format(d)}`, width: 10, type: 'int' })),
+        { header: T('Разом, км'), width: 11, type: 'int' }],
+      rows: kmUids.map((uid) => [nameOf(uid), ...days.map((d) => odoOn(uid, d)), kmForDriver(mileage, uid, from, to)]),
+      total: { label: T('Разом'), sum: [days.length + 1] },
     });
     sheets.push({
       name: T('Кілометраж зранку'),
-      columns: [{ header: T('Водій'), width: 24, type: 'text' }, ...dayCols.map((c) => ({ ...c, width: 10 }))],
-      rows: kmUids.map((uid) => [nameOf(uid), ...days.map((d) => mileage.find((e) => e.uid === uid && e.type === 'odo' && e.at === d)?.km ?? null)]),
+      columns: [{ header: T('Водій'), width: 24, type: 'text' }, ...days.map((d) => ({ header: `${ddmm.format(d)} ${wdShort.format(d)}`, width: 10, type: 'int' }))],
+      rows: kmUids.map((uid) => [nameOf(uid), ...days.map((d) => odoOn(uid, d))]),
     });
   }
   // Заправки за період (літри, сума, ціна за літр, кілометраж)
